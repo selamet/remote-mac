@@ -387,12 +387,11 @@ public struct TileButtonStyle: ButtonStyle {
         configuration.label
             .labelStyle(TileLabelStyle())
             .font(Theme.font(13, .semibold))
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(primary ? Color.white : Theme.ink)
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 42)
-            // Both are white; the main action is solid, the other one lets the background through.
-            .background(shape.fill(Color.white.opacity(primary ? 1 : 0.6)))
-            .overlay(shape.strokeBorder(Theme.ink.opacity(primary ? 0.14 : 0.08), lineWidth: 1))
+            .background(shape.fill(primary ? AnyShapeStyle(Theme.ink) : AnyShapeStyle(Color.white.opacity(0.7))))
+            .overlay(shape.strokeBorder(primary ? Color.clear : Theme.ink.opacity(0.1), lineWidth: 1))
             .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.45))
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .contentShape(shape)
