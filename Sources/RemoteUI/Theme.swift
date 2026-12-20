@@ -336,22 +336,34 @@ public struct PoweredBy: View {
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init() {}
+    private let size: CGFloat
+    private let autoplay: Bool
+
+    /// `autoplay` opens the mark once, shortly after it appears, and leaves it open.
+    public init(size: CGFloat = 15, autoplay: Bool = false) {
+        self.size = size
+        self.autoplay = autoplay
+    }
 
     public var body: some View {
         Link(destination: Self.url) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("by").font(Theme.font(11, .medium)).foregroundStyle(Theme.muted)
-                SiteMarkView(size: 15, expanded: hovering)
+                Text("by").font(Theme.font(size * 0.74, .medium)).foregroundStyle(Theme.muted)
+                SiteMarkView(size: size, expanded: hovering)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onHover { if !autoplay { hovering = $0 } }
+        .task {
+            guard autoplay else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            hovering = true
+        }
         #if os(iOS)
         // There is no hover on a phone, so the mark opens and closes by itself.
         .task {
-            guard !reduceMotion else { return }
+            guard !reduceMotion, !autoplay else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2.5))
                 hovering = true

@@ -125,7 +125,10 @@ struct MainView: View {
         ZStack {
             SoftBackground()
             if !contentShown {
-                LogoMark(reveal: logoReveal).frame(width: 160, height: 160)
+                VStack(spacing: 26) {
+                    LogoMark(reveal: logoReveal).frame(width: 160, height: 160)
+                    PoweredBy(size: 19, autoplay: true).opacity(logoReveal)
+                }
             } else if model.ready {
                 pairing.padding(.horizontal, 56).transition(.opacity)
             } else {
@@ -136,7 +139,9 @@ struct MainView: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         // Fills the window, title bar area included; the window itself sets the size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottomTrailing) { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
+        .overlay(alignment: .bottomTrailing) {
+            if contentShown { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
+        }
         .overlay(alignment: .topTrailing) {
             if contentShown {
                 Button { model.settingsShown = true } label: {
@@ -161,7 +166,7 @@ struct MainView: View {
         logoReveal = 0
         contentShown = false
         withAnimation(.easeInOut(duration: 0.9)) { logoReveal = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { contentShown = true }
         }
     }
