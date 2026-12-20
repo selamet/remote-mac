@@ -56,3 +56,13 @@ final class TestPasteboard: TextPasteboard, @unchecked Sendable {
         #expect(h.channel.controls.count == before)
     }
 }
+
+@Suite struct TypedTextTests {
+    @Test func typedTextReachesTheMacAsText() async {
+        let h = SessionHarness()
+        await h.handshake()
+        await h.send(.text("şğı kod"))
+        #expect(h.sink.calls == [.text("şğı kod")])
+        await h.session.connectionClosed()
+    }
+}

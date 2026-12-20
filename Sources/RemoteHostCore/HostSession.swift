@@ -305,6 +305,8 @@ public actor HostSession {
             sender.requestKeyframe()
         case let .clipboard(text):
             clipboard?.receive(text)
+        case let .text(text):
+            sink.text(text)
         case let .key(code, down, flags):
             sink.key(code: code, down: down, flags: flags)
         case let .button(index, down, x, y, clicks):

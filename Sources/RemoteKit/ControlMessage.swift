@@ -11,6 +11,9 @@ public enum ByeReason: UInt8, Sendable {
 
 /// Messages on the reliable control channel. The first byte is the message type.
 public enum ControlMessage: Equatable, Sendable {
+    /// The most one `text` message carries.
+    public static let maxTextBytes = 4096
+
     case hello(version: UInt16, clientNonce: Data)
     case helloAck(hostNonce: Data, proof: Data)
     case clientProof(Data)
@@ -25,6 +28,8 @@ public enum ControlMessage: Equatable, Sendable {
     case requestKeyframe
     /// macOS virtual key code and the low 32 bits of `CGEventFlags`.
     case key(code: UInt16, down: Bool, flags: UInt32)
+    /// Text to type as it is, whatever keyboard layout the Mac uses.
+    case text(String)
     /// Pointer position is normalized 0…65535 across the streamed picture.
     case button(index: UInt8, down: Bool, x: UInt16, y: UInt16, clicks: UInt8)
     /// Nanoseconds on the client's monotonic clock.
@@ -57,6 +62,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x12)
         case let .key(code, down, flags):
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
+        case let .text(text):
+            w.u8(0x22); w.bytes(Data(text.utf8.prefix(ControlMessage.maxTextBytes)))
         case let .button(index, down, x, y, clicks):
             w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
         case let .clipboard(text):
@@ -90,6 +97,10 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x20: self = .key(code: try r.u16(), down: try r.u8() != 0, flags: try r.u32())
         case 0x21:
             self = .button(index: try r.u8(), down: try r.u8() != 0, x: try r.u16(), y: try r.u16(), clicks: try r.u8())
+        case 0x22:
+            let body = r.rest()
+            guard body.count <= ControlMessage.maxTextBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("text") }
+            self = .text(text)
         case 0x40:
             let body = r.rest()
             guard body.count <= ClipboardSync.maxBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("clipboard") }

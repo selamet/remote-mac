@@ -7,6 +7,12 @@ public protocol InputSink: AnyObject {
     func button(index: UInt8, down: Bool, at point: CGPoint, clicks: UInt8)
     func pointer(to point: CGPoint)
     func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8)
+    /// Types the text as it is, independent of the keyboard layout.
+    func text(_ string: String)
+}
+
+public extension InputSink {
+    func text(_ string: String) {}
 }
 
 public enum PointerMapper {
@@ -59,6 +65,8 @@ public final class TrackingInputSink: InputSink, @unchecked Sendable {
     }
 
     public func pointer(to point: CGPoint) { inner.pointer(to: point) }
+
+    public func text(_ string: String) { inner.text(string) }
 
     public func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8) {
         inner.scroll(dx: dx, dy: dy, phase: phase, momentum: momentum)
@@ -113,6 +121,25 @@ public final class CGEventInputSink: InputSink, @unchecked Sendable {
         else { type = .mouseMoved; button = .left }
         CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button)?
             .post(tap: .cghidEventTap)
+    }
+
+    public func text(_ string: String) {
+        // One event carries only a short run of characters, so longer text goes in pieces.
+        let units = Array(string.utf16)
+        var start = 0
+        while start < units.count {
+            var end = min(start + 16, units.count)
+            // Never split a surrogate pair across two events.
+            if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end -= 1 }
+            let piece = Array(units[start..<end])
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength: piece.count, unicodeString: piece)
+                event.post(tap: .cghidEventTap)
+            }
+            start = end
+        }
     }
 
     public func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8) {
