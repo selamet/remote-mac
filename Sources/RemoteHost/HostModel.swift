@@ -22,6 +22,8 @@ final class HostModel: ObservableObject {
     @Published private(set) var accessibilityGranted = false
     @Published private(set) var startsAtLogin = false
     @Published private(set) var key: SharedKey?
+    /// The settings sheet of the main window.
+    @Published var settingsShown = false
 
     private var server: HostServer?
     private var refreshTimer: Timer?
@@ -109,6 +111,11 @@ final class HostModel: ObservableObject {
         try? KeyStore.delete(service: Self.keychainService)
         key = nil
         startServer()
+    }
+
+    func showSettings() {
+        showKeyWindow()
+        settingsShown = true
     }
 
     func openSettings(_ pane: String) {

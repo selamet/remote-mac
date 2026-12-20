@@ -72,11 +72,6 @@ struct HostPanel: View {
 
                 if model.ready, let code = model.pairingCode {
                     PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 200)
-                    Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
-                        Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                    }
-                    .toggleStyle(SoftToggleStyle())
-                    .padding(.horizontal, 6)
                     HStack(spacing: 8) {
                         if model.connected {
                             Button("Bağlantıyı kes") { model.disconnectClient() }.buttonStyle(PillButtonStyle(primary: true))
@@ -87,8 +82,9 @@ struct HostPanel: View {
                             }
                         }
                         Spacer()
-                        Button("Çıkış") { NSApp.terminate(nil) }
-                            .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.muted)
+                        Button { model.showSettings() } label: { Image(systemName: "gearshape.fill") }
+                            .buttonStyle(.plain).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                            .help("Ayarlar").accessibilityLabel("Ayarlar")
                     }
                 } else {
                     SoftCard(padding: 18) {
@@ -122,7 +118,6 @@ struct MainView: View {
     @State private var contentShown = false
     @State private var started = false
     @State private var copied = false
-    @State private var confirmingRenewal = false
 
     private var grantedCount: Int { (model.screenRecordingGranted ? 1 : 0) + (model.accessibilityGranted ? 1 : 0) }
 
@@ -142,7 +137,22 @@ struct MainView: View {
         // Fills the window, title bar area included; the window itself sets the size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottomTrailing) { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
+        .overlay(alignment: .topTrailing) {
+            if contentShown {
+                Button { model.settingsShown = true } label: {
+                    Image(systemName: "gearshape.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .frame(width: 38, height: 38)
+                        .background(Color.white.opacity(0.9), in: Circle())
+                        .shadow(color: Theme.ink.opacity(0.12), radius: 8, y: 4)
+                }
+                .buttonStyle(.plain)
+                .help("Ayarlar")
+                .accessibilityLabel("Ayarlar")
+                .padding(.top, 16).padding(.trailing, 20)
+            }
+        }
         .ignoresSafeArea()
+        .sheet(isPresented: $model.settingsShown) { SettingsView(model: model) }
         .onAppear(perform: play)
     }
 
@@ -237,26 +247,6 @@ struct MainView: View {
                     .buttonStyle(PillButtonStyle(primary: false))
                 }
                 .padding(.top, 4)
-                HStack(spacing: 18) {
-                    Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
-                        Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                    }
-                    .toggleStyle(SoftToggleStyle())
-                    .fixedSize()
-                    Button { confirmingRenewal = true } label: { Label("QR'ı yenile", systemImage: "arrow.triangle.2.circlepath") }
-                        .buttonStyle(.plain)
-                        .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                        .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
-                            Button("Yenile", role: .destructive) {
-                                copied = false
-                                model.regenerateKey()
-                            }
-                            Button("Vazgeç", role: .cancel) {}
-                        } message: {
-                            Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
-                        }
-                }
-                .padding(.top, 6)
             }
             .frame(maxWidth: 360, alignment: .leading)
             .riseIn()
@@ -267,6 +257,100 @@ struct MainView: View {
             } else {
                 SoftCard { Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink) }
             }
+        }
+    }
+}
+
+/// Everything that is set once and then left alone: permissions, the login item, the key.
+struct SettingsView: View {
+    @ObservedObject var model: HostModel
+    @State private var confirmingRenewal = false
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "geliştirme"
+    }
+
+    var body: some View {
+        ZStack {
+            SoftBackground(motif: false)
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("Ayarlar").font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button("Bitti") { model.settingsShown = false }
+                        .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+                }
+
+                section("İzinler") {
+                    permission("Ekran Kaydı", detail: "Ekranını bağlandığın cihaza gönderebilmem için. Değiştirince uygulamayı yeniden başlat.",
+                               granted: model.screenRecordingGranted, pane: "Privacy_ScreenCapture")
+                    Divider().opacity(0.4)
+                    permission("Erişilebilirlik", detail: "Klavye ve fareyi bu Mac'e iletebilmem için.",
+                               granted: model.accessibilityGranted, pane: "Privacy_Accessibility")
+                }
+
+                section("Genel") {
+                    Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
+                        row("Girişte başlat", detail: "Mac açıldığında Remote Mac kendiliğinden hazır olur.")
+                    }
+                    .toggleStyle(SoftToggleStyle())
+                }
+
+                section("Güvenlik") {
+                    HStack(spacing: 12) {
+                        row("QR'ı yenile", detail: "Yeni anahtar üretir; eski kod çalışmaz, bütün cihazlar yeniden tarar.")
+                        Spacer(minLength: 8)
+                        Button { confirmingRenewal = true } label: { Label("Yenile", systemImage: "arrow.triangle.2.circlepath") }
+                            .buttonStyle(PillButtonStyle(primary: false))
+                            .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
+                                Button("Yenile", role: .destructive) { model.regenerateKey() }
+                                Button("Vazgeç", role: .cancel) {}
+                            } message: {
+                                Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
+                            }
+                    }
+                }
+
+                HStack {
+                    Text("Sürüm \(version)").font(Theme.mono(11)).foregroundStyle(Theme.muted)
+                    Spacer()
+                    Button("Remote Mac'ten çık") { NSApp.terminate(nil) }
+                        .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                }
+            }
+            .padding(28)
+        }
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow(title)
+            SoftCard(padding: 18) {
+                VStack(alignment: .leading, spacing: 14) { content() }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func row(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
+            Text(detail).font(Theme.font(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func permission(_ title: String, detail: String, granted: Bool, pane: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .font(.system(size: 20)).foregroundStyle(granted ? Theme.teal : Color(hex: 0xC8553D))
+                .accessibilityLabel(granted ? "Verildi" : "Verilmedi")
+            row(title, detail: detail)
+            Spacer(minLength: 8)
+            Button(granted ? "Sistem Ayarları" : "İzin ver") { model.openSettings(pane) }
+                .buttonStyle(PillButtonStyle(primary: !granted))
         }
     }
 }
