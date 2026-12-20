@@ -1,3 +1,4 @@
+import RemoteClientCore
 import RemoteKit
 import RemoteUI
 import SwiftUI
@@ -10,6 +11,9 @@ struct HomeView: View {
     @State private var settingsShown = false
     /// The key of the Mac swiped to.
     @State private var shown: Data?
+    @State private var renaming: SavedHost?
+    @State private var newName = ""
+    @State private var forgetting: SavedHost?
 
     var body: some View {
         GeometryReader { proxy in
@@ -20,6 +24,26 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .sheet(isPresented: $settingsShown) { SettingsSheet(model: model) }
+        .task {
+            // Keeps the cards honest while this screen is up.
+            while !Task.isCancelled {
+                model.refreshPresence()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+        .alert("Yeniden adlandır", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Ad", text: $newName)
+            Button("Kaydet") { if let renaming { model.rename(renaming.code, to: newName) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Boş bırakırsan Mac'in kendi adı kullanılır.")
+        }
+        .confirmationDialog("\(forgetting?.title ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
+            Button("Unut", role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Yeniden bağlanmak için Mac'teki kodu bir kez daha taraman gerekir.")
+        }
     }
 
     // MARK: Phone
@@ -103,8 +127,8 @@ struct HomeView: View {
     }
 
     /// The Mac on screen: the one swiped to, or the most recent.
-    private var shownHost: PairingCode? {
-        model.hosts.all.first { $0.key.raw == shown } ?? model.hosts.all.first
+    private var shownHost: SavedHost? {
+        model.hosts.all.first { $0.code.key.raw == shown } ?? model.hosts.all.first
     }
 
     /// One card per remembered Mac, swiped sideways; or what it takes to get the first.
@@ -113,11 +137,10 @@ struct HomeView: View {
         return VStack(spacing: 12) {
             if hosts.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        ForEach(Array(hosts.enumerated()), id: \.element.key.raw) { index, host in
-                            macCard(host, side: side, place: "\(index + 1) / \(hosts.count)")
-                                .padding(.horizontal, 3)
-                                .containerRelativeFrame(.horizontal)
+                    HStack(spacing: 10) {
+                        ForEach(hosts, id: \.code.key.raw) { host in
+                            // Narrower than the screen, so the edge of the next card shows.
+                            macCard(host, side: side).containerRelativeFrame(.horizontal) { width, _ in max(width - 30, 0) }
                         }
                     }
                     .scrollTargetLayout()
@@ -125,39 +148,116 @@ struct HomeView: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $shown)
                 HStack(spacing: 6) {
-                    ForEach(hosts, id: \.key.raw) { host in
-                        Capsule().fill(Theme.ink.opacity(host.key == shownHost?.key ? 1 : 0.2))
-                            .frame(width: host.key == shownHost?.key ? 18 : 6, height: 6)
+                    ForEach(hosts, id: \.code.key.raw) { host in
+                        Capsule().fill(Theme.ink.opacity(host.code.key == shownHost?.code.key ? 1 : 0.2))
+                            .frame(width: host.code.key == shownHost?.code.key ? 18 : 6, height: 6)
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: shown)
                 .accessibilityHidden(true)
+            } else if let host = hosts.first {
+                macCard(host, side: side)
             } else {
-                macCard(hosts.first, side: side, place: nil)
+                emptyCard(side: side)
             }
         }
     }
 
-    private func macCard(_ host: PairingCode?, side: CGFloat, place: String?) -> some View {
+    private struct Status {
+        var label: String, detail: String
+        /// Nil while the Mac is still being looked for.
+        var online: Bool?
+    }
+
+    private func status(_ host: SavedHost) -> Status {
+        switch model.presence[host.code.key.raw] {
+        case .local: Status(label: "Çevrimiçi", detail: "Aynı ağda", online: true)
+        case .remote: Status(label: "Çevrimiçi", detail: "İnternet üzerinden", online: true)
+        case .offline: Status(label: "Çevrimdışı", detail: "Şu an ulaşılamıyor", online: false)
+        case nil: Status(label: "Aranıyor…", detail: "Mac aranıyor", online: nil)
+        }
+    }
+
+    private func lastSeen(_ date: Date?) -> String? {
+        guard let date else { return nil }
+        if Date().timeIntervalSince(date) < 60 { return "Son bağlantı az önce" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.unitsStyle = .full
+        return "Son bağlantı " + formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    /// A saved Mac. A touch connects; holding it offers a new name or forgetting it.
+    private func macCard(_ host: SavedHost, side: CGFloat) -> some View {
+        let status = status(host)
+        return Button { model.connect(toSaved: host.code) } label: {
+            SoftCard(padding: 20) {
+                VStack(spacing: 14) {
+                    HStack(spacing: 8) {
+                        LogoMark().frame(width: 22, height: 22)
+                        Text("KAYITLI MAC").font(Theme.display(10, .semibold)).tracking(1.8)
+                            .foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
+                        Spacer(minLength: 8)
+                        HStack(spacing: 6) {
+                            Circle().fill(status.online == true ? Theme.teal : Theme.ink.opacity(0.3)).frame(width: 7, height: 7)
+                            Text(status.label).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                        }
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(status.online == true ? Theme.statusYellow : Theme.ink.opacity(0.07), in: Capsule())
+                        .fixedSize()
+                    }
+                    TickGauge(progress: status.online == true ? 1 : status.online == false ? 0.08 : 0.45, thickness: side * 0.085) {
+                        if let latency = host.lastLatencyMs {
+                            VStack(spacing: 0) {
+                                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                    Text("\(Int(latency.rounded()))").font(Theme.display(side * 0.19, .light)).tracking(-0.5)
+                                    Text("ms").font(Theme.font(12, .semibold))
+                                }
+                                .foregroundStyle(Theme.ink)
+                                Text("son seferde").font(Theme.font(10, .medium)).foregroundStyle(Theme.muted)
+                            }
+                        } else {
+                            Image(systemName: "desktopcomputer").font(.system(size: side * 0.24)).foregroundStyle(Theme.ink)
+                        }
+                    }
+                    .frame(width: side, height: side * 0.62)
+                    .animation(.easeInOut(duration: 0.4), value: status.online)
+                    VStack(spacing: 4) {
+                        Text(host.title).font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                            .lineLimit(1).truncationMode(.middle)
+                        Text([status.detail, lastSeen(host.lastConnected)].compactMap { $0 }.joined(separator: " · "))
+                            .font(Theme.font(13)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Bağlanmak için dokun")
+        .contextMenu {
+            Button { model.connect(toSaved: host.code) } label: { Label("Bağlan", systemImage: "arrow.right") }
+            Button { newName = host.nickname ?? ""; renaming = host } label: { Label("Yeniden adlandır", systemImage: "pencil") }
+            Button(role: .destructive) { forgetting = host } label: { Label("Unut", systemImage: "trash") }
+        }
+    }
+
+    private func emptyCard(side: CGFloat) -> some View {
         SoftCard(padding: 20) {
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     LogoMark().frame(width: 22, height: 22)
-                    Text(host == nil ? "MAC BEKLENİYOR" : "KAYITLI MAC").font(Theme.display(10, .semibold)).tracking(1.8)
+                    Text("MAC BEKLENİYOR").font(Theme.display(10, .semibold)).tracking(1.8)
                         .foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
                     Spacer(minLength: 8)
-                    if let place { Text(place).font(Theme.mono(11)).foregroundStyle(Theme.muted) }
                 }
-                TickGauge(progress: host == nil ? 0.25 : 1, thickness: side * 0.085) {
-                    Image(systemName: host == nil ? "qrcode.viewfinder" : "desktopcomputer")
-                        .font(.system(size: side * 0.24)).foregroundStyle(Theme.ink)
+                TickGauge(progress: 0.25, thickness: side * 0.085) {
+                    Image(systemName: "qrcode.viewfinder").font(.system(size: side * 0.24)).foregroundStyle(Theme.ink)
                 }
                 .frame(width: side, height: side * 0.62)
                 VStack(spacing: 4) {
-                    Text(host?.name ?? "Henüz bir Mac yok").font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    Text(host == nil ? "Mac'te Remote Mac'i aç, kodu tara" : "Evde doğrudan, dışarıda internetten")
-                        .font(Theme.font(13)).foregroundStyle(Theme.muted)
+                    Text("Henüz bir Mac yok").font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                    Text("Mac'te Remote Mac'i aç, kodu tara").font(Theme.font(13)).foregroundStyle(Theme.muted)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -168,9 +268,9 @@ struct HomeView: View {
     private var actions: some View {
         VStack(spacing: 12) {
             if let saved = shownHost {
-                Button { model.connect(toSaved: saved) } label: { Label("Bağlan", systemImage: "arrow.right") }
+                Button { model.connect(toSaved: saved.code) } label: { Label("Bağlan", systemImage: "arrow.right") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
-                    .accessibilityLabel("\(saved.name) ile bağlan")
+                    .accessibilityLabel("\(saved.title) ile bağlan")
                 Button { model.startScanning() } label: { Label("Başka bir Mac'in kodunu tara", systemImage: "qrcode.viewfinder") }
                     .buttonStyle(PillButtonStyle(primary: false, large: true))
             } else {
@@ -219,7 +319,7 @@ struct HomeView: View {
 struct SettingsSheet: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var forgetting: PairingCode?
+    @State private var forgetting: SavedHost?
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "geliştirme"
@@ -237,14 +337,14 @@ struct SettingsSheet: View {
                     }
 
                     section("Kayıtlı Mac'ler") {
-                        ForEach(model.hosts.all, id: \.key.raw) { host in
+                        ForEach(model.hosts.all, id: \.code.key.raw) { host in
                             HStack(spacing: 12) {
                                 StepBadge(symbol: "desktopcomputer").frame(width: 40, height: 40)
-                                Text(host.name).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                                Text(host.title).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 8)
                                 Button("Unut") { forgetting = host }
                                     .buttonStyle(.plain).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
-                                    .accessibilityLabel("\(host.name) unut")
+                                    .accessibilityLabel("\(host.title) unut")
                             }
                         }
                         if model.hosts.all.isEmpty {
@@ -292,8 +392,8 @@ struct SettingsSheet: View {
                 .frame(maxWidth: 620).frame(maxWidth: .infinity)
             }
         }
-        .confirmationDialog("\(forgetting?.name ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
-            Button("Unut", role: .destructive) { if let forgetting { model.forget(forgetting) } }
+        .confirmationDialog("\(forgetting?.title ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
+            Button("Unut", role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text("Yeniden bağlanmak için Mac'teki kodu bir kez daha taraman gerekir.")

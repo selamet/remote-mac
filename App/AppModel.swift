@@ -37,7 +37,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var screen = Screen.welcome
     /// Every Mac this device has connected to, most recent first.
     @Published private(set) var hosts = SavedHosts()
-    var saved: PairingCode? { hosts.all.first }
+    var saved: PairingCode? { hosts.all.first?.code }
+    /// Where each saved Mac can be reached right now, by its key. Missing while still being found out.
+    @Published private(set) var presence: [Data: HostPresence] = [:]
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
@@ -190,6 +192,22 @@ final class AppModel: ObservableObject {
     }
 
     func connect(toSaved host: PairingCode) { connect(to: host) }
+
+    func rename(_ host: PairingCode, to name: String) {
+        hosts.rename(host, to: name)
+        storeHosts()
+    }
+
+    /// Looks for every saved Mac, on this network and at the relay.
+    func refreshPresence() {
+        for host in hosts.all {
+            let code = host.code
+            Task { [weak self] in
+                let found = await PresenceProbe.check(code)
+                await MainActor.run { self?.presence[code.key.raw] = found }
+            }
+        }
+    }
 
     private func storeHosts() {
         try? KeyStore.saveData(hosts.data, service: Self.keychainService, account: Self.hostsAccount)
@@ -415,6 +433,10 @@ final class AppModel: ObservableObject {
     func releaseHeldInput() { transport?.releaseHeldInput() }
 
     private func stop() {
+        if let current, let latencyMs {
+            hosts.noteSession(current, latencyMs: latencyMs, relayed: relayed)
+            storeHosts()
+        }
         transport = nil
         player.stop()
         statsTimer?.invalidate()
