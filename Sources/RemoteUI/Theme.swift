@@ -374,3 +374,61 @@ public struct PoweredBy: View {
         .accessibilityLabel("by selamet.dev")
     }
 }
+
+/// A flat, full-width button with the same corners as the cards; for rows of equal actions.
+public struct TileButtonStyle: ButtonStyle {
+    private let primary: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init(primary: Bool) { self.primary = primary }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        configuration.label
+            .labelStyle(TileLabelStyle())
+            .font(Theme.font(13, .semibold))
+            .foregroundStyle(primary ? Theme.lemon : Theme.ink)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(shape.fill(primary ? AnyShapeStyle(Theme.ink) : AnyShapeStyle(Color.white.opacity(0.7))))
+            .overlay(shape.strokeBorder(primary ? Color.clear : Theme.ink.opacity(0.1), lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.45))
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .contentShape(shape)
+    }
+}
+
+private struct TileLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 7) {
+            configuration.icon.font(.system(size: 13, weight: .semibold))
+            configuration.title
+        }
+    }
+}
+
+/// A round icon button for a header, such as settings.
+public struct HeaderIconButton: View {
+    private let symbol: String
+    private let label: String
+    private let action: () -> Void
+
+    public init(symbol: String, label: String, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.label = label
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 32, height: 32)
+                .background(Color.white.opacity(0.7), in: Circle())
+                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}

@@ -61,6 +61,7 @@ struct HostPanel: View {
                     LogoMark().frame(width: 34, height: 34)
                     Text("Remote Mac").font(Theme.display(17, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
                     Spacer()
+                    HeaderIconButton(symbol: "gearshape.fill", label: "Ayarlar") { model.showSettings() }
                 }
 
                 if let problem = model.problem {
@@ -74,17 +75,18 @@ struct HostPanel: View {
                     PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 200)
                     HStack(spacing: 8) {
                         if model.connected {
-                            Button("Bağlantıyı kes") { model.disconnectClient() }.buttonStyle(PillButtonStyle(primary: true))
+                            Button { model.disconnectClient() } label: { Label("Bağlantıyı kes", systemImage: "xmark.circle") }
+                                .buttonStyle(TileButtonStyle(primary: true))
+                            Button { model.showKeyWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
+                                .buttonStyle(TileButtonStyle(primary: false))
                         } else {
-                            Button("Remote Mac'i aç") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
+                            Button { model.showKeyWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
+                                .buttonStyle(TileButtonStyle(primary: true))
                             if let url = code.url {
-                                ShareLink(item: url) { Text("Paylaş") }.buttonStyle(PillButtonStyle(primary: false))
+                                ShareLink(item: url) { Label("Paylaş", systemImage: "square.and.arrow.up") }
+                                    .buttonStyle(TileButtonStyle(primary: false))
                             }
                         }
-                        Spacer()
-                        Button { model.showSettings() } label: { Image(systemName: "gearshape.fill") }
-                            .buttonStyle(.plain).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                            .help("Ayarlar").accessibilityLabel("Ayarlar")
                     }
                 } else {
                     SoftCard(padding: 18) {
@@ -97,9 +99,10 @@ struct HostPanel: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Button("Kuruluma devam et") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
-                        Spacer()
-                        Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
+                        Button { model.showKeyWindow() } label: { Label("Kuruluma devam et", systemImage: "arrow.right") }
+                            .buttonStyle(TileButtonStyle(primary: true))
+                        Button { NSApp.terminate(nil) } label: { Label("Çıkış", systemImage: "power") }
+                            .buttonStyle(TileButtonStyle(primary: false))
                     }
                 }
                 PoweredBy()
