@@ -1,0 +1,46 @@
+name: RemoteMac
+options:
+  bundleIdPrefix: com.selametsamli.remotemac
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  RemoteMac:
+    # The shared protocol, client transport and UI kit live in the main repository,
+    # checked out next to this one.
+    path: ../remote-mac
+targets:
+  RemoteMac:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: RemoteMac
+        product: RemoteKit
+      - package: RemoteMac
+        product: RemoteClientCore
+      - package: RemoteMac
+        product: RemoteUI
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Remote Mac
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Mac'teki QR kodu taramak için kamera kullanılır.
+        NSLocalNetworkUsageDescription: Mac'inize yerel ağ üzerinden bağlanır.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.selametsamli.remotemac.ios
+        SWIFT_VERSION: "5"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 9RHWLJA274
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
