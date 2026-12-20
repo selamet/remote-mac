@@ -36,6 +36,15 @@ final class ClientModel: ObservableObject {
     @Published private(set) var formError: String?
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
+    /// Whether the Mac's sound plays here; remembered between sessions.
+    @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(soundOn, forKey: "audio.enabled")
+            transport?.setAudio(enabled: soundOn)
+            if !soundOn { player.stop() }
+        }
+    }
+    private let player = AudioPlayer()
     /// What the stream favours; remembered, and applied at once during a session.
     @Published var quality = StreamQuality.stored {
         didSet {
@@ -136,6 +145,8 @@ final class ClientModel: ObservableObject {
         self.clipboard = clipboard
         transport.onClipboard = { clipboard.receive($0) }
         transport.setQuality(quality)
+        transport.setAudio(enabled: soundOn)
+        transport.onAudio = { [player] in player.play($0) }
         transport.onHostStatus = { [weak self, weak transport] status in
             Task { @MainActor in
                 guard let self, let transport, self.transport === transport else { return }
@@ -220,6 +231,7 @@ final class ClientModel: ObservableObject {
 
     private func stop() {
         transport = nil
+        player.stop()
         clipboard = nil
         statsTimer?.invalidate()
         statsTimer = nil

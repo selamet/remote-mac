@@ -223,3 +223,24 @@ final class LoopbackPasteboard: TextPasteboard, @unchecked Sendable {
     #expect(await eventually { states.all.contains(.streaming(PixelSize(width: 1280, height: 720))) })
     client.disconnect()
 }
+
+@Test func theMacsSoundReachesAClientThatWantsIt() async throws {
+    let shared = SharedKey.generate()
+    let server = makeLoopbackServer(shared, port: 47922)
+    try server.start(); defer { server.stop() }
+    let sound = Box<AudioPacket>(), frames = Box<EncodedFrame>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47922, mediaPort: 47923)
+    client.onAudio = { sound.add($0) }; client.onFrame = { frames.add($0) }
+    client.configure(width: 1280, height: 720, fps: 60)
+    client.connect()
+    // Not asked for: pictures come, sound does not.
+    #expect(await eventually { frames.all.count >= 20 })
+    #expect(sound.all.isEmpty)
+    client.setAudio(enabled: true)
+    #expect(await eventually { sound.all.count >= 10 })
+    let numbers = sound.all.map(\.number)
+    #expect(numbers == numbers.sorted())
+    let decoder = try AudioDecoder()
+    #expect(try sound.all.prefix(5).reduce(0) { $0 + (try decoder.decode($1.payload).count) } > 0)
+    client.disconnect()
+}

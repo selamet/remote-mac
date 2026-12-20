@@ -32,6 +32,8 @@ final class TickingFrameSource: FrameSource, @unchecked Sendable {
             while !Task.isCancelled {
                 seed += 1
                 handler(.frame(e2eBuffer(width: size.width, height: size.height, seed: seed), captureTime: clock_gettime_nsec_np(CLOCK_UPTIME_RAW)))
+                // A little sound with every frame, as a real capture delivers.
+                handler(.audio([Float](repeating: 0.25, count: 2 * 800), captureTime: clock_gettime_nsec_np(CLOCK_UPTIME_RAW)))
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }

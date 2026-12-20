@@ -139,6 +139,8 @@ struct SessionView: View {
                 .help("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar.")
                 Chip(String(model.framesPerSecond) + " kare/sn")
                 if let status = model.hostStatus { HostStatusChip(status) }
+                HeaderIconButton(symbol: model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                 label: model.soundOn ? "Sesi kapat" : "Sesi aç") { model.soundOn.toggle() }
                 QualityMenu(quality: $model.quality) { Text(model.quality.title) }
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Görüntü kalitesi: " + model.quality.detail)

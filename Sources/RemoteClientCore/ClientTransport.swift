@@ -38,6 +38,8 @@ public final class ClientTransport: @unchecked Sendable {
     public var onClipboard: (@Sendable (String) -> Void)?
     /// After a click: whether focus on the Mac is now on a place to type.
     public var onTextFocus: (@Sendable (Bool) -> Void)?
+    /// The Mac's sound, one packet at a time, in order.
+    public var onAudio: (@Sendable (AudioPacket) -> Void)?
     /// How busy the Mac is, every few seconds.
     public var onHostStatus: (@Sendable (HostStatus) -> Void)?
 
@@ -67,6 +69,10 @@ public final class ClientTransport: @unchecked Sendable {
     private var quality = StreamQuality.balanced
     /// What the Mac was last told; it starts every session on balanced.
     private var announcedQuality = StreamQuality.balanced
+    private var audioWanted = false
+    /// What the Mac was last told; it starts every session silent.
+    private var audioAnnounced = false
+    private var lastAudio: UInt32 = 0
     private var hostConfirmed = false
     private var approvalCode = ""
     private var approvalPending = false
@@ -97,6 +103,18 @@ public final class ClientTransport: @unchecked Sendable {
     public func frameDisplayed(captureTime: UInt64) {
         let now = Self.now()
         meterLock.lock(); meter.displayed(captureTime: captureTime, clientNow: now); meterLock.unlock()
+    }
+
+    /// Whether the Mac's sound is wanted. May be called before `connect` and at any time during a session.
+    public func setAudio(enabled: Bool) {
+        queue.async {
+            guard enabled != self.audioWanted else { return }
+            self.audioWanted = enabled
+            if self.hostConfirmed, self.phase == .ready {
+                self.audioAnnounced = enabled
+                self.sendSealed(.audio(enabled: enabled))
+            }
+        }
     }
 
     /// What the stream should favour. May be called before `connect` and at any time during a session.
@@ -297,6 +315,10 @@ public final class ClientTransport: @unchecked Sendable {
 
     private func sendConfigure() {
         guard phase == .ready, let wanted else { return }
+        if audioWanted != audioAnnounced {
+            audioAnnounced = audioWanted
+            sendSealed(.audio(enabled: audioWanted))
+        }
         // The Mac must know the quality before it builds the first stream.
         if quality != announcedQuality {
             announcedQuality = quality
@@ -338,8 +360,15 @@ public final class ClientTransport: @unchecked Sendable {
     }
 
     private func handleMedia(_ datagram: Data) {
-        guard let plain = try? mediaOpener?.open(datagram), let (kind, body) = try? MediaPacket.unwrap(plain),
-              kind == .video, let packet = try? VideoPacket(decoding: body) else { return }
+        guard let plain = try? mediaOpener?.open(datagram), let (kind, body) = try? MediaPacket.unwrap(plain) else { return }
+        if kind == .audio {
+            // Sound that arrives out of order is worth less than silence.
+            guard audioWanted, let packet = try? AudioPacket(decoding: body), packet.number > lastAudio else { return }
+            lastAudio = packet.number
+            onAudio?(packet)
+            return
+        }
+        guard kind == .video, let packet = try? VideoPacket(decoding: body) else { return }
         videoSeen = true
         lastHeard = .now()
         for output in reassembler.ingest(packet) {

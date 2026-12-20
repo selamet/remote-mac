@@ -23,6 +23,11 @@ final class MediaSender: @unchecked Sendable {
     private var sealer: PacketSealer?
     private var encoder: VideoEncoder?
     private var nextNumber: UInt32 = 1
+    // Sound has its own lock: encoding it must never wait for a video frame.
+    private let audioLock = NSLock()
+    private var audioEnabled = false
+    private var audioEncoder: AudioEncoder?
+    private var nextAudioNumber: UInt32 = 1
 
     init(channel: SessionChannel) { self.channel = channel }
 
@@ -44,6 +49,32 @@ final class MediaSender: @unchecked Sendable {
     func requestKeyframe() {
         lock.lock(); let e = encoder; lock.unlock()
         e?.requestKeyframe()
+    }
+
+    func setAudio(enabled: Bool) {
+        audioLock.lock()
+        audioEnabled = enabled
+        // A fresh encoder next time: stale samples from before the pause are not sent.
+        if !enabled { audioEncoder = nil }
+        audioLock.unlock()
+    }
+
+    func sendAudio(_ samples: [Float], captureTime: UInt64) {
+        audioLock.lock()
+        guard audioEnabled else { audioLock.unlock(); return }
+        if audioEncoder == nil { audioEncoder = try? AudioEncoder() }
+        let bodies = (audioEncoder?.encode(interleaved: samples) ?? []).map { payload -> Data in
+            defer { nextAudioNumber &+= 1 }
+            return AudioPacket(number: nextAudioNumber, captureTime: captureTime, payload: payload).encoded()
+        }
+        audioLock.unlock()
+        guard !bodies.isEmpty else { return }
+        lock.lock()
+        guard var s = sealer else { lock.unlock(); return }
+        let datagrams = bodies.map { s.seal(MediaPacket.wrap(.audio, $0)) }
+        sealer = s
+        lock.unlock()
+        for d in datagrams { channel.sendMedia(d) }
     }
 
     /// Frame numbers are assigned here so they keep rising when the encoder is replaced.
@@ -363,6 +394,8 @@ public actor HostSession {
             }
         case .requestKeyframe:
             sender.requestKeyframe()
+        case let .audio(enabled):
+            sender.setAudio(enabled: enabled)
         case let .quality(chosen):
             guard chosen != quality else { break }
             quality = chosen
@@ -425,6 +458,7 @@ public actor HostSession {
                 try await frameSource.start(size: size, fps: fps) { [weak self] event in
                     switch event {
                     case let .frame(buffer, captureTime): sender.encode(buffer, captureTime: captureTime)
+                    case let .audio(samples, captureTime): sender.sendAudio(samples, captureTime: captureTime)
                     case let .stopped(reason): Task { await self?.captureStopped(reason) }
                     }
                 }

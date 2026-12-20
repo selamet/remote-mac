@@ -26,6 +26,8 @@ public enum ControlMessage: Equatable, Sendable {
     case configure(width: UInt16, height: UInt16, fps: UInt8)
     case streamInfo(width: UInt16, height: UInt16, displayWidth: UInt16, displayHeight: UInt16)
     case requestKeyframe
+    /// Whether the client wants the Mac's sound.
+    case audio(enabled: Bool)
     /// What the client wants the stream to favour from now on.
     case quality(StreamQuality)
     /// macOS virtual key code and the low 32 bits of `CGEventFlags`.
@@ -68,6 +70,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x12)
         case let .quality(quality):
             w.u8(0x13); w.u8(quality.rawValue)
+        case let .audio(enabled):
+            w.u8(0x14); w.u8(enabled ? 1 : 0)
         case let .key(code, down, flags):
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .text(text):
@@ -116,6 +120,7 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x13:
             guard let quality = StreamQuality(rawValue: try r.u8()) else { throw WireError.invalid("quality") }
             self = .quality(quality)
+        case 0x14: self = .audio(enabled: try r.u8() != 0)
         case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x40:

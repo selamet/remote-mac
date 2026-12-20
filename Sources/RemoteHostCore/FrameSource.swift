@@ -7,6 +7,8 @@ import ScreenCaptureKit
 public enum FrameSourceEvent: @unchecked Sendable {
     /// `captureTime` is on the host's monotonic clock, nanoseconds.
     case frame(CVPixelBuffer, captureTime: UInt64)
+    /// The Mac's sound: interleaved stereo samples at 48 kHz.
+    case audio([Float], captureTime: UInt64)
     case stopped(String)
 }
 
@@ -23,6 +25,7 @@ public enum FrameSourceError: Error { case noDisplay }
 /// Captures the main display with ScreenCaptureKit, scaled by the system to the requested size.
 public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "remotemac.capture", qos: .userInteractive)
+    private let audioQueue = DispatchQueue(label: "remotemac.capture.audio", qos: .userInitiated)
     // Written from async callers, read on the capture queue.
     private let lock = NSLock()
     private var _stream: SCStream?
@@ -53,6 +56,10 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
         c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         c.queueDepth = 3
         c.showsCursor = true
+        c.capturesAudio = true
+        c.sampleRate = Int(AudioFormat.sampleRate)
+        c.channelCount = AudioFormat.channels
+        c.excludesCurrentProcessAudio = true
         return c
     }
 
@@ -66,6 +73,8 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
         let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []),
                               configuration: configuration(size: size, fps: fps), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        // Sound is extra: a Mac that cannot deliver it still shares its screen.
+        try? stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: audioQueue)
         try await stream.startCapture()
         self.stream = stream
     }
@@ -82,6 +91,13 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
     }
 
     public func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio {
+            guard let samples = AudioSamples.interleavedStereo(from: sample) else { return }
+            let seconds = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            let time = seconds.isFinite && seconds > 0 ? UInt64(seconds * 1_000_000_000) : clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            handler?(.audio(samples, captureTime: time))
+            return
+        }
         guard type == .screen, let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
         // Idle and blank samples carry no new picture.
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
