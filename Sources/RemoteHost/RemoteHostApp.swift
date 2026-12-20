@@ -110,6 +110,7 @@ struct HostPanel: View {
                         Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
                     }
                 }
+                PoweredBy()
             }
             .padding(18)
         }
@@ -135,11 +136,6 @@ struct MainView: View {
                 if model.ready || !contentShown {
                     LogoMark(reveal: logoReveal)
                         .frame(width: contentShown ? 56 : 150, height: contentShown ? 56 : 150)
-                } else {
-                    TickGauge(progress: Double(grantedCount) / 2, thickness: 10) {
-                        Text("\(grantedCount) / 2").font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
-                    }
-                    .frame(width: 130, height: 70)
                 }
                 if contentShown {
                     Group {
@@ -149,10 +145,12 @@ struct MainView: View {
                 }
             }
             .padding(32)
+            .padding(.bottom, 14)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         }
-        .frame(width: 440, height: 660)
+        .frame(width: 440, height: 680)
+        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 14) }
         .onAppear(perform: play)
     }
 
@@ -171,30 +169,31 @@ struct MainView: View {
     @ViewBuilder
     private var setup: some View {
         if !started && grantedCount == 0 {
-            step(title: "Merhaba! 👋",
+            step(symbol: "hand.wave.fill", title: "Merhaba!",
                  body: "Bu Mac'i telefonundan ya da başka bir Mac'ten kullanabilmen için iki küçük izne ihtiyacım var. Söz, bir dakikanı almaz.",
                  note: nil, action: "Başlayalım") { started = true }
         } else if !model.screenRecordingGranted {
             if model.screenRecordingRequested {
-                step(title: "Neredeyse oldu",
+                step(symbol: "arrow.clockwise", title: "Neredeyse oldu",
                      body: "Sistem Ayarları'nda “Remote Mac Sunucusu”nun yanındaki anahtarı aç. macOS bu izni ancak uygulama yeniden açılınca geçerli sayıyor; açtıysan beni yeniden başlat.",
                      note: "Ayarlar açılmadıysa: Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı",
                      action: "Yeniden başlat") { model.relaunch() }
             } else {
-                step(title: "Önce ekranını görmem lazım",
+                step(symbol: "display", title: "Önce ekranını görmem lazım",
                      body: "Ekranını yalnızca senin bağlandığın cihaza, uçtan uca şifreli olarak gönderirim. Başka hiçbir yere gitmez, hiçbir yerde saklanmaz.",
                      note: "1. adım: Ekran Kaydı izni", action: "İzin ver") { model.requestScreenRecording() }
             }
         } else {
-            step(title: "Şimdi de klavye ve fare",
+            step(symbol: "keyboard.fill", title: "Şimdi de klavye ve fare",
                  body: "Telefonunda dokunduğunda ya da yazdığında bunu bu Mac'e iletebilmem için gerekli. Sen bağlı değilken hiçbir şeye dokunmam.",
                  note: "2. adım: Erişilebilirlik izni. Anahtarı açınca burası kendiliğinden ilerler.",
                  action: "İzin ver") { model.requestAccessibility() }
         }
     }
 
-    private func step(title: String, body: String, note: String?, action: String, perform: @escaping () -> Void) -> some View {
+    private func step(symbol: String, title: String, body: String, note: String?, action: String, perform: @escaping () -> Void) -> some View {
         VStack(spacing: 16) {
+            StepBadge(symbol: symbol).frame(width: 84, height: 84)
             Text(title).font(Theme.font(30, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
             SoftCard(padding: 22) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -215,7 +214,7 @@ struct MainView: View {
 
     @ViewBuilder
     private var pairing: some View {
-        Text(model.connected ? "Bağlısın 🎉" : "Hazırız! Telefonunla tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
+        Text(model.connected ? "Bağlısın" : "Hazırız! Telefonunla tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
         if let problem = model.problem {
             Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -230,7 +229,7 @@ struct MainView: View {
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected)
-                Button(copied ? "Kopyalandı ✓" : "Anahtarı kopyala") {
+                Button(copied ? "Kopyalandı" : "Anahtarı kopyala") {
                     model.copyKey()
                     copied = true
                 }

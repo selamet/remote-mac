@@ -86,3 +86,28 @@ public struct LogoMark: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A drawn badge for a step: a black disc with a symbol, inside a ring of ticks.
+public struct StepBadge: View {
+    private let symbol: String
+
+    /// `symbol` is an SF Symbol name.
+    public init(symbol: String) { self.symbol = symbol }
+
+    public var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            ZStack {
+                Circle().stroke(Theme.teal, style: StrokeStyle(lineWidth: side * 0.09, dash: [side * 0.018, side * 0.026]))
+                    .padding(side * 0.045)
+                Circle().fill(Theme.ink).padding(side * 0.17)
+                Image(systemName: symbol)
+                    .font(.system(size: side * 0.3, weight: .medium))
+                    .foregroundStyle(Theme.lemon)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}

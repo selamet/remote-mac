@@ -151,3 +151,18 @@ public struct SoftToggleStyle: ToggleStyle {
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
+
+/// The maker's credit; opens the site in the browser.
+public struct PoweredBy: View {
+    public static let url = URL(string: "https://selamet.dev")!
+
+    public init() {}
+
+    public var body: some View {
+        Link(destination: Self.url) {
+            (Text("Powered by ").foregroundStyle(Theme.muted) + Text("selamet.dev").foregroundStyle(Theme.ink).underline())
+                .font(Theme.font(11, .semibold))
+        }
+        .accessibilityLabel("Powered by selamet.dev")
+    }
+}

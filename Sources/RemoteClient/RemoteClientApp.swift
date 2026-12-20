@@ -78,6 +78,7 @@ struct ConnectView: View {
             }
             .padding(40)
         }
+        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
     }
 
     private func field(_ label: String, text: Binding<String>, prompt: String) -> some View {
