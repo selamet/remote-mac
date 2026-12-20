@@ -1,4 +1,5 @@
 import Foundation
+import RemoteKit
 
 /// One finished or running session, as the history shows it.
 public struct ConnectionRecord: Codable, Equatable, Identifiable, Sendable {
@@ -11,14 +12,7 @@ public struct ConnectionRecord: Codable, Equatable, Identifiable, Sendable {
 
     public var duration: TimeInterval? { ended.map { max($0.timeIntervalSince(started), 0) } }
 
-    public static func lengthText(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded(.down))
-        if total < 60 { return "\(total) sn" }
-        let minutes = total / 60
-        if minutes < 60 { return "\(minutes) dk" }
-        let rest = minutes % 60
-        return rest == 0 ? "\(minutes / 60) sa" : "\(minutes / 60) sa \(rest) dk"
-    }
+    public static func lengthText(_ seconds: TimeInterval) -> String { DurationText.short(seconds) }
 }
 
 /// Who connected and for how long, newest first, kept in a small file.

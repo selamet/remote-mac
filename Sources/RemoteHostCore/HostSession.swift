@@ -121,6 +121,7 @@ public actor HostSession {
     private let statusSource: HostStatusSource?
     private let statusInterval: Duration
     private var statusTask: Task<Void, Never>?
+    private var workWatcher: WorkWatcher
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onDevice: (@Sendable (DeviceInfo) -> Void)?
     private var device: DeviceInfo?
@@ -155,7 +156,8 @@ public actor HostSession {
                 approvalTimeout: Duration = .seconds(60),
                 pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500),
                 focusProbe: FocusProbe? = nil, focusDelays: [Duration] = [.milliseconds(200), .milliseconds(700)],
-                statusSource: HostStatusSource? = nil, statusInterval: Duration = .seconds(2)) {
+                statusSource: HostStatusSource? = nil, statusInterval: Duration = .seconds(2),
+                workWatcher: WorkWatcher = WorkWatcher()) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -175,6 +177,7 @@ public actor HostSession {
         self.focusDelays = focusDelays
         self.statusSource = statusSource
         self.statusInterval = statusInterval
+        self.workWatcher = workWatcher
         self.onAuthenticated = onAuthenticated
         self.onDevice = onDevice
         self.onEnded = onEnded
@@ -311,6 +314,10 @@ public actor HostSession {
     private func report(_ status: HostStatus) {
         guard state == .ready else { return }
         sendSealed(.hostStatus(status))
+        let elapsed = Double(statusInterval.components.seconds) + Double(statusInterval.components.attoseconds) / 1e18
+        if let seconds = workWatcher.sample(cpu: status.cpu, after: elapsed) {
+            sendSealed(.workFinished(seconds: UInt32(clamping: seconds)))
+        }
     }
 
     /// From here on, text copied on this Mac goes to the client and the other way round.
@@ -460,7 +467,7 @@ public actor HostSession {
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus, .displays:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus, .displays, .workFinished:
             await end(bye: .protocolError)
         }
     }

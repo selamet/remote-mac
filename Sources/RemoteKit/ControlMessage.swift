@@ -49,6 +49,8 @@ public enum ControlMessage: Equatable, Sendable {
     case clipboard(String)
     case ping(clientTime: UInt64)
     case pong(clientTime: UInt64, hostTime: UInt64)
+    /// A long, heavy job on the Mac has just finished; it took this long.
+    case workFinished(seconds: UInt32)
     /// Sent by the Mac every few seconds during a session.
     case hostStatus(HostStatus)
     case bye(ByeReason)
@@ -102,6 +104,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x30); w.u64(clientTime)
         case let .pong(clientTime, hostTime):
             w.u8(0x31); w.u64(clientTime); w.u64(hostTime)
+        case let .workFinished(seconds):
+            w.u8(0x33); w.u32(seconds)
         case let .hostStatus(status):
             w.u8(0x32); w.u8(status.cpu); w.u8(status.memory); w.u8(status.thermal)
         case let .bye(reason):
@@ -150,6 +154,7 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x17: self = .curtain(enabled: try r.u8() != 0)
         case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
+        case 0x33: self = .workFinished(seconds: try r.u32())
         case 0x40:
             let body = r.rest()
             guard body.count <= ClipboardSync.maxBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("clipboard") }
