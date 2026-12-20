@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(__file__))
 import relay_server as relay  # noqa: E402
 
-HOST, CLIENT = 1, 2
+HOST, CLIENT, PROBE = 1, 2, 3
 
 
 def preamble(role, ident):
@@ -71,6 +71,22 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_client_learns_at_once_that_the_host_is_offline(self):
         client_r, _ = await self.open(CLIENT, b"B" * 16)
         self.assertEqual(await asyncio.wait_for(client_r.read(16), 1), b"\x02")
+
+    async def test_a_probe_hears_that_the_host_waits_and_leaves_it_waiting(self):
+        host_r, host_w = await self.open(HOST, b"A" * 16)
+        await asyncio.sleep(0.02)
+        probe_r, _ = await self.open(PROBE, b"A" * 16)
+        self.assertEqual(await asyncio.wait_for(probe_r.read(16), 1), b"\x01")
+        self.assertEqual(await asyncio.wait_for(probe_r.read(16), 1), b"")
+        client_r, client_w = await self.open(CLIENT, b"A" * 16)
+        self.assertEqual((await asyncio.wait_for(client_r.readexactly(9), 1))[:1], b"\x01")
+        client_w.write(b"still here")
+        self.assertEqual((await asyncio.wait_for(host_r.readexactly(19), 1))[9:], b"still here")
+
+    async def test_a_probe_hears_that_nobody_waits(self):
+        probe_r, _ = await self.open(PROBE, b"B" * 16)
+        self.assertEqual(await asyncio.wait_for(probe_r.read(16), 1), b"\x02")
+        self.assertEqual(await asyncio.wait_for(probe_r.read(16), 1), b"")
 
     async def test_a_client_never_reaches_a_host_with_another_id(self):
         await self.open(HOST, b"A" * 16)

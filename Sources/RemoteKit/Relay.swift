@@ -16,7 +16,8 @@ public struct RelayRoute: Equatable, Sendable {
     }
 }
 
-public enum RelayRole: UInt8, Sendable { case host = 1, client = 2 }
+/// `probe` only asks whether a Mac is waiting; the relay answers and hangs up.
+public enum RelayRole: UInt8, Sendable { case host = 1, client = 2, probe = 3 }
 
 /// The few bytes spoken to the relay itself. Everything after them is the ordinary session,
 /// sealed end to end, which the relay passes on without being able to read it.

@@ -8,6 +8,8 @@ TCP: each side opens with b"RMR1" + role (1 host, 2 client) + a 16-byte id both 
 pairing key. A host waits and hears b"\\x00" pings; when a client with the same id arrives both
 get b"\\x01" + an 8-byte session token and from then on every byte is passed across. A client
 whose host is not waiting gets b"\\x02".
+Role 3 only asks: it gets b"\\x01" if a host waits under that id, b"\\x02" if not, and the
+waiting host is left as it is.
 
 UDP: each side registers its address with b"RMRU" + token + role, and repeats that now and then.
 Any other datagram from a registered address goes to the other end of its session.
@@ -19,7 +21,7 @@ import signal
 
 MAGIC_TCP = b"RMR1"
 MAGIC_UDP = b"RMRU"
-HOST, CLIENT = 1, 2
+HOST, CLIENT, PROBE = 1, 2, 3
 PAIRED, OFFLINE, PING = b"\x01", b"\x02", b"\x00"
 
 log = logging.getLogger("relay")
@@ -126,6 +128,11 @@ class Relay:
             await self._wait_as_host(ident, reader, writer)
         elif role == CLIENT:
             await self._join_as_client(ident, reader, writer)
+        elif role == PROBE:
+            # Only asks; the waiting connection stays as it is for a client to take.
+            entry = self.waiting.get(ident)
+            writer.write(PAIRED if entry is not None and not entry[2].done() else OFFLINE)
+            await writer.drain()
 
     async def _wait_as_host(self, ident, reader, writer):
         previous = self.waiting.get(ident)
