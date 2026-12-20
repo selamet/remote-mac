@@ -104,11 +104,28 @@ final class ClientModel: ObservableObject {
         self.transport = transport
         screen = .connecting
         view.flush()
-        let size = view.drawablePixelSize
-        if size.width > 0, size.height > 0 { transport.configure(width: size.width, height: size.height, fps: 60) }
+        // The video view joins the window only once the stream starts, and the stream starts only
+        // once a size has been asked for. So ask for the window's size now; the view asks again
+        // with its exact size when it appears.
+        let size = initialPixelSize()
+        transport.configure(width: size.width, height: size.height, fps: 60)
         transport.connect()
         shortcutTap.installIfPermitted()
         startStats()
+    }
+
+    private func initialPixelSize() -> PixelSize {
+        let drawable = view.drawablePixelSize
+        if drawable.width > 0, drawable.height > 0 { return drawable }
+        let window = NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+        if let content = window?.contentView {
+            let size = content.convertToBacking(content.bounds).size
+            if size.width > 0, size.height > 0 { return PixelSize(width: Int(size.width), height: Int(size.height)) }
+        }
+        let screen = NSScreen.main
+        let scale = screen?.backingScaleFactor ?? 2
+        let frame = screen?.frame.size ?? CGSize(width: 1280, height: 800)
+        return PixelSize(width: Int(frame.width * scale), height: Int(frame.height * scale))
     }
 
     private func apply(_ state: ClientState) {
