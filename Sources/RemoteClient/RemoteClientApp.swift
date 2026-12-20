@@ -18,6 +18,7 @@ struct RemoteClientApp: App {
                 .frame(minWidth: 760, minHeight: 520)
         }
         .defaultSize(width: 1280, height: 800)
+        .windowStyle(.hiddenTitleBar)
     }
 }
 
@@ -119,7 +120,8 @@ struct SessionView: View {
                 Button("Tam ekran") { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
                 Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            // Room for the window buttons, which float over this bar now that the title bar is hidden.
+            .padding(.leading, 84).padding(.trailing, 16).padding(.vertical, 8)
             .background(SoftBackground(motif: false))
 
             VideoSurface(view: model.view).background(Color.black)

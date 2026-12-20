@@ -119,7 +119,12 @@ final class HostModel: ObservableObject {
         if keyWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: self)))
             window.title = "Remote Mac"
-            window.styleMask = [.titled, .closable]
+            // The content runs under the title bar, so only the three window buttons float over it.
+            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.appearance = NSAppearance(named: .aqua)
             window.isReleasedWhenClosed = false
             window.center()
             keyWindow = window

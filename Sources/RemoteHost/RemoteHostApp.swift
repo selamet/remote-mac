@@ -81,7 +81,7 @@ struct HostPanel: View {
                         if model.connected {
                             Button("Bağlantıyı kes") { model.disconnectClient() }.buttonStyle(PillButtonStyle(primary: true))
                         } else {
-                            Button("Büyük göster") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
+                            Button("Remote Mac'i aç") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
                             if let url = code.url {
                                 ShareLink(item: url) { Text("Paylaş") }.buttonStyle(PillButtonStyle(primary: false))
                             }
@@ -129,24 +129,19 @@ struct MainView: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            VStack(spacing: 18) {
-                if !contentShown {
-                    LogoMark(reveal: logoReveal).frame(width: 150, height: 150)
-                }
-                if contentShown {
-                    Group {
-                        if model.ready { pairing } else { setup }
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
+            if !contentShown {
+                LogoMark(reveal: logoReveal).frame(width: 160, height: 160)
+            } else if model.ready {
+                pairing.padding(.horizontal, 56).transition(.opacity)
+            } else {
+                setup.frame(width: 400).transition(.opacity.combined(with: .move(edge: .bottom)))
             }
-            .padding(32)
-            .padding(.bottom, 14)
-            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
-            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         }
-        .frame(width: 440, height: 740)
-        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 14) }
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
+        .frame(width: 880, height: 600)
+        .overlay(alignment: .bottomTrailing) { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
+        .ignoresSafeArea()
         .onAppear(perform: play)
     }
 
@@ -212,52 +207,65 @@ struct MainView: View {
 
     @ViewBuilder
     private var pairing: some View {
-        VStack(spacing: 8) {
-            Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
-            if model.connected { Headline("Bir cihaz ", "bağlı", size: 28) } else { Headline("Remote Mac ile ", "tara", size: 28) }
-        }
-        .riseIn()
-        if let problem = model.problem {
-            Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Theme.blush, in: Capsule())
-        }
-        if let code = model.pairingCode {
-            PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected)
-                .riseIn(delay: 0.08)
-            HStack(spacing: 10) {
-                if let url = code.url {
-                    ShareLink(item: url, subject: Text("Remote Mac bağlantısı")) { Label("Paylaş", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(PillButtonStyle(primary: true))
+        HStack(spacing: 64) {
+            VStack(alignment: .leading, spacing: 18) {
+                LogoMark().frame(width: 56, height: 56)
+                Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
+                if model.connected { Headline("Bir cihaz\n", "bağlı", size: 42) } else { Headline("Remote Mac ile\n", "tara, bağlan", size: 42) }
+                Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
+                    .font(Theme.font(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                if let problem = model.problem {
+                    Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Theme.blush, in: Capsule())
                 }
-                Button {
-                    model.copyKey()
-                    copied = true
-                } label: {
-                    Label(copied ? "Kopyalandı" : "Anahtarı kopyala", systemImage: copied ? "checkmark" : "doc.on.doc")
-                }
-                .buttonStyle(PillButtonStyle(primary: false))
-            }
-            .riseIn(delay: 0.16)
-            Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
-                .font(Theme.font(12)).foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .riseIn(delay: 0.22)
-            Button { confirmingRenewal = true } label: { Label("QR'ı yenile", systemImage: "arrow.triangle.2.circlepath") }
-                .buttonStyle(.plain)
-                .font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
-                .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
-                    Button("Yenile", role: .destructive) {
-                        copied = false
-                        model.regenerateKey()
+                HStack(spacing: 10) {
+                    if model.connected {
+                        Button { model.disconnectClient() } label: { Label("Bağlantıyı kes", systemImage: "xmark") }
+                            .buttonStyle(PillButtonStyle(primary: true))
+                    } else if let url = model.pairingCode?.url {
+                        ShareLink(item: url, subject: Text("Remote Mac bağlantısı")) { Label("Paylaş", systemImage: "square.and.arrow.up") }
+                            .buttonStyle(PillButtonStyle(primary: true))
                     }
-                    Button("Vazgeç", role: .cancel) {}
-                } message: {
-                    Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
+                    Button {
+                        model.copyKey()
+                        copied = true
+                    } label: {
+                        Label(copied ? "Kopyalandı" : "Anahtarı kopyala", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(PillButtonStyle(primary: false))
                 }
-        } else {
-            Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
+                .padding(.top, 4)
+                HStack(spacing: 18) {
+                    Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
+                        Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                    }
+                    .toggleStyle(SoftToggleStyle())
+                    .fixedSize()
+                    Button { confirmingRenewal = true } label: { Label("QR'ı yenile", systemImage: "arrow.triangle.2.circlepath") }
+                        .buttonStyle(.plain)
+                        .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                        .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
+                            Button("Yenile", role: .destructive) {
+                                copied = false
+                                model.regenerateKey()
+                            }
+                            Button("Vazgeç", role: .cancel) {}
+                        } message: {
+                            Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
+                        }
+                }
+                .padding(.top, 6)
+            }
+            .frame(maxWidth: 360, alignment: .leading)
+            .riseIn()
+
+            if let code = model.pairingCode {
+                PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 280)
+                    .riseIn(delay: 0.1)
+            } else {
+                SoftCard { Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink) }
+            }
         }
     }
 }
-
