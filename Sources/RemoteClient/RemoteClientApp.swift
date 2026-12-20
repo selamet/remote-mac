@@ -48,8 +48,8 @@ struct ConnectView: View {
             HStack(spacing: 48) {
                 VStack(alignment: .leading, spacing: 18) {
                     LogoMark().frame(width: 84, height: 84)
-                    Text("Evdeki Mac'in,\nolduğun yerde").font(Theme.font(44, .light)).foregroundStyle(Theme.ink)
-                    Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş evdeki Mac'te kalır.")
+                    Text("Her yerden\nMac'ine bağlan").font(Theme.font(44, .light)).foregroundStyle(Theme.ink)
+                    Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır.")
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
                 }
