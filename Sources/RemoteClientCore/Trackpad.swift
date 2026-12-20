@@ -159,11 +159,14 @@ public struct ZoomViewport: Equatable, Sendable {
         scale == 1 && cover > 0 && pictureHeight > 0 && pictureHeight <= viewSize.height - cover
     }
 
-    /// Puts a picture that fits in the middle of the part left open. False when it does not fit.
+    /// Lifts a picture that fits just clear of the cover, and no further: the space above it
+    /// belongs to the bars. False when it does not fit.
     @discardableResult
-    public mutating func centreAboveCover(pictureHeight: CGFloat, viewSize: CGSize) -> Bool {
+    public mutating func seatAboveCover(pictureHeight: CGFloat, viewSize: CGSize, gap: CGFloat = 8) -> Bool {
         guard fits(pictureHeight: pictureHeight, viewSize: viewSize) else { return false }
-        offset = CGSize(width: 0, height: -cover / 2)
+        let bottom = (viewSize.height + pictureHeight) / 2, top = (viewSize.height - pictureHeight) / 2
+        let lift = max(0, bottom - (viewSize.height - cover - gap))
+        offset = CGSize(width: 0, height: -min(lift, top))
         return true
     }
 

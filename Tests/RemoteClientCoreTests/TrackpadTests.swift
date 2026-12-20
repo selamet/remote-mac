@@ -361,21 +361,29 @@ import RemoteKit
 @Suite struct PictureAboveCoverTests {
     private let view = CGSize(width: 400, height: 800)
 
-    @Test func aPictureThatFitsSitsInTheMiddleOfTheOpenPart() {
+    @Test func aPictureThatFitsSitsJustAboveTheCover() {
         var viewport = ZoomViewport()
         viewport.setCover(400, viewSize: view)
         #expect(viewport.fits(pictureHeight: 250, viewSize: view))
-        let moved250 = viewport.centreAboveCover(pictureHeight: 250, viewSize: view)
-        #expect(moved250)
-        // The picture's middle moves from 400 to the middle of the open 400 points: 200.
-        #expect(viewport.offset == CGSize(width: 0, height: -200))
+        let moved = viewport.seatAboveCover(pictureHeight: 250, viewSize: view)
+        #expect(moved)
+        // Its bottom was at 525; the cover starts at 400 and it stops 8 short of that.
+        #expect(viewport.offset == CGSize(width: 0, height: -133))
+    }
+
+    @Test func aPictureAlreadyClearOfTheCoverStaysPut() {
+        var viewport = ZoomViewport()
+        viewport.setCover(100, viewSize: view)
+        let moved = viewport.seatAboveCover(pictureHeight: 250, viewSize: view)
+        #expect(moved)
+        #expect(viewport.offset == .zero)
     }
 
     @Test func aPictureTooTallForTheOpenPartIsLeftToSlide() {
         var viewport = ZoomViewport()
         viewport.setCover(500, viewSize: view)
         #expect(!viewport.fits(pictureHeight: 350, viewSize: view))
-        let moved350 = viewport.centreAboveCover(pictureHeight: 350, viewSize: view)
+        let moved350 = viewport.seatAboveCover(pictureHeight: 350, viewSize: view)
         #expect(!moved350)
         #expect(viewport.offset == .zero)
     }
@@ -389,7 +397,7 @@ import RemoteKit
 
     @Test func withNothingCoveringTheViewThereIsNothingToDo() {
         var viewport = ZoomViewport()
-        let moved250 = viewport.centreAboveCover(pictureHeight: 250, viewSize: view)
+        let moved250 = viewport.seatAboveCover(pictureHeight: 250, viewSize: view)
         #expect(!moved250)
         #expect(viewport.offset == .zero)
     }
