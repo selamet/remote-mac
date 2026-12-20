@@ -94,6 +94,35 @@ final class HostModel: ObservableObject {
         keyWindow?.makeKeyAndOrderFront(nil)
     }
 
+    /// What the QR code carries: where this Mac is and the key.
+    var pairingCode: PairingCode? {
+        guard let key else { return nil }
+        var name = ProcessInfo.processInfo.hostName
+        if !name.contains(".") { name += ".local" }
+        return PairingCode(name: name, address: Self.localAddress(), key: key)
+    }
+
+    /// The IPv4 address of the first active Wi-Fi or Ethernet interface.
+    private static func localAddress() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var found: [String: String] = [:]
+        var cursor = list
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            guard let addr = entry.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET),
+                  entry.pointee.ifa_flags & UInt32(IFF_UP) != 0, entry.pointee.ifa_flags & UInt32(IFF_LOOPBACK) == 0 else { continue }
+            let name = String(cString: entry.pointee.ifa_name)
+            guard name.hasPrefix("en") else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                found[name] = String(cString: host)
+            }
+        }
+        return found.keys.sorted().first.flatMap { found[$0] }
+    }
+
     func copyKey() {
         guard let key else { return }
         NSPasteboard.general.clearContents()

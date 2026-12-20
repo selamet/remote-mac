@@ -3,7 +3,13 @@ import PackageDescription
 
 let package = Package(
     name: "RemoteMac",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v26)],
+    products: [
+        // What the iPhone app (separate repository) links against.
+        .library(name: "RemoteKit", targets: ["RemoteKit"]),
+        .library(name: "RemoteClientCore", targets: ["RemoteClientCore"]),
+        .library(name: "RemoteUI", targets: ["RemoteUI"]),
+    ],
     targets: [
         .target(name: "RemoteKit"),
         .target(name: "RemoteHostCore", dependencies: ["RemoteKit"]),

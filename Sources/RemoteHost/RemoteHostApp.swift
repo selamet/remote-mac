@@ -119,42 +119,68 @@ struct HostPanel: View {
 struct KeyView: View {
     @ObservedObject var model: HostModel
     @State private var copied = false
+    @State private var logoReveal = 0.0
+    @State private var contentShown = false
 
     var body: some View {
         ZStack {
             SoftBackground()
-            VStack(spacing: 20) {
-                Text("Bu Mac'in anahtarı").font(Theme.font(30, .light)).foregroundStyle(Theme.ink)
-                Text("Diğer cihazda Remote Mac'i açıp bu anahtarı girin. Anahtarı bilen herkes bu Mac'i kullanabilir.")
-                    .font(Theme.font(13)).foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if let key = model.key {
-                    SoftCard {
-                        VStack(spacing: 18) {
-                            if let qr = QRCode.image(for: key.displayString) {
-                                Image(nsImage: qr).interpolation(.none).resizable().frame(width: 190, height: 190)
-                                    .accessibilityLabel("Anahtarın QR kodu")
-                            }
-                            Text(key.displayString)
-                                .font(.system(size: 13, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Theme.ink)
-                                .multilineTextAlignment(.center)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Button(copied ? "Kopyalandı" : "Kopyala") {
-                        model.copyKey()
-                        copied = true
-                    }
-                    .buttonStyle(PillButtonStyle(primary: true))
-                } else {
-                    Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
+            VStack(spacing: 18) {
+                LogoMark(reveal: logoReveal)
+                    .frame(width: contentShown ? 64 : 150, height: contentShown ? 64 : 150)
+                if contentShown {
+                    content.transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
             .padding(32)
         }
-        .frame(width: 440)
+        .frame(width: 440, height: 640)
+        .onAppear(perform: play)
+    }
+
+    /// The logo draws itself, then makes room for the QR code.
+    private func play() {
+        logoReveal = 0
+        contentShown = false
+        withAnimation(.easeInOut(duration: 0.9)) { logoReveal = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { contentShown = true }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        Text("Telefonunla tara").font(Theme.font(30, .light)).foregroundStyle(Theme.ink)
+        Text("iPhone'da Remote Mac'i açıp bu kodu tarayın. Başka bir Mac'ten bağlanacaksanız alttaki anahtarı girin.")
+            .font(Theme.font(13)).foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        if let code = model.pairingCode {
+            SoftCard(padding: 20) {
+                VStack(spacing: 14) {
+                    if let qr = QRCode.image(for: code.string) {
+                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: 230, height: 230)
+                            .accessibilityLabel("Bağlantı QR kodu")
+                    }
+                    Text(code.key.displayString)
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 8) {
+                StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected)
+                Button(copied ? "Kopyalandı" : "Anahtarı kopyala") {
+                    model.copyKey()
+                    copied = true
+                }
+                .buttonStyle(PillButtonStyle(primary: true))
+            }
+            Text("Bu kodu gören herkes bu Mac'i kullanabilir.").font(Theme.font(11)).foregroundStyle(Theme.muted)
+        } else {
+            Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
+        }
     }
 }
 

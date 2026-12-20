@@ -55,11 +55,14 @@ public struct TickGauge<Label: View>: View {
 /// The app's mark: a ticked stadium with a pill in the middle. `solid` is the single-color
 /// version for small sizes such as the menu bar.
 public struct LogoMark: View {
+    private let reveal: Double
     private let solid: Bool
     private let ticks: Color
     private let pill: Color
 
-    public init(solid: Bool = false, ticks: Color = Theme.teal, pill: Color = Theme.ink) {
+    /// `reveal` draws the ticks from none (0) to all (1), for the launch animation.
+    public init(solid: Bool = false, ticks: Color = Theme.teal, pill: Color = Theme.ink, reveal: Double = 1) {
+        self.reveal = min(max(reveal, 0), 1)
         self.solid = solid
         self.ticks = ticks
         self.pill = pill
@@ -72,10 +75,10 @@ public struct LogoMark: View {
                 if solid {
                     StadiumOutline().stroke(ticks, lineWidth: 9 * u).frame(width: 76 * u, height: 44 * u)
                 } else {
-                    StadiumOutline().stroke(ticks, style: StrokeStyle(lineWidth: 13 * u, dash: [2.3 * u, 3.1 * u]))
+                    StadiumOutline().trim(from: 0, to: reveal).stroke(ticks, style: StrokeStyle(lineWidth: 13 * u, dash: [2.3 * u, 3.1 * u]))
                         .frame(width: 78 * u, height: 46 * u)
                 }
-                Capsule().fill(pill).frame(width: 26 * u, height: 14 * u)
+                Capsule().fill(pill).frame(width: 26 * u * min(reveal * 2, 1), height: 14 * u)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

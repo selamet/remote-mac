@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import AVFoundation
 import RemoteKit
@@ -117,3 +118,4 @@ public final class VideoDisplayView: NSView {
         return true
     }
 }
+#endif
