@@ -139,6 +139,9 @@ struct SessionView: View {
                 .help("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar.")
                 Chip(String(model.framesPerSecond) + " kare/sn")
                 if let status = model.hostStatus { HostStatusChip(status) }
+                QualityMenu(quality: $model.quality) { Text(model.quality.title) }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Görüntü kalitesi: " + model.quality.detail)
                 Button("Tam ekran") { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
                 Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }

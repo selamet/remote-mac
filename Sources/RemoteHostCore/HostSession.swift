@@ -99,8 +99,10 @@ public actor HostSession {
     private var controlSealer: PacketSealer?
     private var controlOpener: PacketOpener?
     private var mediaOpener: PacketOpener?
-    private var current: (size: PixelSize, fps: Int)?
+    private var current: (size: PixelSize, fps: Int, quality: StreamQuality)?
     private var pending: (requested: PixelSize, fps: Int)?
+    private var lastRequest: (requested: PixelSize, fps: Int)?
+    private var quality = StreamQuality.balanced
     private var debounceTask: Task<Void, Never>?
     private var applying = false
     private var lastHeard = ContinuousClock.now
@@ -361,6 +363,14 @@ public actor HostSession {
             }
         case .requestKeyframe:
             sender.requestKeyframe()
+        case let .quality(chosen):
+            guard chosen != quality else { break }
+            quality = chosen
+            // Rebuild the stream with what was last asked for; before the first request there is nothing to rebuild.
+            if let lastRequest {
+                pending = lastRequest
+                scheduleApply()
+            }
         case let .clipboard(text):
             clipboard?.receive(text)
         case let .text(text):
@@ -401,22 +411,25 @@ public actor HostSession {
         // Starting capture suspends; a second request must not start it again meanwhile.
         applying = true
         defer { applying = false }
+        lastRequest = request
+        let quality = self.quality
         do {
             let display = try await frameSource.displaySize
-            let size = StreamGeometry.fit(display: display, into: request.requested)
-            if let current, current.size == size, current.fps == request.fps { return }
+            let plan = StreamProfile.plan(display: display, requested: request.requested, fps: request.fps, quality: quality)
+            let size = plan.size, fps = plan.fps
+            if let current, current.size == size, current.fps == fps, current.quality == quality { return }
             let sender = self.sender
-            let encoder = try await makeEncoder(EncoderSettings.make(size: size, fps: request.fps)) { sender.send($0) }
+            let encoder = try await makeEncoder(plan.settings) { sender.send($0) }
             if current == nil {
                 sender.setEncoder(encoder)?.invalidate()
-                try await frameSource.start(size: size, fps: request.fps) { [weak self] event in
+                try await frameSource.start(size: size, fps: fps) { [weak self] event in
                     switch event {
                     case let .frame(buffer, captureTime): sender.encode(buffer, captureTime: captureTime)
                     case let .stopped(reason): Task { await self?.captureStopped(reason) }
                     }
                 }
             } else {
-                try await frameSource.reconfigure(size: size, fps: request.fps)
+                try await frameSource.reconfigure(size: size, fps: fps)
                 sender.setEncoder(encoder)?.invalidate()
             }
             guard state == .ready else {
@@ -424,7 +437,7 @@ public actor HostSession {
                 await frameSource.stop()
                 return
             }
-            current = (size, request.fps)
+            current = (size, fps, quality)
             sendSealed(.streamInfo(width: UInt16(clamping: size.width), height: UInt16(clamping: size.height),
                                    displayWidth: UInt16(clamping: display.width), displayHeight: UInt16(clamping: display.height)))
         } catch {

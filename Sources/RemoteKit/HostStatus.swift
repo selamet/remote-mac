@@ -15,3 +15,14 @@ public struct HostStatus: Equatable, Sendable {
         self.thermal = min(thermal, 3)
     }
 }
+
+/// What the stream favours. The client picks; the Mac turns it into size, frame rate and bitrate.
+public enum StreamQuality: UInt8, CaseIterable, Sendable {
+    /// Crisp text: full size, half the frames, twice the bits in each.
+    case sharp = 0
+    case balanced = 1
+    /// Fluid motion: every frame, a smaller picture.
+    case smooth = 2
+    /// For slow or metered connections: small, few frames, little data.
+    case saver = 3
+}

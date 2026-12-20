@@ -36,6 +36,13 @@ final class ClientModel: ObservableObject {
     @Published private(set) var formError: String?
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
+    /// What the stream favours; remembered, and applied at once during a session.
+    @Published var quality = StreamQuality.stored {
+        didSet {
+            StreamQuality.stored = quality
+            transport?.setQuality(quality)
+        }
+    }
     /// How busy the other Mac is, as it last reported.
     @Published private(set) var hostStatus: HostStatus?
     @Published private(set) var pictureSize: PixelSize?
@@ -128,6 +135,7 @@ final class ClientModel: ObservableObject {
         let clipboard = ClipboardSync(board: SystemPasteboard())
         self.clipboard = clipboard
         transport.onClipboard = { clipboard.receive($0) }
+        transport.setQuality(quality)
         transport.onHostStatus = { [weak self, weak transport] status in
             Task { @MainActor in
                 guard let self, let transport, self.transport === transport else { return }

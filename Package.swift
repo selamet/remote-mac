@@ -14,7 +14,7 @@ let package = Package(
         .target(name: "RemoteKit"),
         .target(name: "RemoteHostCore", dependencies: ["RemoteKit"]),
         .target(name: "RemoteClientCore", dependencies: ["RemoteKit"]),
-        .target(name: "RemoteUI"),
+        .target(name: "RemoteUI", dependencies: ["RemoteKit"]),
         .executableTarget(name: "RemoteHost", dependencies: ["RemoteHostCore", "RemoteUI"]),
         .executableTarget(name: "RemoteClient", dependencies: ["RemoteClientCore", "RemoteUI"]),
         .testTarget(name: "RemoteKitTests", dependencies: ["RemoteKit"]),

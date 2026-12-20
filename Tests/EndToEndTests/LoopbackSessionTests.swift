@@ -205,3 +205,21 @@ final class LoopbackPasteboard: TextPasteboard, @unchecked Sendable {
     #expect(await eventually { copied.all == ["mac'ten"] })
     client.disconnect()
 }
+
+@Test func aQualityChosenOnTheClientShapesTheStream() async throws {
+    let shared = SharedKey.generate()
+    let server = makeLoopbackServer(shared, port: 47926)
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47926, mediaPort: 47927)
+    client.onState = { states.add($0) }
+    client.setQuality(.smooth)
+    client.configure(width: 1280, height: 720, fps: 60)
+    client.connect()
+    // Chosen before connecting: the first picture is already the smaller one.
+    #expect(await eventually { states.all.contains(.streaming(PixelSize(width: 960, height: 540))) })
+    #expect(!states.all.contains(.streaming(PixelSize(width: 1280, height: 720))))
+    client.setQuality(.balanced)
+    #expect(await eventually { states.all.contains(.streaming(PixelSize(width: 1280, height: 720))) })
+    client.disconnect()
+}

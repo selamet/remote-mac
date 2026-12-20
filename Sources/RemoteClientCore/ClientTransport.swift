@@ -64,6 +64,9 @@ public final class ClientTransport: @unchecked Sendable {
     private var mediaOpener: PacketOpener?
     private var reassembler = Reassembler()
     private var wanted: (width: UInt16, height: UInt16, fps: UInt8)?
+    private var quality = StreamQuality.balanced
+    /// What the Mac was last told; it starts every session on balanced.
+    private var announcedQuality = StreamQuality.balanced
     private var hostConfirmed = false
     private var approvalCode = ""
     private var approvalPending = false
@@ -94,6 +97,18 @@ public final class ClientTransport: @unchecked Sendable {
     public func frameDisplayed(captureTime: UInt64) {
         let now = Self.now()
         meterLock.lock(); meter.displayed(captureTime: captureTime, clientNow: now); meterLock.unlock()
+    }
+
+    /// What the stream should favour. May be called before `connect` and at any time during a session.
+    public func setQuality(_ quality: StreamQuality) {
+        queue.async {
+            guard quality != self.quality else { return }
+            self.quality = quality
+            if self.hostConfirmed, self.phase == .ready {
+                self.announcedQuality = quality
+                self.sendSealed(.quality(quality))
+            }
+        }
     }
 
     /// The picture size wanted, in pixels. May be called before `connect` and again on every resize.
@@ -282,6 +297,11 @@ public final class ClientTransport: @unchecked Sendable {
 
     private func sendConfigure() {
         guard phase == .ready, let wanted else { return }
+        // The Mac must know the quality before it builds the first stream.
+        if quality != announcedQuality {
+            announcedQuality = quality
+            sendSealed(.quality(quality))
+        }
         sendSealed(.configure(width: wanted.width, height: wanted.height, fps: wanted.fps))
     }
 

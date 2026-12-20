@@ -26,6 +26,8 @@ public enum ControlMessage: Equatable, Sendable {
     case configure(width: UInt16, height: UInt16, fps: UInt8)
     case streamInfo(width: UInt16, height: UInt16, displayWidth: UInt16, displayHeight: UInt16)
     case requestKeyframe
+    /// What the client wants the stream to favour from now on.
+    case quality(StreamQuality)
     /// macOS virtual key code and the low 32 bits of `CGEventFlags`.
     case key(code: UInt16, down: Bool, flags: UInt32)
     /// Text to type as it is, whatever keyboard layout the Mac uses.
@@ -64,6 +66,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x11); w.u16(width); w.u16(height); w.u16(displayWidth); w.u16(displayHeight)
         case .requestKeyframe:
             w.u8(0x12)
+        case let .quality(quality):
+            w.u8(0x13); w.u8(quality.rawValue)
         case let .key(code, down, flags):
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .text(text):
@@ -109,6 +113,9 @@ public enum ControlMessage: Equatable, Sendable {
             let body = r.rest()
             guard body.count <= ControlMessage.maxTextBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("text") }
             self = .text(text)
+        case 0x13:
+            guard let quality = StreamQuality(rawValue: try r.u8()) else { throw WireError.invalid("quality") }
+            self = .quality(quality)
         case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x40:
