@@ -111,7 +111,7 @@ struct SessionView: View {
                 }
                 .frame(width: 92, height: 34)
                 .help("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar.")
-                Chip("\(model.framesPerSecond) kare/sn")
+                Chip(String(model.framesPerSecond) + " kare/sn")
                 Button("Tam ekran") { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
                 Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }
@@ -122,7 +122,7 @@ struct SessionView: View {
 
             HStack {
                 if let size = model.pictureSize {
-                    Text("\(size.width) × \(size.height)").font(Theme.font(12, .medium)).foregroundStyle(Theme.muted).monospacedDigit()
+                    Text(verbatim: "\(size.width) × \(size.height)").font(Theme.font(12, .medium)).foregroundStyle(Theme.muted).monospacedDigit()
                 }
                 Spacer()
                 Text(model.capturesSystemShortcuts
