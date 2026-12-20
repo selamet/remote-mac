@@ -61,6 +61,7 @@ final class VideoView: UIView {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
             swipe.numberOfTouchesRequired = 3
             swipe.direction = direction
+            swipe.delegate = self
             addGestureRecognizer(swipe)
         }
         // A mouse or trackpad attached to the device: moving, and scrolling with its wheel.
@@ -374,6 +375,15 @@ final class VideoView: UIView {
         }
         onInput?(.scroll(dx: Int16(clamping: Int(translation.x.rounded())), dy: Int16(clamping: Int(translation.y.rounded())),
                          phase: phase, momentum: 0))
+    }
+}
+
+extension VideoView: UIGestureRecognizerDelegate {
+    /// Two fingers often land a moment before the third; the scroll that starts then must not
+    /// shut the three-finger swipe out.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer is UISwipeGestureRecognizer || other is UISwipeGestureRecognizer
     }
 }
 
