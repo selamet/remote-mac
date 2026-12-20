@@ -25,7 +25,7 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen: Equatable { case welcome, scanning, connecting, session, ended(String) }
+    enum Screen: Equatable { case welcome, scanning, connecting, awaitingApproval(String), session, ended(String) }
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
@@ -76,7 +76,7 @@ final class AppModel: ObservableObject {
     /// A pairing link opened from outside the app (shared from the Mac, or scanned with the Camera).
     func open(_ url: URL) {
         guard let code = PairingCode(string: url.absoluteString) else { return }
-        if screen == .session || screen == .connecting {
+        if screen != .welcome, screen != .scanning {
             transport?.disconnect()
             stop()
         }
@@ -103,7 +103,13 @@ final class AppModel: ObservableObject {
         let host = remainingHosts.removeFirst()
         let pipeline = FramePipeline()
         self.pipeline = pipeline
-        let transport = ClientTransport(host: host, shared: code.key, connectTimeout: 4)
+        // This phone's own identity; the Mac asks for approval the first time it sees it.
+        guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
+            stop()
+            screen = .ended("Bu cihazın kimliği kaydedilemedi")
+            return
+        }
+        let transport = ClientTransport(host: host, shared: code.key, device: device, deviceName: UIDevice.current.name, connectTimeout: 4)
         let video = self.video
         transport.onFrame = { [weak transport] frame in
             guard let sample = pipeline.sample(for: frame) else { return }
@@ -138,7 +144,12 @@ final class AppModel: ObservableObject {
         switch state {
         case .connecting:
             break
+        case let .awaitingApproval(code):
+            // The Mac answered, so this address works; no need to try the others.
+            remainingHosts = []
+            screen = .awaitingApproval(code)
         case .connected:
+            if case .awaitingApproval = screen { screen = .connecting }
             remember()
         case let .streaming(size):
             pictureSize = size

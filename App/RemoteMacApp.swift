@@ -29,6 +29,11 @@ struct RootView: View {
             case .welcome: WelcomeView(model: model)
             case .scanning: ScanView(model: model)
             case .connecting: ConnectingView(model: model)
+            case let .awaitingApproval(code):
+                ZStack {
+                    SoftBackground()
+                    ApprovalWaitCard(code: code) { model.cancel() }.padding(24)
+                }
             case .session: SessionView(model: model)
             case let .ended(reason): EndedView(model: model, reason: reason)
             }
