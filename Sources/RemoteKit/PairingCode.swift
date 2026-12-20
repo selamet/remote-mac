@@ -24,6 +24,9 @@ public struct PairingCode: Equatable, Sendable {
         return components.string ?? ""
     }
 
+    /// The same code as a link; opening it on a device with Remote Mac connects to this Mac.
+    public var url: URL? { URL(string: string) }
+
     public init?(string: String) {
         guard let components = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines)),
               components.scheme == "remotemac", components.host == "pair" else { return nil }

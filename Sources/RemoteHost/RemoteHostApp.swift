@@ -75,7 +75,7 @@ struct HostPanel: View {
                     SoftCard(padding: 16) {
                         VStack(spacing: 10) {
                             StyledQRCode(code.string).frame(width: 210, height: 210)
-                            Text(model.connected ? "Bir cihaz bağlı" : "Telefonunla tara, bağlan")
+                            Text(model.connected ? "Bir cihaz bağlı" : "Remote Mac ile tara")
                                 .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
                         }
                         .frame(maxWidth: .infinity)
@@ -90,6 +90,9 @@ struct HostPanel: View {
                             Button("Bağlantıyı kes") { model.disconnectClient() }.buttonStyle(PillButtonStyle(primary: true))
                         } else {
                             Button("Büyük göster") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
+                            if let url = code.url {
+                                ShareLink(item: url) { Text("Paylaş") }.buttonStyle(PillButtonStyle(primary: false))
+                            }
                         }
                         Spacer()
                         Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
@@ -126,6 +129,7 @@ struct MainView: View {
     @State private var contentShown = false
     @State private var started = false
     @State private var copied = false
+    @State private var confirmingRenewal = false
 
     private var grantedCount: Int { (model.screenRecordingGranted ? 1 : 0) + (model.accessibilityGranted ? 1 : 0) }
 
@@ -149,7 +153,7 @@ struct MainView: View {
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         }
-        .frame(width: 440, height: 680)
+        .frame(width: 440, height: 720)
         .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 14) }
         .onAppear(perform: play)
     }
@@ -214,7 +218,7 @@ struct MainView: View {
 
     @ViewBuilder
     private var pairing: some View {
-        Text(model.connected ? "Bağlısın" : "Hazırız! Telefonunla tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
+        Text(model.connected ? "Bağlısın" : "Remote Mac ile tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
         if let problem = model.problem {
             Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -224,7 +228,7 @@ struct MainView: View {
             SoftCard(padding: 18) {
                 StyledQRCode(code.string).frame(width: 280, height: 280)
             }
-            Text("iPhone'da Remote Mac'i açıp kodu tara. Başka bir Mac'ten bağlanacaksan anahtarı kopyalayıp oraya yapıştır.")
+            Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Başka bir Mac'ten bağlanacaksan anahtarı kopyala.")
                 .font(Theme.font(13)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
@@ -234,9 +238,26 @@ struct MainView: View {
                     copied = true
                 }
                 .buttonStyle(PillButtonStyle(primary: true))
+                if let url = code.url {
+                    ShareLink(item: url, subject: Text("Remote Mac bağlantısı")) { Text("Paylaş") }
+                        .buttonStyle(PillButtonStyle(primary: false))
+                }
             }
-            Text("Bu kodu gören herkes bu Mac'i kullanabilir; paylaşırken dikkat et.")
+            Text("Bu kodu ya da bağlantıyı alan herkes bu Mac'i kullanabilir; yalnızca kendi cihazlarınla paylaş.")
                 .font(Theme.font(11)).foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button("QR'ı yenile") { confirmingRenewal = true }
+                .buttonStyle(.plain)
+                .font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink).underline()
+                .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
+                    Button("Yenile", role: .destructive) {
+                        copied = false
+                        model.regenerateKey()
+                    }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: {
+                    Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
+                }
         } else {
             Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
         }

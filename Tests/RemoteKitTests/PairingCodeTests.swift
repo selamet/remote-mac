@@ -28,3 +28,10 @@ import Testing
     #expect(PairingCode(string: "remotemac://pair?k=\(SharedKey.generate().displayString)") == nil)
     #expect(PairingCode(string: "") == nil)
 }
+
+@Test func pairingCodeSurvivesBeingPassedAroundAsAURL() throws {
+    let code = PairingCode(name: "Selamet's Mac.local", address: "10.0.0.5", key: SharedKey.generate())
+    let url = try #require(code.url)
+    #expect(url.scheme == "remotemac")
+    #expect(PairingCode(string: url.absoluteString) == code)
+}

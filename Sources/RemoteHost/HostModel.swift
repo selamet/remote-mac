@@ -100,6 +100,17 @@ final class HostModel: ObservableObject {
 
     func disconnectClient() { server?.disconnectClient() }
 
+    /// Throws the key away and makes a new one: every paired device is cut off and has to
+    /// scan the new code. For when a code may have been seen by someone else.
+    func regenerateKey() {
+        server?.stop()
+        server = nil
+        connected = false
+        try? KeyStore.delete(service: Self.keychainService)
+        key = nil
+        startServer()
+    }
+
     func openSettings(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
     }
