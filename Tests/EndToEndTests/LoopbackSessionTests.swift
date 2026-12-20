@@ -134,7 +134,7 @@ import RemoteClientCore
 @Test func aNewDeviceWaitsForApprovalThenStreams() async throws {
     let shared = SharedKey.generate()
     let store = TrustedDeviceStore(url: nil)
-    let server = HostServer(shared: shared, controlPort: 47940, mediaPort: 47941, frameSource: { TickingFrameSource() },
+    let server = HostServer(shared: shared, controlPort: 47946, mediaPort: 47947, frameSource: { TickingFrameSource() },
                             inputSink: KeyRecorder(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) }, trusted: store)
     let requests = Box<ApprovalRequest>()
     server.onApprovalRequest = { requests.add($0) }
@@ -143,7 +143,7 @@ import RemoteClientCore
     let device = DeviceKey()
     let states = Box<ClientState>()
     let client = ClientTransport(host: "127.0.0.1", shared: shared, device: device, deviceName: "Selamet'in iPhone'u",
-                                 controlPort: 47940, mediaPort: 47941)
+                                 controlPort: 47946, mediaPort: 47947)
     client.onState = { states.add($0) }
     client.configure(width: 640, height: 360, fps: 60)
     client.connect()
@@ -174,4 +174,34 @@ import RemoteClientCore
     client.onState = { states.add($0) }
     client.connect()
     #expect(await eventually { states.all.contains(.ended(ClientTransport.message(for: .denied))) })
+}
+
+final class LoopbackPasteboard: TextPasteboard, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var value: String?
+    var changeCount: Int { lock.lock(); defer { lock.unlock() }; return count }
+    func text() -> String? { lock.lock(); defer { lock.unlock() }; return value }
+    func setText(_ text: String) { lock.lock(); value = text; count += 1; lock.unlock() }
+}
+
+@Test func copiedTextTravelsBothWaysDuringASession() async throws {
+    let shared = SharedKey.generate()
+    let macBoard = LoopbackPasteboard()
+    let server = HostServer(shared: shared, controlPort: 47944, mediaPort: 47945, frameSource: { TickingFrameSource() },
+                            inputSink: KeyRecorder(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) },
+                            pasteboard: macBoard)
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>(), copied = Box<String>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47944, mediaPort: 47945)
+    client.onState = { states.add($0) }; client.onClipboard = { copied.add($0) }
+    client.configure(width: 640, height: 360, fps: 60)
+    client.connect()
+    #expect(await eventually { states.all.contains { if case .streaming = $0 { return true } else { return false } } })
+
+    client.send(.clipboard("istemciden"))
+    #expect(await eventually { macBoard.text() == "istemciden" })
+    macBoard.setText("mac'ten")
+    #expect(await eventually { copied.all == ["mac'ten"] })
+    client.disconnect()
 }

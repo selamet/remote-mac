@@ -28,6 +28,8 @@ public enum ControlMessage: Equatable, Sendable {
     /// Pointer position is normalized 0…65535 across the streamed picture.
     case button(index: UInt8, down: Bool, x: UInt16, y: UInt16, clicks: UInt8)
     /// Nanoseconds on the client's monotonic clock.
+    /// Text copied on one side, to be put on the other side's clipboard.
+    case clipboard(String)
     case ping(clientTime: UInt64)
     case pong(clientTime: UInt64, hostTime: UInt64)
     case bye(ByeReason)
@@ -57,6 +59,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .button(index, down, x, y, clicks):
             w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
+        case let .clipboard(text):
+            w.u8(0x40); w.bytes(Data(text.utf8))
         case let .ping(clientTime):
             w.u8(0x30); w.u64(clientTime)
         case let .pong(clientTime, hostTime):
@@ -86,6 +90,10 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x20: self = .key(code: try r.u16(), down: try r.u8() != 0, flags: try r.u32())
         case 0x21:
             self = .button(index: try r.u8(), down: try r.u8() != 0, x: try r.u16(), y: try r.u16(), clicks: try r.u8())
+        case 0x40:
+            let body = r.rest()
+            guard body.count <= ClipboardSync.maxBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("clipboard") }
+            self = .clipboard(text)
         case 0x30: self = .ping(clientTime: try r.u64())
         case 0x31: self = .pong(clientTime: try r.u64(), hostTime: try r.u64())
         case 0x3F:

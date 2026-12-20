@@ -34,6 +34,8 @@ public final class ClientTransport: @unchecked Sendable {
 
     public var onFrame: (@Sendable (EncodedFrame) -> Void)?
     public var onState: (@Sendable (ClientState) -> Void)?
+    /// Text copied on the Mac during the session.
+    public var onClipboard: (@Sendable (String) -> Void)?
 
     private enum Phase { case idle, awaitingAck, awaitingWelcome, ready, ended }
 
@@ -245,6 +247,8 @@ public final class ClientTransport: @unchecked Sendable {
                     openMedia()
                     sendConfigure()
                 }
+            case let .clipboard(text):
+                onClipboard?(text)
             case let .streamInfo(width, height, _, _):
                 onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
             case let .bye(reason):

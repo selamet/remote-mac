@@ -42,6 +42,7 @@ final class ClientModel: ObservableObject {
     private var transport: ClientTransport?
     private var pipeline = FramePipeline()
     private var statsTimer: Timer?
+    private var clipboard: ClipboardSync?
     private let shortcutTap = SystemShortcutTap()
 
     init() {
@@ -50,10 +51,17 @@ final class ClientModel: ObservableObject {
         view.onDrawableSizeChange = { [weak self] size in
             self?.transport?.configure(width: size.width, height: size.height, fps: 60)
         }
-        view.onControl = { [weak self] in self?.transport?.send($0) }
+        view.onControl = { [weak self] message in
+            // A paste on the other Mac must find what was just copied here, so share before the key.
+            self?.shareClipboard()
+            self?.transport?.send(message)
+        }
         view.onInput = { [weak self] in self?.transport?.sendInput($0) }
         view.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
-        shortcutTap.onKey = { [weak self] message in self?.transport?.send(message) }
+        shortcutTap.onKey = { [weak self] message in
+            self?.shareClipboard()
+            self?.transport?.send(message)
+        }
         // Keys released after focus has moved away never reach this app, so let go of them now.
         for name in [NSWindow.didResignKeyNotification, NSApplication.didResignActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -107,6 +115,10 @@ final class ClientModel: ObservableObject {
                 self.apply(state)
             }
         }
+        // Only what is copied from now on is shared, in both directions.
+        let clipboard = ClipboardSync(board: SystemPasteboard())
+        self.clipboard = clipboard
+        transport.onClipboard = { clipboard.receive($0) }
         self.transport = transport
         screen = .connecting
         view.flush()
@@ -161,8 +173,14 @@ final class ClientModel: ObservableObject {
 
     func giveUp() { screen = .connect }
 
+    private func shareClipboard() {
+        guard screen == .session, let text = clipboard?.poll() else { return }
+        transport?.send(.clipboard(text))
+    }
+
     private func stop() {
         transport = nil
+        clipboard = nil
         statsTimer?.invalidate()
         statsTimer = nil
         framesPerSecond = 0
@@ -177,6 +195,7 @@ final class ClientModel: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.framesPerSecond = self.pipeline.takeCount()
+                self.shareClipboard()
                 self.latencyMs = self.transport?.latency.p50Ms
             }
         }

@@ -61,7 +61,7 @@ final class HostModel: ObservableObject {
         do {
             let key = try KeyStore.loadOrCreate(service: Self.keychainService)
             self.key = key
-            let server = HostServer(shared: key, trusted: trustedStore)
+            let server = HostServer(shared: key, trusted: trustedStore, pasteboard: SystemPasteboard())
             server.onApprovalRequest = { [weak self] request in
                 Task { @MainActor in self?.approvalArrived(request) }
             }

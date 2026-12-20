@@ -98,14 +98,14 @@ final class Decision: @unchecked Sendable {
     @Test func anApprovedDeviceIsRememberedByTheServer() async throws {
         let shared = SharedKey.generate()
         let store = TrustedDeviceStore(url: nil)
-        let server = HostServer(shared: shared, controlPort: 47930, mediaPort: 47931, frameSource: { FakeFrameSource() },
+        let server = HostServer(shared: shared, controlPort: 47934, mediaPort: 47935, frameSource: { FakeFrameSource() },
                                 inputSink: RecordingSink(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) },
                                 trusted: store)
         server.onApprovalRequest = { [weak server] request in server?.answer(request.id, allow: true) }
         try server.start(); defer { server.stop() }
         let device = DeviceKey()
 
-        let first = TestPeer(port: 47930)
+        let first = TestPeer(port: 47934)
         guard var (_, opener) = await first.handshake(shared: shared, device: device) else { Issue.record("handshake"); return }
         var messages: [ControlMessage] = []
         for _ in 0..<2 { if let p = await first.next() { messages.append(try ControlMessage(decoding: try opener.open(p))) } }
@@ -117,7 +117,7 @@ final class Decision: @unchecked Sendable {
 
         // The second time nobody is asked.
         server.onApprovalRequest = { _ in Issue.record("asked again") }
-        let second = TestPeer(port: 47930)
+        let second = TestPeer(port: 47934)
         guard var (_, opener2) = await second.handshake(shared: shared, device: device) else { Issue.record("handshake"); return }
         let reply = await second.next()
         #expect(try reply.map { try ControlMessage(decoding: try opener2.open($0)) } == .welcome)
@@ -126,14 +126,14 @@ final class Decision: @unchecked Sendable {
 
     @Test func aWaitingRequestIsClosedWhenTheDeviceLeaves() async throws {
         let shared = SharedKey.generate()
-        let server = HostServer(shared: shared, controlPort: 47932, mediaPort: 47933, frameSource: { FakeFrameSource() },
+        let server = HostServer(shared: shared, controlPort: 47936, mediaPort: 47937, frameSource: { FakeFrameSource() },
                                 inputSink: RecordingSink(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) },
                                 trusted: TrustedDeviceStore(url: nil))
         let opened = Flag(), closed = Flag()
         server.onApprovalRequest = { _ in opened.set() }
         server.onApprovalClosed = { _ in closed.set() }
         try server.start(); defer { server.stop() }
-        let peer = TestPeer(port: 47932)
+        let peer = TestPeer(port: 47936)
         _ = await peer.handshake(shared: shared)
         #expect(await eventually { opened.isSet })
         peer.cancel()

@@ -80,6 +80,10 @@ public actor HostSession {
     private let isTrusted: (@Sendable (DeviceInfo) -> Bool)?
     private let approve: (@Sendable (DeviceInfo, String) async -> Bool)?
     private let approvalTimeout: Duration
+    private let pasteboard: TextPasteboard?
+    private let clipboardInterval: Duration
+    private var clipboard: ClipboardSync?
+    private var clipboardTask: Task<Void, Never>?
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
@@ -105,7 +109,8 @@ public actor HostSession {
                 admit: (@Sendable () -> Bool)? = nil,
                 isTrusted: (@Sendable (DeviceInfo) -> Bool)? = nil,
                 approve: (@Sendable (DeviceInfo, String) async -> Bool)? = nil,
-                approvalTimeout: Duration = .seconds(60)) {
+                approvalTimeout: Duration = .seconds(60),
+                pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500)) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -119,6 +124,8 @@ public actor HostSession {
         self.isTrusted = isTrusted
         self.approve = approve
         self.approvalTimeout = approvalTimeout
+        self.pasteboard = pasteboard
+        self.clipboardInterval = clipboardInterval
         self.onAuthenticated = onAuthenticated
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
@@ -203,7 +210,26 @@ public actor HostSession {
         state = .ready
         sendSealed(.welcome)
         startWatchdog()
+        startClipboard()
         onAuthenticated?()
+    }
+
+    /// From here on, text copied on this Mac goes to the client and the other way round.
+    private func startClipboard() {
+        guard let pasteboard else { return }
+        clipboard = ClipboardSync(board: pasteboard)
+        clipboardTask = Task { [clipboardInterval] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: clipboardInterval)
+                guard !Task.isCancelled else { return }
+                await self.shareClipboard()
+            }
+        }
+    }
+
+    private func shareClipboard() {
+        guard state == .ready, let text = clipboard?.poll() else { return }
+        sendSealed(.clipboard(text))
     }
 
     private func resolveApproval(_ allowed: Bool) async {
@@ -277,6 +303,8 @@ public actor HostSession {
             }
         case .requestKeyframe:
             sender.requestKeyframe()
+        case let .clipboard(text):
+            clipboard?.receive(text)
         case let .key(code, down, flags):
             sink.key(code: code, down: down, flags: flags)
         case let .button(index, down, x, y, clicks):
@@ -367,6 +395,7 @@ public actor HostSession {
         debounceTask?.cancel()
         watchdog?.cancel()
         approvalTimer?.cancel()
+        clipboardTask?.cancel()
         channel.close()
         // Nothing may stay pressed on the Mac after the client is gone.
         sink.releaseAll(at: lastPoint)
