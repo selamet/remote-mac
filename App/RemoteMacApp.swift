@@ -261,6 +261,7 @@ struct SessionView: View {
     private var optionsMenu: some View {
         Menu {
             Toggle(isOn: $model.soundOn) { Label("Mac'in sesi", systemImage: "speaker.wave.2") }
+            Toggle(isOn: $model.curtainOn) { Label("Mac'in ekranını karart", systemImage: "eye.slash") }
             Toggle(isOn: $model.trackpadMode) { Label("İzleme dörtgeni kipi", systemImage: "cursorarrow.motionlines") }
             Picker("Görüntü kalitesi", selection: $model.quality) {
                 ForEach(StreamQuality.allCases, id: \.self) { option in
@@ -268,6 +269,12 @@ struct SessionView: View {
                 }
             }
             .pickerStyle(.inline)
+            if model.displays.count > 1 {
+                Picker("Gösterilen ekran", selection: Binding(get: { model.shownDisplay }, set: { model.show(display: $0) })) {
+                    ForEach(model.displays, id: \.id) { display in Text(display.name).tag(display.id) }
+                }
+                .pickerStyle(.inline)
+            }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 38, height: 38)

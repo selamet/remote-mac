@@ -37,6 +37,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
+    /// The Mac's displays, when it has more than one, and the one being shown.
+    @Published private(set) var displays: [DisplayInfo] = []
+    @Published private(set) var shownDisplay: UInt32 = 0
+
+    func show(display id: UInt32) {
+        guard id != shownDisplay else { return }
+        transport?.send(.selectDisplay(id))
+    }
+
+    /// Blacks out the Mac's own screens while this session lasts. Off again with every new session.
+    @Published var curtainOn = false {
+        didSet { if curtainOn != oldValue { transport?.send(.curtain(enabled: curtainOn)) } }
+    }
     /// Whether the Mac's sound plays here; remembered between sessions.
     @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
         didSet {
@@ -181,6 +194,13 @@ final class AppModel: ObservableObject {
         // Text copied on the Mac is ready to paste on the phone.
         transport.onClipboard = { text in
             DispatchQueue.main.async { UIPasteboard.general.string = text }
+        }
+        transport.onDisplays = { [weak self, weak transport] list, selected in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.displays = list
+                self.shownDisplay = selected
+            }
         }
         transport.setQuality(quality)
         transport.setAudio(enabled: soundOn)
@@ -352,6 +372,8 @@ final class AppModel: ObservableObject {
         framesPerSecond = 0
         latencyMs = nil
         hostStatus = nil
+        curtainOn = false
+        displays = []
         pictureSize = nil
         video.flush()
         UIApplication.shared.isIdleTimerDisabled = false
