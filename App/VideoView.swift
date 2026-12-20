@@ -368,19 +368,33 @@ final class VideoView: UIView {
     private func updateCover(animated: Bool) {
         viewport.setCover(keyboardOverlap + barHeight, viewSize: bounds.size)
         let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
-        let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
-        viewport.keepVisible(spot, viewSize: bounds.size)
+        // Held upright the picture is a band with room to spare: all of it goes above the keyboard.
+        if !viewport.centreAboveCover(pictureHeight: picture.height, viewSize: bounds.size) {
+            let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
+            viewport.keepVisible(spot, viewSize: bounds.size)
+        }
+        onSlideRoomChange?(viewport.cover > 0 && !seated)
         if animated { UIView.animate(withDuration: 0.25) { self.applyViewport() } } else { applyViewport() }
+    }
+
+    /// Whether there is anything to slide: true while part of the picture has to stay covered.
+    var onSlideRoomChange: ((Bool) -> Void)?
+
+    /// The whole picture is showing above the keyboard; nothing needs to move.
+    private var seated: Bool {
+        viewport.fits(pictureHeight: InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize).height, viewSize: bounds.size)
     }
 
     /// Moves the picture by hand while the keyboard covers part of it.
     func slide(dy: CGFloat) {
+        guard !seated else { return }
         viewport.slide(dy: dy, viewSize: bounds.size)
         applyViewport()
     }
 
     /// When zoomed in, the picture slides so the pointer stays on screen.
     private func followPointer() {
+        guard !seated else { return }
         let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
         let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
         viewport.keepVisible(spot, viewSize: bounds.size)
@@ -418,6 +432,8 @@ final class VideoView: UIView {
             followPointer()
         default:
             zooming = false
+            // Back at full size the picture takes its place above the keyboard again.
+            updateCover(animated: true)
         }
     }
 

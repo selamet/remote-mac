@@ -53,6 +53,8 @@ final class AppModel: ObservableObject {
     /// The Mac's open apps, while the app strip is up.
     @Published private(set) var apps: [AppInfo] = []
     @Published private(set) var appsShown = false
+    /// The keyboard hides part of the picture and it can be slid by hand.
+    @Published private(set) var pictureSlides = false
 
     func toggleApps() {
         appsShown.toggle()
@@ -127,6 +129,9 @@ final class AppModel: ObservableObject {
         }
         video.onControl = { [weak self] in self?.transport?.send($0) }
         video.onInput = { [weak self] in self?.transport?.sendInput($0) }
+        video.onSlideRoomChange = { [weak self] room in
+            if self?.pictureSlides != room { self?.pictureSlides = room }
+        }
         video.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
         video.onText = { [weak self] in self?.typed($0) }
         video.onKeyboardChange = { [weak self] up in

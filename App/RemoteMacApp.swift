@@ -262,11 +262,13 @@ struct SessionView: View {
                 }
                 Spacer(minLength: 0)
                 if model.keysShown {
-                    HStack {
-                        Spacer()
-                        PictureGrip { model.video.slide(dy: $0) }
+                    if model.pictureSlides {
+                        HStack {
+                            Spacer()
+                            PictureGrip { model.video.slide(dy: $0) }
+                        }
+                        .padding(.trailing, 12).padding(.bottom, 6)
                     }
-                    .padding(.trailing, 12).padding(.bottom, 6)
                     KeyBar(model: model) { model.setKeys(shown: false) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -350,9 +352,14 @@ private struct PictureGrip: View {
     @State private var last: CGFloat = 0
 
     var body: some View {
-        Image(systemName: "arrow.up.and.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-            .frame(width: 44, height: 44)
-            .background(Color.white.opacity(0.85), in: Circle())
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.up.and.down").font(.system(size: 14, weight: .semibold))
+            Text("Görüntüyü kaydır").font(Theme.font(13, .semibold))
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14).frame(height: 44)
+        .background(Color.white.opacity(0.92), in: Capsule())
+        .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { value in
                     slide(value.translation.height - last)
