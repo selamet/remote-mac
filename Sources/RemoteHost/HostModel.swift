@@ -9,6 +9,7 @@ import SwiftUI
 /// State behind the menu bar panel: the server, permissions and the login item.
 @MainActor
 final class HostModel: ObservableObject {
+    static let shared = HostModel()
     static let keychainService = "com.selametsamli.remotemac.host"
 
     @Published private(set) var connected = false
@@ -21,7 +22,9 @@ final class HostModel: ObservableObject {
     private var server: HostServer?
     private var refreshTimer: Timer?
 
-    init() {
+    private var keyWindow: NSWindow?
+
+    private init() {
         // Without a bundle (swift run) there is no LSUIElement to keep us out of the Dock.
         NSApplication.shared.setActivationPolicy(.accessory)
         requestPermissions()
@@ -76,6 +79,19 @@ final class HostModel: ObservableObject {
 
     func openSettings(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
+    }
+
+    func showKeyWindow() {
+        if keyWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: KeyView(model: self)))
+            window.title = "Remote Mac anahtarı"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            keyWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        keyWindow?.makeKeyAndOrderFront(nil)
     }
 
     func copyKey() {

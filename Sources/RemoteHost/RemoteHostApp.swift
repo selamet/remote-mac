@@ -5,7 +5,8 @@ import SwiftUI
 
 @main
 struct RemoteHostApp: App {
-    @StateObject private var model = HostModel()
+    @NSApplicationDelegateAdaptor(HostAppDelegate.self) private var delegate
+    @StateObject private var model = HostModel.shared
 
     var body: some Scene {
         MenuBarExtra {
@@ -14,11 +15,19 @@ struct RemoteHostApp: App {
             Image(nsImage: MenuBarIcon.image).accessibilityLabel("Remote Mac")
         }
         .menuBarExtraStyle(.window)
+    }
+}
 
-        Window("Remote Mac anahtarı", id: "key") {
-            KeyView(model: model)
-        }
-        .windowResizability(.contentSize)
+/// The menu bar icon can be hidden (behind the notch, or by a crowded menu bar), so the key
+/// window also appears at launch and whenever the app is opened again.
+final class HostAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        HostModel.shared.showKeyWindow()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        HostModel.shared.showKeyWindow()
+        return false
     }
 }
 
@@ -43,7 +52,6 @@ enum MenuBarIcon {
 
 struct HostPanel: View {
     @ObservedObject var model: HostModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ZStack {
@@ -80,8 +88,7 @@ struct HostPanel: View {
 
                 HStack(spacing: 8) {
                     Button("Anahtarı göster") {
-                        openWindow(id: "key")
-                        NSApp.activate(ignoringOtherApps: true)
+                        model.showKeyWindow()
                     }
                     .buttonStyle(PillButtonStyle(primary: true))
                     Button("Bağlantıyı kes") { model.disconnectClient() }
