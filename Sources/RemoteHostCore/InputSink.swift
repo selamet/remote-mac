@@ -80,6 +80,22 @@ public final class TrackingInputSink: InputSink, @unchecked Sendable {
     }
 }
 
+/// A real keyboard marks some keys with extra flags, and the system's own shortcuts (switching
+/// desktops, Mission Control) only match events that carry them.
+public enum KeyFlags {
+    private static let secondaryFn: UInt32 = 0x800000
+    private static let numericPad: UInt32 = 0x200000
+    private static let arrows: Set<UInt16> = [123, 124, 125, 126]
+    /// Home, page up, forward delete, end, page down, and F1…F12.
+    private static let functionArea: Set<UInt16> = [115, 116, 117, 119, 121, 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111]
+
+    public static func complete(code: UInt16, flags: UInt32) -> UInt32 {
+        if arrows.contains(code) { return flags | secondaryFn | numericPad }
+        if functionArea.contains(code) { return flags | secondaryFn }
+        return flags
+    }
+}
+
 /// Posts events into the HID event stream. Needs the Accessibility permission.
 public final class CGEventInputSink: InputSink, @unchecked Sendable {
     private let source = CGEventSource(stateID: .hidSystemState)
@@ -90,7 +106,7 @@ public final class CGEventInputSink: InputSink, @unchecked Sendable {
 
     public func key(code: UInt16, down: Bool, flags: UInt32) {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down) else { return }
-        event.flags = CGEventFlags(rawValue: UInt64(flags))
+        event.flags = CGEventFlags(rawValue: UInt64(KeyFlags.complete(code: code, flags: flags)))
         event.post(tap: .cghidEventTap)
     }
 
