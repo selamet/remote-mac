@@ -10,7 +10,7 @@ public enum SiteMark {
     public static let pattern = "s.{9}v"
 
     static let glyphs: [Character] = Array(".{}9*+?[]^$|")
-    static let accent = Color(hex: 0xA8843F)
+    static let accent = Theme.teal
 }
 
 /// Draws `s.{9}v` and, while `expanded`, scrambles it open into `selamet.dev`.
