@@ -34,11 +34,14 @@ public protocol FrameSource: AnyObject {
     func displays() async -> [HostDisplay]
     /// The display the next `start` captures and `displaySize` describes.
     func select(display id: UInt32) async
+    /// Blacks out the Mac's own screens, or shows them again, without changing what is streamed.
+    func setCurtain(_ on: Bool) async
 }
 
 public extension FrameSource {
     func displays() async -> [HostDisplay] { [] }
     func select(display id: UInt32) async {}
+    func setCurtain(_ on: Bool) async {}
 }
 
 public enum FrameSourceError: Error { case noDisplay }
@@ -95,7 +98,52 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
     }
 
     public func select(display id: UInt32) async {
-        lock.lock(); _chosen = id; lock.unlock()
+        lock.withLock { _chosen = id }
+    }
+
+    // Touched on the main actor only.
+    private nonisolated(unsafe) var curtain: PrivacyCurtain?
+    private var _curtainIDs: [CGWindowID] = []
+    private var curtainIDs: [CGWindowID] {
+        get { lock.withLock { _curtainIDs } }
+        set { lock.withLock { _curtainIDs = newValue } }
+    }
+
+    public func setCurtain(_ on: Bool) async {
+        let ids: [CGWindowID] = await MainActor.run {
+            if self.curtain == nil { self.curtain = PrivacyCurtain() }
+            if on { self.curtain?.draw() } else { self.curtain?.lift() }
+            return self.curtain?.windowIDs ?? []
+        }
+        curtainIDs = ids
+        guard let stream else { return }
+        guard on else {
+            if let content = try? await SCShareableContent.current, let filter = filter(in: content) {
+                try? await stream.updateContentFilter(filter)
+            }
+            return
+        }
+        // The new windows take a moment to show up in the list; until the capture can leave
+        // them out, the client would see only black.
+        for _ in 0..<10 {
+            if let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
+               Set(ids).isSubset(of: Set(content.windows.map(\.windowID))), let filter = filter(in: content),
+               (try? await stream.updateContentFilter(filter)) != nil {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // Could not hide the curtain from the stream: a visible desktop beats a blind client.
+        await MainActor.run { self.curtain?.lift() }
+        curtainIDs = []
+    }
+
+    /// The shown display without the curtain's windows.
+    private func filter(in content: SCShareableContent) -> SCContentFilter? {
+        let id = shownID
+        guard let display = content.displays.first(where: { $0.displayID == id }) ?? content.displays.first else { return nil }
+        let hidden = Set(curtainIDs)
+        return SCContentFilter(display: display, excludingWindows: content.windows.filter { hidden.contains($0.windowID) })
     }
 
     public var displaySize: PixelSize {
@@ -121,13 +169,10 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
     }
 
     public func start(size: PixelSize, fps: Int, handler: @escaping @Sendable (FrameSourceEvent) -> Void) async throws {
-        let content = try await SCShareableContent.current
-        let mainID = shownID
-        guard let display = content.displays.first(where: { $0.displayID == mainID }) ?? content.displays.first else {
-            throw FrameSourceError.noDisplay
-        }
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        guard let filter = filter(in: content) else { throw FrameSourceError.noDisplay }
         self.handler = handler
-        let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []),
+        let stream = SCStream(filter: filter,
                               configuration: configuration(size: size, fps: fps), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         // Sound is extra: a Mac that cannot deliver it still shares its screen.

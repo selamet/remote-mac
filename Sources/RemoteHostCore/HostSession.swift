@@ -134,6 +134,7 @@ public actor HostSession {
     private var pending: (requested: PixelSize, fps: Int)?
     private var lastRequest: (requested: PixelSize, fps: Int)?
     private var quality = StreamQuality.balanced
+    private var curtainDrawn = false
     private var debounceTask: Task<Void, Never>?
     private var applying = false
     private var lastHeard = ContinuousClock.now
@@ -427,6 +428,10 @@ public actor HostSession {
             sender.setAudio(enabled: enabled)
         case let .selectDisplay(id):
             await select(display: id)
+        case let .curtain(enabled):
+            guard enabled != curtainDrawn else { break }
+            curtainDrawn = enabled
+            await frameSource.setCurtain(enabled)
         case let .quality(chosen):
             guard chosen != quality else { break }
             quality = chosen
@@ -542,6 +547,11 @@ public actor HostSession {
         sink.releaseAll(at: lastPoint)
         sender.setEncoder(nil)?.invalidate()
         if wasStreaming { await frameSource.stop() }
+        // The Mac must never stay black after whoever asked for it is gone.
+        if curtainDrawn {
+            curtainDrawn = false
+            await frameSource.setCurtain(false)
+        }
         current = nil
         onEnded?()
     }

@@ -23,6 +23,10 @@ final class FakeFrameSource: FrameSource, @unchecked Sendable {
         }
     }
     func displays() async -> [HostDisplay] { screens }
+    private var _curtains: [Bool] = []
+    var curtains: [Bool] { lock.lock(); defer { lock.unlock() }; return _curtains }
+    func setCurtain(_ on: Bool) async { record(on) }
+    private func record(_ on: Bool) { lock.lock(); _curtains.append(on); lock.unlock() }
     func select(display id: UInt32) async { chosen = id }
     func start(size: PixelSize, fps: Int, handler: @escaping @Sendable (FrameSourceEvent) -> Void) async throws {
         lock.lock(); _starts.append((size, fps)); self.handler = handler; lock.unlock()

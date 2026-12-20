@@ -45,6 +45,10 @@ final class ClientModel: ObservableObject {
         transport?.send(.selectDisplay(id))
     }
 
+    /// Blacks out the Mac's own screens while this session lasts. Off again with every new session.
+    @Published var curtainOn = false {
+        didSet { if curtainOn != oldValue { transport?.send(.curtain(enabled: curtainOn)) } }
+    }
     /// Whether the Mac's sound plays here; remembered between sessions.
     @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
         didSet {
@@ -254,6 +258,7 @@ final class ClientModel: ObservableObject {
         framesPerSecond = 0
         latencyMs = nil
         hostStatus = nil
+        curtainOn = false
         displays = []
         pictureSize = nil
         view.flush()

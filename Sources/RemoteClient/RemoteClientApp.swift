@@ -153,6 +153,8 @@ struct SessionView: View {
                     .help("Gösterilen ekran")
                     .accessibilityLabel("Gösterilen ekran")
                 }
+                HeaderIconButton(symbol: model.curtainOn ? "eye.slash.fill" : "eye",
+                                 label: model.curtainOn ? "Gizlilik perdesini kaldır" : "Mac'in ekranını karart") { model.curtainOn.toggle() }
                 QualityMenu(quality: $model.quality) { Text(model.quality.title) }
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Görüntü kalitesi: " + model.quality.detail)

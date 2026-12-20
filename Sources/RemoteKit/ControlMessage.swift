@@ -30,6 +30,8 @@ public enum ControlMessage: Equatable, Sendable {
     case displays([DisplayInfo], selected: UInt32)
     /// The display the client wants to see.
     case selectDisplay(UInt32)
+    /// Whether the Mac's own screens should be blacked out while it is controlled.
+    case curtain(enabled: Bool)
     /// Whether the client wants the Mac's sound.
     case audio(enabled: Bool)
     /// What the client wants the stream to favour from now on.
@@ -84,6 +86,8 @@ public enum ControlMessage: Equatable, Sendable {
             }
         case let .selectDisplay(id):
             w.u8(0x16); w.u32(id)
+        case let .curtain(enabled):
+            w.u8(0x17); w.u8(enabled ? 1 : 0)
         case let .key(code, down, flags):
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .text(text):
@@ -143,6 +147,7 @@ public enum ControlMessage: Equatable, Sendable {
             }
             self = .displays(list, selected: selected)
         case 0x16: self = .selectDisplay(try r.u32())
+        case 0x17: self = .curtain(enabled: try r.u8() != 0)
         case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x40:
