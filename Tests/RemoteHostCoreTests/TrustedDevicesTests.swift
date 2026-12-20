@@ -47,3 +47,19 @@ import Testing
         #expect(DeviceInfo(publicKey: Data(), name: String(repeating: "a", count: 500)).name.count == 40)
     }
 }
+
+@Suite struct TrustedDeviceListTests {
+    private func device(_ byte: UInt8, _ name: String, at time: TimeInterval) -> TrustedDevice {
+        TrustedDevice(publicKey: Data(repeating: byte, count: 32), name: name, added: Date(timeIntervalSince1970: time))
+    }
+
+    @Test func theCollapsedListShowsOnlyTheNewestDevice() {
+        let devices = [device(1, "MacBook", at: 100), device(2, "iPhone", at: 300), device(3, "iPad", at: 200)]
+        #expect(devices.shown(expanded: false).map(\.name) == ["iPhone"])
+    }
+
+    @Test func theExpandedListShowsEveryDeviceNewestFirst() {
+        let devices = [device(1, "MacBook", at: 100), device(2, "iPhone", at: 300), device(3, "iPad", at: 200)]
+        #expect(devices.shown(expanded: true).map(\.name) == ["iPhone", "iPad", "MacBook"])
+    }
+}

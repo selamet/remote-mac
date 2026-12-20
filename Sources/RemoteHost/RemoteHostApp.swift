@@ -289,6 +289,7 @@ struct ApprovalWindowView: View {
 struct SettingsView: View {
     @ObservedObject var model: HostModel
     @State private var confirmingRenewal = false
+    @State private var allDevicesShown = false
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "geliştirme"
@@ -335,21 +336,31 @@ struct SettingsView: View {
                     }
                 }
 
-                section("Güvenilen cihazlar") {
+                section("Güvenilen cihazlar", count: model.trustedDevices.count) {
                     if model.trustedDevices.isEmpty {
                         row("Henüz cihaz yok", detail: "Bir cihaz ilk kez bağlanırken burada izin istenir; izin verdiklerin sonra sormadan bağlanır.")
                     } else {
-                        ForEach(Array(model.trustedDevices.enumerated()), id: \.element.id) { index, device in
-                            if index > 0 { Divider().opacity(0.4) }
-                            HStack(spacing: 12) {
-                                Image(systemName: "checkmark.shield.fill").font(.system(size: 18)).foregroundStyle(Theme.teal)
-                                    .accessibilityHidden(true)
-                                row(device.name, detail: "İzin verildi: " + device.added.formatted(date: .abbreviated, time: .shortened))
-                                Spacer(minLength: 8)
-                                Button("Kaldır") { model.removeTrusted(device) }
-                                    .buttonStyle(PillButtonStyle(primary: false))
-                                    .accessibilityLabel("\(device.name) cihazını kaldır")
+                        let shown = model.trustedDevices.shown(expanded: allDevicesShown)
+                        DeviceList(rows: shown.map { device in
+                            DeviceRow(id: device.id, name: device.name,
+                                      detail: "İzin verildi: " + device.added.formatted(date: .abbreviated, time: .shortened))
+                        }) { row in
+                            if let device = model.trustedDevices.first(where: { $0.id == row.id }) { model.removeTrusted(device) }
+                        }
+                        if model.trustedDevices.count > 1 {
+                            Divider().opacity(0.4)
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) { allDevicesShown.toggle() }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(allDevicesShown ? "Daha az göster" : "Tümünü göster (\(model.trustedDevices.count))")
+                                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                                        .rotationEffect(.degrees(allDevicesShown ? 180 : 0))
+                                }
+                                .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity).contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -369,9 +380,12 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, count: Int? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Eyebrow(title)
+            HStack(spacing: 8) {
+                Eyebrow(title)
+                if let count, count > 0 { CountBadge(count) }
+            }
             SoftCard(padding: 18) {
                 VStack(alignment: .leading, spacing: 14) { content() }.frame(maxWidth: .infinity, alignment: .leading)
             }

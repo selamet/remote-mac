@@ -79,3 +79,11 @@ public final class TrustedDeviceStore: @unchecked Sendable {
         onChange?()
     }
 }
+
+public extension Array where Element == TrustedDevice {
+    /// What the settings list shows: newest first, and only the newest one until it is expanded.
+    func shown(expanded: Bool) -> [TrustedDevice] {
+        let sorted = self.sorted { $0.added > $1.added }
+        return expanded ? sorted : Array(sorted.prefix(1))
+    }
+}
