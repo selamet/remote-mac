@@ -87,6 +87,9 @@ public actor HostSession {
     private let focusProbe: FocusProbe?
     private let focusDelays: [Duration]
     private var focusTask: Task<Void, Never>?
+    private let statusSource: HostStatusSource?
+    private let statusInterval: Duration
+    private var statusTask: Task<Void, Never>?
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
@@ -114,7 +117,8 @@ public actor HostSession {
                 approve: (@Sendable (DeviceInfo, String) async -> Bool)? = nil,
                 approvalTimeout: Duration = .seconds(60),
                 pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500),
-                focusProbe: FocusProbe? = nil, focusDelays: [Duration] = [.milliseconds(200), .milliseconds(700)]) {
+                focusProbe: FocusProbe? = nil, focusDelays: [Duration] = [.milliseconds(200), .milliseconds(700)],
+                statusSource: HostStatusSource? = nil, statusInterval: Duration = .seconds(2)) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -132,6 +136,8 @@ public actor HostSession {
         self.clipboardInterval = clipboardInterval
         self.focusProbe = focusProbe
         self.focusDelays = focusDelays
+        self.statusSource = statusSource
+        self.statusInterval = statusInterval
         self.onAuthenticated = onAuthenticated
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
@@ -217,7 +223,25 @@ public actor HostSession {
         sendSealed(.welcome)
         startWatchdog()
         startClipboard()
+        startStatus()
         onAuthenticated?()
+    }
+
+    /// Tells the client every few seconds how busy this Mac is.
+    private func startStatus() {
+        guard let statusSource else { return }
+        statusTask = Task { [statusInterval] in
+            while !Task.isCancelled {
+                let status = statusSource.sample()
+                await self.report(status)
+                try? await Task.sleep(for: statusInterval)
+            }
+        }
+    }
+
+    private func report(_ status: HostStatus) {
+        guard state == .ready else { return }
+        sendSealed(.hostStatus(status))
     }
 
     /// From here on, text copied on this Mac goes to the client and the other way round.
@@ -351,7 +375,7 @@ public actor HostSession {
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus:
             await end(bye: .protocolError)
         }
     }
@@ -434,6 +458,7 @@ public actor HostSession {
         approvalTimer?.cancel()
         clipboardTask?.cancel()
         focusTask?.cancel()
+        statusTask?.cancel()
         channel.close()
         // Nothing may stay pressed on the Mac after the client is gone.
         sink.releaseAll(at: lastPoint)

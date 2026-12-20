@@ -62,7 +62,7 @@ final class HostModel: ObservableObject {
             let key = try KeyStore.loadOrCreate(service: Self.keychainService)
             self.key = key
             let server = HostServer(shared: key, trusted: trustedStore, pasteboard: SystemPasteboard(),
-                                    focusProbe: AccessibilityFocusProbe())
+                                    focusProbe: AccessibilityFocusProbe(), statusSource: SystemStatusSource())
             server.onApprovalRequest = { [weak self] request in
                 Task { @MainActor in self?.approvalArrived(request) }
             }

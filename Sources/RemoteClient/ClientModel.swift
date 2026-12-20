@@ -36,6 +36,8 @@ final class ClientModel: ObservableObject {
     @Published private(set) var formError: String?
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
+    /// How busy the other Mac is, as it last reported.
+    @Published private(set) var hostStatus: HostStatus?
     @Published private(set) var pictureSize: PixelSize?
 
     let view = VideoDisplayView(frame: .zero)
@@ -126,6 +128,12 @@ final class ClientModel: ObservableObject {
         let clipboard = ClipboardSync(board: SystemPasteboard())
         self.clipboard = clipboard
         transport.onClipboard = { clipboard.receive($0) }
+        transport.onHostStatus = { [weak self, weak transport] status in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.hostStatus = status
+            }
+        }
         self.transport = transport
         if screen != .reconnecting { screen = .connecting }
         view.flush()
@@ -209,6 +217,7 @@ final class ClientModel: ObservableObject {
         statsTimer = nil
         framesPerSecond = 0
         latencyMs = nil
+        hostStatus = nil
         pictureSize = nil
         view.flush()
     }

@@ -38,6 +38,8 @@ public final class ClientTransport: @unchecked Sendable {
     public var onClipboard: (@Sendable (String) -> Void)?
     /// After a click: whether focus on the Mac is now on a place to type.
     public var onTextFocus: (@Sendable (Bool) -> Void)?
+    /// How busy the Mac is, every few seconds.
+    public var onHostStatus: (@Sendable (HostStatus) -> Void)?
 
     private enum Phase { case idle, awaitingAck, awaitingWelcome, ready, ended }
 
@@ -253,6 +255,8 @@ public final class ClientTransport: @unchecked Sendable {
                 onClipboard?(text)
             case let .textFocus(onText):
                 onTextFocus?(onText)
+            case let .hostStatus(status):
+                onHostStatus?(status)
             case let .streamInfo(width, height, _, _):
                 onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
             case let .bye(reason):

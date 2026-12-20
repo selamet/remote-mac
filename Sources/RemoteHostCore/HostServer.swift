@@ -63,6 +63,7 @@ public final class HostServer: @unchecked Sendable {
     private let approvalTimeout: Duration
     private let pasteboard: TextPasteboard?
     private let focusProbe: FocusProbe?
+    private let statusSource: HostStatusSource?
     private let queue = DispatchQueue(label: "remotemac.server", qos: .userInteractive)
     private let power = PowerGuard()
 
@@ -88,7 +89,8 @@ public final class HostServer: @unchecked Sendable {
                 displayBounds: @escaping @Sendable () -> CGRect = { CGDisplayBounds(CGMainDisplayID()) },
                 handshakeTimeout: Duration = .seconds(5),
                 trusted: TrustedDeviceStore? = nil, approvalTimeout: Duration = .seconds(60),
-                pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil) {
+                pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil,
+                statusSource: HostStatusSource? = nil) {
         self.shared = shared
         self.controlPort = controlPort
         self.mediaPort = mediaPort
@@ -100,6 +102,7 @@ public final class HostServer: @unchecked Sendable {
         self.approvalTimeout = approvalTimeout
         self.pasteboard = pasteboard
         self.focusProbe = focusProbe
+        self.statusSource = statusSource
     }
 
     /// Returns once both ports are listening, or throws (for example when a port is taken).
@@ -203,7 +206,7 @@ public final class HostServer: @unchecked Sendable {
             // Without a store every device that knows the key is let in (used by tests only).
             isTrusted: { [trusted] device in trusted?.contains(device.publicKey) ?? true },
             approve: { [weak self] device, code in await self?.askForApproval(id, device, code) ?? false },
-            approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe)
+            approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe, statusSource: statusSource)
         sessions[id] = (session, channel)
         order.append(id)
 

@@ -39,6 +39,8 @@ public enum ControlMessage: Equatable, Sendable {
     case clipboard(String)
     case ping(clientTime: UInt64)
     case pong(clientTime: UInt64, hostTime: UInt64)
+    /// Sent by the Mac every few seconds during a session.
+    case hostStatus(HostStatus)
     case bye(ByeReason)
 
     public func encoded() -> Data {
@@ -76,6 +78,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x30); w.u64(clientTime)
         case let .pong(clientTime, hostTime):
             w.u8(0x31); w.u64(clientTime); w.u64(hostTime)
+        case let .hostStatus(status):
+            w.u8(0x32); w.u8(status.cpu); w.u8(status.memory); w.u8(status.thermal)
         case let .bye(reason):
             w.u8(0x3F); w.u8(reason.rawValue)
         }
@@ -106,6 +110,7 @@ public enum ControlMessage: Equatable, Sendable {
             guard body.count <= ControlMessage.maxTextBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("text") }
             self = .text(text)
         case 0x23: self = .textFocus(try r.u8() != 0)
+        case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x40:
             let body = r.rest()
             guard body.count <= ClipboardSync.maxBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("clipboard") }
