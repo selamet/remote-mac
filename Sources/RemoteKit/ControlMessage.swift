@@ -30,6 +30,8 @@ public enum ControlMessage: Equatable, Sendable {
     case key(code: UInt16, down: Bool, flags: UInt32)
     /// Text to type as it is, whatever keyboard layout the Mac uses.
     case text(String)
+    /// Sent by the Mac after a click: whether keyboard focus is now on a place to type.
+    case textFocus(Bool)
     /// Pointer position is normalized 0…65535 across the streamed picture.
     case button(index: UInt8, down: Bool, x: UInt16, y: UInt16, clicks: UInt8)
     /// Nanoseconds on the client's monotonic clock.
@@ -64,6 +66,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .text(text):
             w.u8(0x22); w.bytes(Data(text.utf8.prefix(ControlMessage.maxTextBytes)))
+        case let .textFocus(onText):
+            w.u8(0x23); w.u8(onText ? 1 : 0)
         case let .button(index, down, x, y, clicks):
             w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
         case let .clipboard(text):
@@ -101,6 +105,7 @@ public enum ControlMessage: Equatable, Sendable {
             let body = r.rest()
             guard body.count <= ControlMessage.maxTextBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("text") }
             self = .text(text)
+        case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x40:
             let body = r.rest()
             guard body.count <= ClipboardSync.maxBytes, let text = String(data: body, encoding: .utf8) else { throw WireError.invalid("clipboard") }

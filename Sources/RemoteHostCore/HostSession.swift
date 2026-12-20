@@ -84,6 +84,9 @@ public actor HostSession {
     private let clipboardInterval: Duration
     private var clipboard: ClipboardSync?
     private var clipboardTask: Task<Void, Never>?
+    private let focusProbe: FocusProbe?
+    private let focusDelays: [Duration]
+    private var focusTask: Task<Void, Never>?
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
@@ -110,7 +113,8 @@ public actor HostSession {
                 isTrusted: (@Sendable (DeviceInfo) -> Bool)? = nil,
                 approve: (@Sendable (DeviceInfo, String) async -> Bool)? = nil,
                 approvalTimeout: Duration = .seconds(60),
-                pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500)) {
+                pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500),
+                focusProbe: FocusProbe? = nil, focusDelays: [Duration] = [.milliseconds(200), .milliseconds(700)]) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -126,6 +130,8 @@ public actor HostSession {
         self.approvalTimeout = approvalTimeout
         self.pasteboard = pasteboard
         self.clipboardInterval = clipboardInterval
+        self.focusProbe = focusProbe
+        self.focusDelays = focusDelays
         self.onAuthenticated = onAuthenticated
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
@@ -232,6 +238,34 @@ public actor HostSession {
         sendSealed(.clipboard(text))
     }
 
+    /// After a click, tell the client whether focus landed on a place to type, so a touch client
+    /// can bring up its keyboard. Focus often moves a moment after the click, hence the second look.
+    private func lookAtFocus() {
+        guard let focusProbe else { return }
+        focusTask?.cancel()
+        focusTask = Task { [focusDelays] in
+            var reported: Bool?
+            var waited = Duration.zero
+            for delay in focusDelays {
+                try? await Task.sleep(for: delay - waited)
+                waited = delay
+                guard !Task.isCancelled else { return }
+                // The question can take a moment; it must not hold up input.
+                let onText = await Task.detached { focusProbe.textFieldFocused() }.value
+                guard !Task.isCancelled else { return }
+                if onText != reported {
+                    reported = onText
+                    await self.report(textFocus: onText)
+                }
+            }
+        }
+    }
+
+    private func report(textFocus onText: Bool) {
+        guard state == .ready else { return }
+        sendSealed(.textFocus(onText))
+    }
+
     private func resolveApproval(_ allowed: Bool) async {
         guard state == .awaitingApproval else { return }
         approvalTimer?.cancel()
@@ -312,11 +346,12 @@ public actor HostSession {
         case let .button(index, down, x, y, clicks):
             lastPoint = PointerMapper.point(x: x, y: y, displayBounds: displayBounds)
             sink.button(index: index, down: down, at: lastPoint, clicks: clicks)
+            if !down { lookAtFocus() }
         case let .ping(clientTime):
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus:
             await end(bye: .protocolError)
         }
     }
@@ -398,6 +433,7 @@ public actor HostSession {
         watchdog?.cancel()
         approvalTimer?.cancel()
         clipboardTask?.cancel()
+        focusTask?.cancel()
         channel.close()
         // Nothing may stay pressed on the Mac after the client is gone.
         sink.releaseAll(at: lastPoint)

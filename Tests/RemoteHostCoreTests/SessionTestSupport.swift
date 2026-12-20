@@ -72,7 +72,7 @@ final class SessionHarness {
     /// `trusted` nil lets every device in; otherwise only those keys are known and the rest wait
     /// for `answer`, which stands in for the person at the Mac.
     init(debounce: Duration = .milliseconds(100), idleTimeout: Duration = .seconds(30), admit: (@Sendable () -> Bool)? = nil,
-         pasteboard: TextPasteboard? = nil, device: DeviceKey = DeviceKey(), trusted: [Data]? = nil, answer: (@Sendable () async -> Bool)? = nil, approvalTimeout: Duration = .seconds(60)) {
+         pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil, device: DeviceKey = DeviceKey(), trusted: [Data]? = nil, answer: (@Sendable () async -> Bool)? = nil, approvalTimeout: Duration = .seconds(60)) {
         self.device = device
         skipsWelcome = trusted == nil
         let ended = self.ended, authenticated = self.authenticated, asked = self.asked
@@ -84,7 +84,8 @@ final class SessionHarness {
                               isTrusted: trusted.map { keys in { keys.contains($0.publicKey) } },
                               approve: answer.map { answer in { device, code in asked.add(device, code); return await answer() } },
                               approvalTimeout: approvalTimeout,
-                              pasteboard: pasteboard, clipboardInterval: .milliseconds(20))
+                              pasteboard: pasteboard, clipboardInterval: .milliseconds(20),
+                              focusProbe: focusProbe, focusDelays: [.milliseconds(20), .milliseconds(80)])
     }
 
     /// Returns false when the host did not answer hello with a valid helloAck.

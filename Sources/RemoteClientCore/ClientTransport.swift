@@ -36,6 +36,8 @@ public final class ClientTransport: @unchecked Sendable {
     public var onState: (@Sendable (ClientState) -> Void)?
     /// Text copied on the Mac during the session.
     public var onClipboard: (@Sendable (String) -> Void)?
+    /// After a click: whether focus on the Mac is now on a place to type.
+    public var onTextFocus: (@Sendable (Bool) -> Void)?
 
     private enum Phase { case idle, awaitingAck, awaitingWelcome, ready, ended }
 
@@ -249,6 +251,8 @@ public final class ClientTransport: @unchecked Sendable {
                 }
             case let .clipboard(text):
                 onClipboard?(text)
+            case let .textFocus(onText):
+                onTextFocus?(onText)
             case let .streamInfo(width, height, _, _):
                 onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
             case let .bye(reason):
