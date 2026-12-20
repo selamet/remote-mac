@@ -6,14 +6,14 @@ public enum SiteMark {
     public static let first = "s"
     public static let hidden = "elamet.de"
     public static let last = "v"
-    /// What the collapsed logo shows.
+    /// What the collapsed logo shows between its slashes.
     public static let pattern = "s.{9}v"
 
     static let glyphs: [Character] = Array(".{}9*+?[]^$|")
     static let accent = Theme.teal
 }
 
-/// Draws `s.{9}v` and, while `expanded`, scrambles it open into `selamet.dev`.
+/// Draws `/s.{9}v/` and, while `expanded`, scrambles it open into `selamet.dev`.
 public struct SiteMarkView: View {
     private let size: CGFloat
     private let expanded: Bool
@@ -41,6 +41,7 @@ public struct SiteMarkView: View {
 
     public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if !open { slash }
             Text(SiteMark.first).font(regular).foregroundStyle(ink)
             if open {
                 ForEach(letters.indices, id: \.self) { cell($0) }
@@ -48,10 +49,15 @@ public struct SiteMarkView: View {
                 Text(".{9}").font(light).foregroundStyle(SiteMark.accent).transition(.opacity)
             }
             Text(SiteMark.last).font(regular).foregroundStyle(ink)
+            if !open { slash }
         }
         .fixedSize()
         .onChange(of: expanded) { _, now in now ? expand() : collapse() }
         .onDisappear { run?.cancel() }
+    }
+
+    private var slash: some View {
+        Text("/").font(light).foregroundStyle(ink.opacity(0.32)).transition(.opacity)
     }
 
     /// A cell always keeps the width of its final letter, so scrambling never shifts the word.

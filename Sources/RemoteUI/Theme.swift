@@ -334,6 +334,7 @@ public struct PoweredBy: View {
     public static let url = URL(string: "https://selamet.dev")!
 
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init() {}
 
@@ -347,6 +348,19 @@ public struct PoweredBy: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        #if os(iOS)
+        // There is no hover on a phone, so the mark opens and closes by itself.
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.5))
+                hovering = true
+                try? await Task.sleep(for: .seconds(3))
+                hovering = false
+                try? await Task.sleep(for: .seconds(3.5))
+            }
+        }
+        #endif
         .accessibilityLabel("by selamet.dev")
     }
 }
