@@ -189,7 +189,6 @@ struct ConnectingView: View {
 struct SessionView: View {
     @ObservedObject var model: AppModel
     @State private var barShown = true
-    @State private var keysShown = false
 
     var body: some View {
         ZStack {
@@ -223,28 +222,23 @@ struct SessionView: View {
                     .padding(.horizontal, 12).padding(.top, 8)
                 }
                 Spacer(minLength: 0)
-                if keysShown {
-                    KeyBar(model: model) { setKeys(false) }
+                if model.keysShown {
+                    KeyBar(model: model) { model.setKeys(shown: false) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }
+        .animation(.easeInOut(duration: 0.2), value: model.keysShown)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 
     private var keysButton: some View {
-        Button { setKeys(!keysShown) } label: {
+        Button { model.setKeys(shown: !model.keysShown) } label: {
             Image(systemName: "keyboard").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 38, height: 38)
         }
-        .accessibilityLabel(keysShown ? "Klavyeyi gizle" : "Klavye")
-    }
-
-    /// Opening the keys also brings up the keyboard; closing them puts both away.
-    private func setKeys(_ shown: Bool) {
-        withAnimation(.easeInOut(duration: 0.2)) { keysShown = shown }
-        model.video.setKeyboard(shown: shown)
+        .accessibilityLabel(model.keysShown ? "Klavyeyi gizle" : "Klavye")
     }
 }
 

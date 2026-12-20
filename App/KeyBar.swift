@@ -13,7 +13,7 @@ struct KeyBar: View {
             HStack(spacing: 6) {
                 key(symbol: model.keyboardUp ? "keyboard.chevron.compact.down" : "keyboard",
                     label: model.keyboardUp ? "Klavyeyi kapat" : "Klavyeyi aç") {
-                    model.video.setKeyboard(shown: !model.keyboardUp)
+                    model.toggleKeyboard()
                 }
                 divider
                 key("esc", label: "Escape") { model.press(.escape) }
@@ -34,6 +34,15 @@ struct KeyBar: View {
                 key("Spotlight", label: "Spotlight") { model.shortcut([.command], .space) }
                 key("Mission Control", label: "Mission Control") { model.shortcut([.control], .up) }
                 divider
+                Button { model.autoKeyboard.toggle() } label: {
+                    Text("Oto klavye").font(Theme.font(14, .semibold)).fixedSize()
+                        .padding(.horizontal, 12).frame(minHeight: 38)
+                        .foregroundStyle(model.autoKeyboard ? Theme.ink : .white)
+                        .background(model.autoKeyboard ? Theme.lemon : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Yazı alanına dokununca klavyeyi kendiliğinden aç")
+                .accessibilityValue(model.autoKeyboard ? "Açık" : "Kapalı")
                 key(symbol: "xmark", label: "Tuş çubuğunu gizle", action: close)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)

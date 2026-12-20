@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
+    private static let autoKeyboardKey = "keyboard.auto"
 
     @Published private(set) var screen = Screen.welcome
     @Published private(set) var saved: PairingCode?
@@ -39,6 +40,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var composer = KeyComposer()
     /// The system keyboard is up.
     @Published private(set) var keyboardUp = false
+    /// The key bar is on screen.
+    @Published private(set) var keysShown = false
+    /// Open the keyboard by itself when a text field is tapped on the Mac.
+    @Published var autoKeyboard: Bool = UserDefaults.standard.object(forKey: AppModel.autoKeyboardKey) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(autoKeyboard, forKey: Self.autoKeyboardKey)
+            keyboardRule.enabled = autoKeyboard
+        }
+    }
+    private var keyboardRule = KeyboardAutoShow()
 
     let video = VideoView()
     private var transport: ClientTransport?
@@ -61,7 +72,12 @@ final class AppModel: ObservableObject {
         video.onInput = { [weak self] in self?.transport?.sendInput($0) }
         video.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
         video.onText = { [weak self] in self?.typed($0) }
-        video.onKeyboardChange = { [weak self] up in self?.keyboardUp = up }
+        video.onKeyboardChange = { [weak self] up in
+            guard let self else { return }
+            self.keyboardUp = up
+            if !up { self.keyboardRule.keyboardClosed() }
+        }
+        keyboardRule.enabled = autoKeyboard
         video.onDelete = { [weak self] in self?.press(.delete) }
     }
 
@@ -139,6 +155,12 @@ final class AppModel: ObservableObject {
         transport.onClipboard = { text in
             DispatchQueue.main.async { UIPasteboard.general.string = text }
         }
+        transport.onTextFocus = { [weak self, weak transport] onText in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.focusReported(onText)
+            }
+        }
         self.transport = transport
         video.flush()
         let size = initialPixelSize()
@@ -214,6 +236,7 @@ final class AppModel: ObservableObject {
     }
 
     private func forgetSession() {
+        keysShown = false
         retry?.cancel()
         policy.reset()
         composer = KeyComposer()
@@ -233,6 +256,34 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Keyboard
+
+    /// The person opens or closes the keys; opening also brings up the keyboard.
+    func setKeys(shown: Bool) {
+        if shown { keyboardRule.userOpened() }
+        keysShown = shown
+        video.setKeyboard(shown: shown)
+    }
+
+    /// The person toggles only the system keyboard, keeping the key bar.
+    func toggleKeyboard() {
+        if !keyboardUp { keyboardRule.userOpened() }
+        video.setKeyboard(shown: !keyboardUp)
+    }
+
+    /// After a tap, the Mac says whether focus landed on a place to type.
+    private func focusReported(_ onText: Bool) {
+        guard screen == .session else { return }
+        switch keyboardRule.focusReported(text: onText, keyboardUp: keyboardUp) {
+        case .show:
+            keysShown = true
+            video.setKeyboard(shown: true)
+        case .hide:
+            keysShown = false
+            video.setKeyboard(shown: false)
+        case nil:
+            break
+        }
+    }
 
     private func send(_ messages: [ControlMessage]) {
         for message in messages { transport?.send(message) }
