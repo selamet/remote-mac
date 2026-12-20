@@ -5,6 +5,14 @@ import RemoteKit
 
 public enum HostServerError: Error { case listenerFailed(String) }
 
+/// A new device waiting for the person at the Mac to let it in.
+public struct ApprovalRequest: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let device: DeviceInfo
+    /// The same four digits the device shows on its own screen.
+    public let code: String
+}
+
 /// A client's TCP control connection and, once known, its UDP flow.
 final class ConnectionChannel: SessionChannel, @unchecked Sendable {
     private let control: NWConnection
@@ -51,6 +59,8 @@ public final class HostServer: @unchecked Sendable {
     private let inputSink: InputSink
     private let displayBounds: @Sendable () -> CGRect
     private let handshakeTimeout: Duration
+    private let trusted: TrustedDeviceStore?
+    private let approvalTimeout: Duration
     private let queue = DispatchQueue(label: "remotemac.server", qos: .userInteractive)
     private let power = PowerGuard()
 
@@ -61,15 +71,21 @@ public final class HostServer: @unchecked Sendable {
     private var sessions: [UUID: (session: HostSession, channel: ConnectionChannel)] = [:]
     private var order: [UUID] = []
     private static let maxSessions = 8
+    private var waiting: [UUID: (device: DeviceInfo, answer: CheckedContinuation<Bool, Never>)] = [:]
 
     /// Called with true once a client has authenticated and false when its session ends.
     public var onStateChange: (@Sendable (Bool) -> Void)?
+    /// A device nobody has approved yet is asking to connect. Answer with `answer(_:allow:)`.
+    public var onApprovalRequest: (@Sendable (ApprovalRequest) -> Void)?
+    /// The request was answered, timed out, or the device went away.
+    public var onApprovalClosed: (@Sendable (UUID) -> Void)?
 
     public init(shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801,
                 frameSource: @escaping @Sendable () -> FrameSource = { ScreenFrameSource() },
                 inputSink: InputSink = CGEventInputSink(),
                 displayBounds: @escaping @Sendable () -> CGRect = { CGDisplayBounds(CGMainDisplayID()) },
-                handshakeTimeout: Duration = .seconds(5)) {
+                handshakeTimeout: Duration = .seconds(5),
+                trusted: TrustedDeviceStore? = nil, approvalTimeout: Duration = .seconds(60)) {
         self.shared = shared
         self.controlPort = controlPort
         self.mediaPort = mediaPort
@@ -77,6 +93,8 @@ public final class HostServer: @unchecked Sendable {
         self.inputSink = inputSink
         self.displayBounds = displayBounds
         self.handshakeTimeout = handshakeTimeout
+        self.trusted = trusted
+        self.approvalTimeout = approvalTimeout
     }
 
     /// Returns once both ports are listening, or throws (for example when a port is taken).
@@ -138,6 +156,12 @@ public final class HostServer: @unchecked Sendable {
         let (listeners, open): ([NWListener], [HostSession]) = queue.sync {
             let listeners = [controlListener, mediaListener].compactMap { $0 }
             controlListener = nil; mediaListener = nil
+            // Nobody can answer once the server is gone, so every waiting device is refused now.
+            for (id, entry) in waiting {
+                entry.answer.resume(returning: false)
+                onApprovalClosed?(id)
+            }
+            waiting.removeAll()
             return (listeners, sessions.values.map(\.session))
         }
         Self.close(listeners)
@@ -170,7 +194,11 @@ public final class HostServer: @unchecked Sendable {
                 self?.onStateChange?(true)
             },
             onEnded: { [weak self] in self?.sessionEnded(id) },
-            admit: { [weak self] in self?.admit(id) ?? false })
+            admit: { [weak self] in self?.admit(id) ?? false },
+            // Without a store every device that knows the key is let in (used by tests only).
+            isTrusted: { [trusted] device in trusted?.contains(device.publicKey) ?? true },
+            approve: { [weak self] device, code in await self?.askForApproval(id, device, code) ?? false },
+            approvalTimeout: approvalTimeout)
         sessions[id] = (session, channel)
         order.append(id)
 
@@ -190,7 +218,27 @@ public final class HostServer: @unchecked Sendable {
 
         let timeout = handshakeTimeout.components
         queue.asyncAfter(deadline: .now() + .nanoseconds(Int(timeout.seconds) * 1_000_000_000 + Int(timeout.attoseconds / 1_000_000_000))) {
-            Task { if await !session.isAuthenticated { await session.connectionClosed() } }
+            Task { if await !session.isPastHandshake { await session.connectionClosed() } }
+        }
+    }
+
+    /// Allows or refuses a waiting device. An allowed device is remembered.
+    public func answer(_ id: UUID, allow: Bool) {
+        queue.async { [weak self] in
+            guard let self, let entry = self.waiting.removeValue(forKey: id) else { return }
+            if allow { self.trusted?.add(entry.device) }
+            entry.answer.resume(returning: allow)
+            self.onApprovalClosed?(id)
+        }
+    }
+
+    private func askForApproval(_ id: UUID, _ device: DeviceInfo, _ code: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { [weak self] in
+                guard let self, self.sessions[id] != nil else { return continuation.resume(returning: false) }
+                self.waiting[id] = (device, continuation)
+                self.onApprovalRequest?(ApprovalRequest(id: id, device: device, code: code))
+            }
         }
     }
 
@@ -224,6 +272,10 @@ public final class HostServer: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self else { return }
             self.forget(id)
+            if let entry = self.waiting.removeValue(forKey: id) {
+                entry.answer.resume(returning: false)
+                self.onApprovalClosed?(id)
+            }
             guard let active = self.active, active.id == id else { return }
             self.active = nil
             self.power.release()

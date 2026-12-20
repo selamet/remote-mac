@@ -31,6 +31,11 @@ struct RootView: View {
             ConnectView(model: model, busy: false)
         case .connecting:
             ConnectView(model: model, busy: true)
+        case let .awaitingApproval(code):
+            ZStack {
+                SoftBackground()
+                ApprovalWaitCard(code: code) { model.disconnect() }
+            }
         case .session:
             SessionView(model: model)
         case let .ended(reason):

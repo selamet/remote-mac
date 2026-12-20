@@ -65,7 +65,7 @@ final class MediaSender: @unchecked Sendable {
 public actor HostSession {
     public typealias EncoderFactory = @Sendable (EncoderSettings, @escaping @Sendable (EncodedFrame) -> Void) async throws -> VideoEncoder
 
-    private enum State { case awaitingHello, awaitingProof, ready, ended }
+    private enum State { case awaitingHello, awaitingProof, awaitingIdentity, awaitingApproval, ready, ended }
 
     private let shared: SharedKey
     private let frameSource: FrameSource
@@ -77,6 +77,9 @@ public actor HostSession {
     private let reconfigureDebounce: Duration
     private let idleTimeout: Duration
     private let admit: (@Sendable () -> Bool)?
+    private let isTrusted: (@Sendable (DeviceInfo) -> Bool)?
+    private let approve: (@Sendable (DeviceInfo, String) async -> Bool)?
+    private let approvalTimeout: Duration
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
@@ -92,13 +95,17 @@ public actor HostSession {
     private var applying = false
     private var lastHeard = ContinuousClock.now
     private var watchdog: Task<Void, Never>?
+    private var approvalTimer: Task<Void, Never>?
     private var lastPoint: CGPoint
 
     public init(shared: SharedKey, frameSource: FrameSource, inputSink: InputSink, displayBounds: CGRect,
                 makeEncoder: @escaping EncoderFactory, channel: SessionChannel, clock: @escaping @Sendable () -> UInt64,
                 reconfigureDebounce: Duration = .milliseconds(200), idleTimeout: Duration = .seconds(5),
                 onAuthenticated: (@Sendable () -> Void)? = nil, onEnded: (@Sendable () -> Void)? = nil,
-                admit: (@Sendable () -> Bool)? = nil) {
+                admit: (@Sendable () -> Bool)? = nil,
+                isTrusted: (@Sendable (DeviceInfo) -> Bool)? = nil,
+                approve: (@Sendable (DeviceInfo, String) async -> Bool)? = nil,
+                approvalTimeout: Duration = .seconds(60)) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -109,6 +116,9 @@ public actor HostSession {
         self.reconfigureDebounce = reconfigureDebounce
         self.idleTimeout = idleTimeout
         self.admit = admit
+        self.isTrusted = isTrusted
+        self.approve = approve
+        self.approvalTimeout = approvalTimeout
         self.onAuthenticated = onAuthenticated
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
@@ -116,6 +126,10 @@ public actor HostSession {
     }
 
     public var isAuthenticated: Bool { state == .ready }
+
+    /// False while the client still owes a handshake step, so a stalled stranger can be dropped.
+    /// A device waiting for the person at the Mac is not stalling.
+    public var isPastHandshake: Bool { state == .ready || state == .awaitingApproval || state == .ended }
 
     /// One control payload: plaintext until the handshake completes, sealed afterwards.
     public func receiveControl(_ payload: Data) async {
@@ -137,14 +151,37 @@ public actor HostSession {
             }
             guard Self.constantTimeEqual(proof, keys.clientProof()) else { return await end(plaintextBye: .authFailed) }
             controlSealer = keys.sealer(.hostToClient, control: true)
-            // Only someone who knows the key is told whether the Mac is free.
-            guard admit?() ?? true else { return await end(bye: .busy) }
             controlOpener = keys.opener(.clientToHost, control: true)
-            mediaOpener = keys.opener(.clientToHost)
-            sender.activate(keys.sealer(.hostToClient))
-            state = .ready
-            startWatchdog()
-            onAuthenticated?()
+            state = .awaitingIdentity
+        case .awaitingIdentity:
+            guard let keys, let plain = try? controlOpener?.open(payload),
+                  case let .identify(publicKey, name, signature)? = try? ControlMessage(decoding: plain) else {
+                return await end(bye: .protocolError)
+            }
+            // The signature covers this session's nonces, so a copied public key is useless.
+            guard publicKey.count == 32,
+                  DeviceKey.verify(signature: signature, transcript: keys.deviceTranscript(publicKey: publicKey, name: name), publicKey: publicKey) else {
+                return await end(bye: .authFailed)
+            }
+            let device = DeviceInfo(publicKey: publicKey, name: name)
+            if isTrusted?(device) ?? true { return await enter() }
+            guard let approve else { return await end(bye: .denied) }
+            state = .awaitingApproval
+            sendSealed(.approvalPending)
+            let code = keys.approvalCode(devicePublicKey: publicKey)
+            approvalTimer = Task { [approvalTimeout] in
+                try? await Task.sleep(for: approvalTimeout)
+                guard !Task.isCancelled else { return }
+                await self.approvalExpired()
+            }
+            // Asked in its own task: the connection must keep being read while the person decides,
+            // or a client that gives up would never be noticed.
+            Task { await self.resolveApproval(await approve(device, code)) }
+        case .awaitingApproval:
+            guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
+                return await end(bye: .protocolError)
+            }
+            if case .bye = message { await end(bye: nil) }
         case .ready:
             guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
                 return await end(bye: .protocolError)
@@ -154,6 +191,30 @@ public actor HostSession {
         case .ended:
             return
         }
+    }
+
+    /// The device is known or was just approved: give it the client slot and start the session.
+    private func enter() async {
+        guard let keys else { return }
+        // Only a device that is allowed in is told whether the Mac is free.
+        guard admit?() ?? true else { return await end(bye: .busy) }
+        mediaOpener = keys.opener(.clientToHost)
+        sender.activate(keys.sealer(.hostToClient))
+        state = .ready
+        sendSealed(.welcome)
+        startWatchdog()
+        onAuthenticated?()
+    }
+
+    private func resolveApproval(_ allowed: Bool) async {
+        guard state == .awaitingApproval else { return }
+        approvalTimer?.cancel()
+        if allowed { await enter() } else { await end(bye: .denied) }
+    }
+
+    private func approvalExpired() async {
+        guard state == .awaitingApproval else { return }
+        await end(bye: .approvalExpired)
     }
 
     /// One datagram from the media port. Returns true when it was authentic and fresh.
@@ -225,7 +286,7 @@ public actor HostSession {
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .streamInfo, .pong:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong:
             await end(bye: .protocolError)
         }
     }
@@ -305,6 +366,7 @@ public actor HostSession {
         state = .ended
         debounceTask?.cancel()
         watchdog?.cancel()
+        approvalTimer?.cancel()
         channel.close()
         // Nothing may stay pressed on the Mac after the client is gone.
         sink.releaseAll(at: lastPoint)

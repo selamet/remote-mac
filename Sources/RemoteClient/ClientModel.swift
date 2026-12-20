@@ -25,7 +25,7 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class ClientModel: ObservableObject {
-    enum Screen: Equatable { case connect, connecting, session, ended(String) }
+    enum Screen: Equatable { case connect, connecting, awaitingApproval(String), session, ended(String) }
 
     static let keychainService = "com.selametsamli.remotemac.client"
     private static let hostDefaultsKey = "host"
@@ -86,7 +86,13 @@ final class ClientModel: ObservableObject {
 
         let pipeline = FramePipeline()
         self.pipeline = pipeline
-        let transport = ClientTransport(host: name, shared: key)
+        // This Mac's own identity; the other Mac asks for approval the first time it sees it.
+        guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
+            formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
+            return
+        }
+        let transport = ClientTransport(host: name, shared: key, device: device,
+                                        deviceName: Host.current().localizedName ?? "Mac")
         let view = self.view
         transport.onFrame = { [weak transport] frame in
             guard let sample = pipeline.sample(for: frame) else { return }
@@ -130,8 +136,12 @@ final class ClientModel: ObservableObject {
 
     private func apply(_ state: ClientState) {
         switch state {
-        case .connecting, .connected:
+        case .connecting:
             break
+        case let .awaitingApproval(code):
+            screen = .awaitingApproval(code)
+        case .connected:
+            if case .awaitingApproval = screen { screen = .connecting }
         case let .streaming(size):
             pictureSize = size
             view.pictureSize = size

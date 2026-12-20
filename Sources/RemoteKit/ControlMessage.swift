@@ -1,10 +1,12 @@
 import Foundation
 
-public let protocolVersion: UInt16 = 1
+public let protocolVersion: UInt16 = 2
 
 /// Why a session ended; carried by `ControlMessage.bye`.
 public enum ByeReason: UInt8, Sendable {
     case userQuit = 0, busy = 1, captureStopped = 2, authFailed = 3, protocolError = 4
+    /// The person at the Mac said no, or nobody answered in time.
+    case denied = 5, approvalExpired = 6
 }
 
 /// Messages on the reliable control channel. The first byte is the message type.
@@ -12,6 +14,12 @@ public enum ControlMessage: Equatable, Sendable {
     case hello(version: UInt16, clientNonce: Data)
     case helloAck(hostNonce: Data, proof: Data)
     case clientProof(Data)
+    /// The device's public signing key, its name, and a signature over this session's transcript.
+    case identify(publicKey: Data, name: String, signature: Data)
+    /// The host is asking the person at the Mac whether this new device may connect.
+    case approvalPending
+    /// The device is in; the session starts.
+    case welcome
     case configure(width: UInt16, height: UInt16, fps: UInt8)
     case streamInfo(width: UInt16, height: UInt16, displayWidth: UInt16, displayHeight: UInt16)
     case requestKeyframe
@@ -33,6 +41,12 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x02); w.lengthPrefixed(hostNonce); w.lengthPrefixed(proof)
         case let .clientProof(proof):
             w.u8(0x03); w.lengthPrefixed(proof)
+        case let .identify(publicKey, name, signature):
+            w.u8(0x04); w.lengthPrefixed(publicKey); w.lengthPrefixed(Data(name.utf8.prefix(256))); w.lengthPrefixed(signature)
+        case .approvalPending:
+            w.u8(0x05)
+        case .welcome:
+            w.u8(0x06)
         case let .configure(width, height, fps):
             w.u8(0x10); w.u16(width); w.u16(height); w.u8(fps)
         case let .streamInfo(width, height, displayWidth, displayHeight):
@@ -59,6 +73,12 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x01: self = .hello(version: try r.u16(), clientNonce: try r.lengthPrefixed())
         case 0x02: self = .helloAck(hostNonce: try r.lengthPrefixed(), proof: try r.lengthPrefixed())
         case 0x03: self = .clientProof(try r.lengthPrefixed())
+        case 0x04:
+            let publicKey = try r.lengthPrefixed()
+            guard let name = String(data: try r.lengthPrefixed(), encoding: .utf8) else { throw WireError.invalid("name") }
+            self = .identify(publicKey: publicKey, name: name, signature: try r.lengthPrefixed())
+        case 0x05: self = .approvalPending
+        case 0x06: self = .welcome
         case 0x10: self = .configure(width: try r.u16(), height: try r.u16(), fps: try r.u8())
         case 0x11:
             self = .streamInfo(width: try r.u16(), height: try r.u16(), displayWidth: try r.u16(), displayHeight: try r.u16())

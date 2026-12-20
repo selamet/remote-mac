@@ -45,6 +45,12 @@ func eventually(_ seconds: Double = 3, _ condition: () -> Bool) async -> Bool {
     return condition()
 }
 
+final class Asked: @unchecked Sendable {
+    private let lock = NSLock(); private var items: [(DeviceInfo, String)] = []
+    func add(_ device: DeviceInfo, _ code: String) { lock.lock(); items.append((device, code)); lock.unlock() }
+    var all: [(DeviceInfo, String)] { lock.lock(); defer { lock.unlock() }; return items }
+}
+
 /// The client half of the protocol, driven by hand against a `HostSession`.
 final class SessionHarness {
     let shared = try! SharedKey(raw: Data(repeating: 5, count: 32))
@@ -54,22 +60,36 @@ final class SessionHarness {
     let ended = Flag(), authenticated = Flag()
     let session: HostSession
     let clientNonce = Data(repeating: 0xAA, count: 32)
+    let device: DeviceKey
+    /// What the host asked the person at the Mac, in order.
+    let asked = Asked()
     var keys: SessionKeys!
     var controlSealer: PacketSealer!, controlOpener: PacketOpener!, mediaSealer: PacketSealer!, mediaOpener: PacketOpener!
     private var cursor = 0
+    /// Without a trusted list every device is let in, and the tests skip over its welcome.
+    private let skipsWelcome: Bool
 
-    init(debounce: Duration = .milliseconds(100), idleTimeout: Duration = .seconds(30), admit: (@Sendable () -> Bool)? = nil) {
-        let ended = self.ended, authenticated = self.authenticated
+    /// `trusted` nil lets every device in; otherwise only those keys are known and the rest wait
+    /// for `answer`, which stands in for the person at the Mac.
+    init(debounce: Duration = .milliseconds(100), idleTimeout: Duration = .seconds(30), admit: (@Sendable () -> Bool)? = nil,
+         device: DeviceKey = DeviceKey(), trusted: [Data]? = nil, answer: (@Sendable () async -> Bool)? = nil, approvalTimeout: Duration = .seconds(60)) {
+        self.device = device
+        skipsWelcome = trusted == nil
+        let ended = self.ended, authenticated = self.authenticated, asked = self.asked
         session = HostSession(shared: shared, frameSource: source, inputSink: sink,
                               displayBounds: CGRect(x: 0, y: 0, width: 1280, height: 720),
                               makeEncoder: { try await VideoEncoder.create(settings: $0, output: $1) },
                               channel: channel, clock: { 777 }, reconfigureDebounce: debounce, idleTimeout: idleTimeout,
-                              onAuthenticated: { authenticated.set() }, onEnded: { ended.set() }, admit: admit)
+                              onAuthenticated: { authenticated.set() }, onEnded: { ended.set() }, admit: admit,
+                              isTrusted: trusted.map { keys in { keys.contains($0.publicKey) } },
+                              approve: answer.map { answer in { device, code in asked.add(device, code); return await answer() } },
+                              approvalTimeout: approvalTimeout)
     }
 
     /// Returns false when the host did not answer hello with a valid helloAck.
     @discardableResult
-    func handshake(clientKey: SharedKey? = nil, version: UInt16 = protocolVersion) async -> Bool {
+    func handshake(clientKey: SharedKey? = nil, version: UInt16 = protocolVersion, identify: Bool = true,
+                   signWith: DeviceKey? = nil, name: String = "Test iPhone") async -> Bool {
         await session.receiveControl(ControlMessage.hello(version: version, clientNonce: clientNonce).encoded())
         guard let first = channel.controls.first, case let .helloAck(hostNonce, proof)? = try? ControlMessage(decoding: first) else { return false }
         cursor = 1
@@ -77,6 +97,16 @@ final class SessionHarness {
         controlSealer = keys.sealer(.clientToHost, control: true); controlOpener = keys.opener(.hostToClient, control: true)
         mediaSealer = keys.sealer(.clientToHost); mediaOpener = keys.opener(.hostToClient)
         await session.receiveControl(ControlMessage.clientProof(keys.clientProof()).encoded())
+        if identify {
+            let signature = (signWith ?? device).sign(keys.deviceTranscript(publicKey: device.publicKey, name: name))
+            await send(.identify(publicKey: device.publicKey, name: name, signature: signature))
+            let all = channel.controls
+            // Peek with a copy: opening for real would make the next read look like a replay.
+            var probe = controlOpener!
+            if skipsWelcome, cursor < all.count, (try? probe.open(all[cursor])).flatMap({ try? ControlMessage(decoding: $0) }) == .welcome {
+                cursor += 1
+            }
+        }
         return proof == SessionKeys(shared: shared, clientNonce: clientNonce, hostNonce: hostNonce).hostProof()
     }
 
@@ -132,12 +162,20 @@ final class TestPeer: @unchecked Sendable {
     func cancel() { connection.cancel() }
 
     /// Completes the handshake and returns the control sealer/opener, or nil if it failed.
-    func handshake(shared: SharedKey) async -> (PacketSealer, PacketOpener)? {
+    /// `welcomed` also waits for the host's welcome and takes it off the queue.
+    func handshake(shared: SharedKey, device: DeviceKey = DeviceKey(), welcomed: Bool = false) async -> (PacketSealer, PacketOpener)? {
         let nonce = Data(repeating: 0x11, count: 32)
         send(ControlMessage.hello(version: protocolVersion, clientNonce: nonce).encoded())
         guard let reply = await next(), case let .helloAck(hostNonce, _)? = try? ControlMessage(decoding: reply) else { return nil }
         let keys = SessionKeys(shared: shared, clientNonce: nonce, hostNonce: hostNonce)
         send(ControlMessage.clientProof(keys.clientProof()).encoded())
-        return (keys.sealer(.clientToHost, control: true), keys.opener(.hostToClient, control: true))
+        var sealer = keys.sealer(.clientToHost, control: true)
+        let signature = device.sign(keys.deviceTranscript(publicKey: device.publicKey, name: "Test peer"))
+        send(sealer.seal(ControlMessage.identify(publicKey: device.publicKey, name: "Test peer", signature: signature).encoded()))
+        var opener = keys.opener(.hostToClient, control: true)
+        if welcomed {
+            guard let reply = await next(), (try? opener.open(reply)).flatMap({ try? ControlMessage(decoding: $0) }) == .welcome else { return nil }
+        }
+        return (sealer, opener)
     }
 }

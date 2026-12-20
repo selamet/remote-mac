@@ -232,6 +232,17 @@ bir anahtar paylaşır:
 - Her UDP paketi oturum anahtarı ve bir paket sayacıyla şifrelenir ve
   doğrulanır; sahte ya da tekrar oynatılan girdi reddedilir.
 - Kontrol kanalı da aynı şekilde korunur.
+- Anahtar tek başına yetmez (protokol sürümü 2): her istemci cihazı kendi
+  imza anahtarını üretir ve Keychain'de saklar. El sıkışmadan sonra açık
+  anahtarını, adını ve o oturumun rastgele değerleri üzerine attığı imzayı
+  gönderir. Mini yalnızca onaylanmış cihazların açık anahtarlarını saklar.
+- Mini'nin tanımadığı cihaz içeri alınmaz: Mac'in ekranında cihazın adı ve
+  dört haneli bir kod çıkar, aynı kod cihazda da görünür. İzin verilirse cihaz
+  güvenilenlere eklenir ve sonraki bağlantılarda sorulmaz; reddedilirse ya da
+  60 saniye yanıt gelmezse bağlantı kapanır. Bu yüzden Mac'in başında kimse
+  yokken yeni cihaz eklenemez.
+- Güvenilen cihazlar Ayarlar'da listelenir ve tek tek kaldırılabilir. QR
+  yenilenince liste de boşalır.
 
 Ajan bütün ağ arayüzlerini dinler ama anahtar olmadan hiçbir şeyi kabul
 etmez.

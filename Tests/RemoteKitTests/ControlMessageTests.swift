@@ -38,3 +38,13 @@ private let nonce = Data((0..<32).map { UInt8($0) })
     for e in all { #expect(try InputEvent(decoding: e.encoded()) == e) }
     #expect(throws: WireError.invalid("type")) { try InputEvent(decoding: Data([0x09])) }
 }
+
+@Test func approvalMessagesRoundTrip() throws {
+    let messages: [ControlMessage] = [
+        .identify(publicKey: Data(repeating: 4, count: 32), name: "Selamet'in iPhone'u", signature: Data(repeating: 8, count: 64)),
+        .approvalPending, .welcome, .bye(.denied), .bye(.approvalExpired),
+    ]
+    for message in messages { #expect(try ControlMessage(decoding: message.encoded()) == message) }
+}
+
+@Test func theProtocolVersionIsTwo() { #expect(protocolVersion == 2) }

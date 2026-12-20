@@ -267,6 +267,25 @@ struct MainView: View {
 }
 
 /// Everything that is set once and then left alone: permissions, the login item, the key.
+/// Asks about the oldest waiting device; the next one follows once it is answered.
+struct ApprovalWindowView: View {
+    @ObservedObject var model: HostModel
+
+    var body: some View {
+        ZStack {
+            SoftBackground(motif: false)
+            if let request = model.approvals.first {
+                ApprovalPromptCard(deviceName: request.device.name, code: request.code,
+                                   allow: { model.answer(request, allow: true) },
+                                   deny: { model.answer(request, allow: false) })
+                    .id(request.id)
+            }
+        }
+        .frame(width: 400)
+        .fixedSize()
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: HostModel
     @State private var confirmingRenewal = false
@@ -303,7 +322,7 @@ struct SettingsView: View {
 
                 section("Güvenlik") {
                     HStack(spacing: 12) {
-                        row("QR'ı yenile", detail: "Yeni anahtar üretir; eski kod çalışmaz, bütün cihazlar yeniden tarar.")
+                        row("QR'ı yenile", detail: "Yeni anahtar üretir; eski kod çalışmaz, güvenilen cihazlar silinir, hepsi yeniden tarar.")
                         Spacer(minLength: 8)
                         Button { confirmingRenewal = true } label: { Label("Yenile", systemImage: "arrow.triangle.2.circlepath") }
                             .buttonStyle(PillButtonStyle(primary: false))
@@ -311,8 +330,27 @@ struct SettingsView: View {
                                 Button("Yenile", role: .destructive) { model.regenerateKey() }
                                 Button("Vazgeç", role: .cancel) {}
                             } message: {
-                                Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir ve bütün cihazların yeni kodu taraması gerekir.")
+                                Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir, güvenilen cihazlar silinir ve hepsinin yeni kodu tarayıp yeniden izin alması gerekir.")
                             }
+                    }
+                }
+
+                section("Güvenilen cihazlar") {
+                    if model.trustedDevices.isEmpty {
+                        row("Henüz cihaz yok", detail: "Bir cihaz ilk kez bağlanırken burada izin istenir; izin verdiklerin sonra sormadan bağlanır.")
+                    } else {
+                        ForEach(Array(model.trustedDevices.enumerated()), id: \.element.id) { index, device in
+                            if index > 0 { Divider().opacity(0.4) }
+                            HStack(spacing: 12) {
+                                Image(systemName: "checkmark.shield.fill").font(.system(size: 18)).foregroundStyle(Theme.teal)
+                                    .accessibilityHidden(true)
+                                row(device.name, detail: "İzin verildi: " + device.added.formatted(date: .abbreviated, time: .shortened))
+                                Spacer(minLength: 8)
+                                Button("Kaldır") { model.removeTrusted(device) }
+                                    .buttonStyle(PillButtonStyle(primary: false))
+                                    .accessibilityLabel("\(device.name) cihazını kaldır")
+                            }
+                        }
                     }
                 }
 

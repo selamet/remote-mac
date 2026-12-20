@@ -82,6 +82,20 @@ public struct SessionKeys: Sendable {
     /// Proves the client knows the shared key.
     public func clientProof() -> Data { proof("client") }
 
+    /// What a device signs to prove, for this session only, that it owns `publicKey`.
+    public func deviceTranscript(publicKey: Data, name: String) -> Data {
+        Data("remote-mac v2 device".utf8) + salt + publicKey + Data(name.utf8)
+    }
+
+    /// Four digits both screens show while a new device waits for approval, so the person at the
+    /// Mac can tell they are approving the device in their hand.
+    public func approvalCode(devicePublicKey: Data) -> String {
+        let mac = Data(HMAC<SHA256>.authenticationCode(for: devicePublicKey, using: derive("remote-mac v2 approval")))
+        let number = mac.prefix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        let digits = String(number % 10_000)
+        return String(repeating: "0", count: 4 - digits.count) + digits
+    }
+
     private func key(_ d: Direction, control: Bool) -> SymmetricKey {
         derive("remote-mac v1 " + (d == .clientToHost ? "c2h" : "h2c") + (control ? " ctl" : ""))
     }

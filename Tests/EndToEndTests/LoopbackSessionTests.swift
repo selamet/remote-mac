@@ -41,7 +41,7 @@ import RemoteClientCore
     let server = makeLoopbackServer(shared, port: 47950)
     try server.start(); defer { server.stop() }
     let frames = Box<EncodedFrame>(), states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47950, mediaPort: 47951)
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47950, mediaPort: 47951)
     client.onFrame = { frames.add($0) }; client.onState = { states.add($0) }
     client.configure(width: 1280, height: 800, fps: 60)
     client.connect()
@@ -58,7 +58,7 @@ import RemoteClientCore
     let server = makeLoopbackServer(shared, port: 47960, sink: recorder)
     try server.start(); defer { server.stop() }
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47960, mediaPort: 47961)
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47960, mediaPort: 47961)
     client.onState = { states.add($0) }
     client.configure(width: 640, height: 360, fps: 30)
     client.connect()
@@ -72,7 +72,7 @@ import RemoteClientCore
     let server = makeLoopbackServer(.generate(), port: 47970)
     try server.start(); defer { server.stop() }
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), controlPort: 47970, mediaPort: 47971)
+    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), device: DeviceKey(), deviceName: "Test", controlPort: 47970, mediaPort: 47971)
     client.onState = { states.add($0) }
     client.connect()
     #expect(await eventually { states.all.last == .ended("Anahtar yanlış") })
@@ -80,7 +80,7 @@ import RemoteClientCore
 
 @Test func unreachableHostEndsWithUnreachableMessage() async {
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), controlPort: 47990, mediaPort: 47991)
+    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), device: DeviceKey(), deviceName: "Test", controlPort: 47990, mediaPort: 47991)
     client.onState = { states.add($0) }
     client.connect()
     #expect(await eventually { states.all.last == .ended("Mac'e ulaşılamıyor") })
@@ -91,12 +91,12 @@ import RemoteClientCore
     let server = makeLoopbackServer(shared, port: 47980)
     try server.start(); defer { server.stop() }
     let firstStates = Box<ClientState>(), secondStates = Box<ClientState>()
-    let first = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47980, mediaPort: 47981)
+    let first = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47980, mediaPort: 47981)
     first.onState = { firstStates.add($0) }
     first.configure(width: 640, height: 360, fps: 30)
     first.connect()
     #expect(await eventually { firstStates.all.contains { if case .streaming = $0 { return true } else { return false } } })
-    let second = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47980, mediaPort: 47981)
+    let second = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47980, mediaPort: 47981)
     second.onState = { secondStates.add($0) }
     second.connect()
     #expect(await eventually { secondStates.all.last == .ended("Başka bir cihaz bağlı") })
@@ -108,7 +108,7 @@ import RemoteClientCore
     let host = try SilentHost(shared: shared, port: 47996); defer { host.stop() }
     try? await Task.sleep(for: .milliseconds(100))
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47996, mediaPort: 47997, idleTimeout: 0.6)
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47996, mediaPort: 47997, idleTimeout: 0.6)
     client.onState = { states.add($0) }
     client.connect()
     #expect(await eventually { states.all.last == .ended("Bağlantı kesildi") })
@@ -120,7 +120,7 @@ import RemoteClientCore
     let server = makeLoopbackServer(shared, port: 47986, sink: recorder)
     try server.start(); defer { server.stop() }
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47986, mediaPort: 47987)
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47986, mediaPort: 47987)
     client.onState = { states.add($0) }
     client.configure(width: 640, height: 360, fps: 30)
     client.connect()
@@ -129,4 +129,49 @@ import RemoteClientCore
     client.releaseHeldInput()
     #expect(await eventually { recorder.ups == [55] })
     client.disconnect()
+}
+
+@Test func aNewDeviceWaitsForApprovalThenStreams() async throws {
+    let shared = SharedKey.generate()
+    let store = TrustedDeviceStore(url: nil)
+    let server = HostServer(shared: shared, controlPort: 47940, mediaPort: 47941, frameSource: { TickingFrameSource() },
+                            inputSink: KeyRecorder(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) }, trusted: store)
+    let requests = Box<ApprovalRequest>()
+    server.onApprovalRequest = { requests.add($0) }
+    try server.start(); defer { server.stop() }
+
+    let device = DeviceKey()
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: device, deviceName: "Selamet'in iPhone'u",
+                                 controlPort: 47940, mediaPort: 47941)
+    client.onState = { states.add($0) }
+    client.configure(width: 640, height: 360, fps: 60)
+    client.connect()
+
+    #expect(await eventually { requests.all.count == 1 })
+    let request = try #require(requests.all.first)
+    #expect(request.device.name == "Selamet'in iPhone'u")
+    // Both screens show the same code, and nothing streams while waiting.
+    #expect(await eventually { states.all.contains(.awaitingApproval(code: request.code)) })
+    try? await Task.sleep(for: .milliseconds(300))
+    #expect(!states.all.contains { if case .streaming = $0 { return true } else { return false } })
+
+    server.answer(request.id, allow: true)
+    #expect(await eventually { states.all.contains { if case .streaming = $0 { return true } else { return false } } })
+    #expect(store.contains(device.publicKey))
+    client.disconnect()
+}
+
+@Test func aRefusedDeviceSeesTheRefusalMessage() async throws {
+    let shared = SharedKey.generate()
+    let server = HostServer(shared: shared, controlPort: 47942, mediaPort: 47943, frameSource: { TickingFrameSource() },
+                            inputSink: KeyRecorder(), displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) },
+                            trusted: TrustedDeviceStore(url: nil))
+    server.onApprovalRequest = { [weak server] in server?.answer($0.id, allow: false) }
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47942, mediaPort: 47943)
+    client.onState = { states.add($0) }
+    client.connect()
+    #expect(await eventually { states.all.contains(.ended(ClientTransport.message(for: .denied))) })
 }

@@ -68,7 +68,7 @@ func makeLoopbackServer(_ shared: SharedKey, port: UInt16, sink: InputSink = Key
                displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) })
 }
 
-/// Completes the handshake and then never says another word, like a Mac that fell asleep.
+/// Completes the handshake, lets the device in, and then never says another word, like a Mac that fell asleep.
 final class SilentHost: @unchecked Sendable {
     private let listener: NWListener
     private var connections: [NWConnection] = []
@@ -78,6 +78,8 @@ final class SilentHost: @unchecked Sendable {
             self?.connections.append(connection)
             connection.start(queue: .global())
             var framer = MessageFramer()
+            var sealer: PacketSealer?
+            var seen = 0
             func read() {
                 connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, complete, error in
                     for payload in (data.flatMap { try? framer.append($0) }) ?? [] {
@@ -86,6 +88,12 @@ final class SilentHost: @unchecked Sendable {
                             let keys = SessionKeys(shared: shared, clientNonce: clientNonce, hostNonce: hostNonce)
                             connection.send(content: MessageFramer.frame(ControlMessage.helloAck(hostNonce: hostNonce, proof: keys.hostProof()).encoded()),
                                             completion: .contentProcessed { _ in })
+                            sealer = keys.sealer(.hostToClient, control: true)
+                        }
+                        seen += 1
+                        // hello, proof, identify: after the third the device is welcomed.
+                        if seen == 3, var s = sealer {
+                            connection.send(content: MessageFramer.frame(s.seal(ControlMessage.welcome.encoded())), completion: .contentProcessed { _ in })
                         }
                     }
                     if !complete, error == nil { read() }

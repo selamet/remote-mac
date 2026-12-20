@@ -25,14 +25,32 @@ final class HostModel: ObservableObject {
     /// The settings sheet of the main window.
     @Published var settingsShown = false
 
+    /// Devices the person at this Mac has allowed; they connect without asking again.
+    @Published private(set) var trustedDevices: [TrustedDevice] = []
+    /// New devices waiting for an answer, oldest first.
+    @Published private(set) var approvals: [ApprovalRequest] = []
+
     private var server: HostServer?
     private var refreshTimer: Timer?
 
     private var keyWindow: NSWindow?
+    private var approvalWindow: NSWindow?
+    private let trustedStore: TrustedDeviceStore = {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("RemoteMac", isDirectory: true)
+        return TrustedDeviceStore(url: folder?.appendingPathComponent("trusted-devices.json"))
+    }()
 
     private init() {
         // Without a bundle (swift run) there is no LSUIElement to keep us out of the Dock.
         NSApplication.shared.setActivationPolicy(.accessory)
+        trustedDevices = trustedStore.all
+        trustedStore.onChange = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.trustedDevices = self.trustedStore.all
+            }
+        }
         refresh()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -43,7 +61,13 @@ final class HostModel: ObservableObject {
         do {
             let key = try KeyStore.loadOrCreate(service: Self.keychainService)
             self.key = key
-            let server = HostServer(shared: key)
+            let server = HostServer(shared: key, trusted: trustedStore)
+            server.onApprovalRequest = { [weak self] request in
+                Task { @MainActor in self?.approvalArrived(request) }
+            }
+            server.onApprovalClosed = { [weak self] id in
+                Task { @MainActor in self?.approvalClosed(id) }
+            }
             server.onStateChange = { [weak self] connected in
                 Task { @MainActor in self?.connected = connected }
             }
@@ -108,9 +132,55 @@ final class HostModel: ObservableObject {
         server?.stop()
         server = nil
         connected = false
-        try? KeyStore.delete(service: Self.keychainService)
+        KeyStore.delete(service: Self.keychainService)
         key = nil
+        // A fresh code starts from nothing: every device scans again and is approved again.
+        trustedStore.removeAll()
+        approvals = []
+        approvalWindow?.orderOut(nil)
         startServer()
+    }
+
+    // MARK: - Approving new devices
+
+    private func approvalArrived(_ request: ApprovalRequest) {
+        approvals.append(request)
+        showApprovalWindow()
+    }
+
+    private func approvalClosed(_ id: UUID) {
+        approvals.removeAll { $0.id == id }
+        if approvals.isEmpty { approvalWindow?.orderOut(nil) }
+    }
+
+    func answer(_ request: ApprovalRequest, allow: Bool) {
+        server?.answer(request.id, allow: allow)
+        approvalClosed(request.id)
+    }
+
+    /// The device has to be approved again the next time it connects.
+    func removeTrusted(_ device: TrustedDevice) {
+        trustedStore.remove(device.publicKey)
+    }
+
+    /// A small window of its own: the main window may well be closed when a device knocks.
+    private func showApprovalWindow() {
+        if approvalWindow == nil {
+            let hosting = NSHostingController(rootView: ApprovalWindowView(model: self))
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "Remote Mac"
+            window.styleMask = [.titled, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.appearance = NSAppearance(named: .aqua)
+            window.level = .floating
+            window.isReleasedWhenClosed = false
+            approvalWindow = window
+        }
+        approvalWindow?.center()
+        NSApp.activate(ignoringOtherApps: true)
+        approvalWindow?.makeKeyAndOrderFront(nil)
     }
 
     func showSettings() {

@@ -4,6 +4,8 @@ import RemoteKit
 
 public enum ClientState: Equatable, Sendable {
     case connecting
+    /// A new device: the person at the Mac has to allow it. Both screens show this code.
+    case awaitingApproval(code: String)
     /// Authenticated; no picture yet.
     case connected
     /// The size of the picture the host is sending.
@@ -25,16 +27,20 @@ public final class ClientTransport: @unchecked Sendable {
         case .captureStopped: return "Mac'in ekranı durdu"
         case .authFailed: return "Anahtar yanlış"
         case .protocolError: return "Sürümler uyuşmuyor"
+        case .denied: return "Mac'te bağlantıya izin verilmedi"
+        case .approvalExpired: return "Onay süresi doldu"
         }
     }
 
     public var onFrame: (@Sendable (EncodedFrame) -> Void)?
     public var onState: (@Sendable (ClientState) -> Void)?
 
-    private enum Phase { case idle, awaitingAck, ready, ended }
+    private enum Phase { case idle, awaitingAck, awaitingWelcome, ready, ended }
 
     private let host: String
     private let shared: SharedKey
+    private let device: DeviceKey
+    private let deviceName: String
     private let controlPort: UInt16
     private let mediaPort: UInt16
     private let connectTimeout: TimeInterval
@@ -53,6 +59,8 @@ public final class ClientTransport: @unchecked Sendable {
     private var reassembler = Reassembler()
     private var wanted: (width: UInt16, height: UInt16, fps: UInt8)?
     private var hostConfirmed = false
+    private var approvalCode = ""
+    private var approvalPending = false
     private var videoSeen = false
     private var timer: DispatchSourceTimer?
     private var ticks = 0
@@ -62,10 +70,12 @@ public final class ClientTransport: @unchecked Sendable {
     private let meterLock = NSLock()
     private var meter = LatencyMeter()
 
-    public init(host: String, shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5,
+    public init(host: String, shared: SharedKey, device: DeviceKey, deviceName: String, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5,
                 idleTimeout: TimeInterval = 5) {
         self.host = host
         self.shared = shared
+        self.device = device
+        self.deviceName = String(deviceName.prefix(40))
         self.controlPort = controlPort
         self.mediaPort = mediaPort
         self.connectTimeout = connectTimeout
@@ -113,7 +123,8 @@ public final class ClientTransport: @unchecked Sendable {
             }
             connection.start(queue: self.queue)
             self.queue.asyncAfter(deadline: .now() + self.connectTimeout) { [weak self] in
-                guard let self, self.phase == .awaitingAck else { return }
+                // Waiting for the person at the Mac may take a while; a host that says nothing may not.
+                guard let self, self.phase == .awaitingAck || (self.phase == .awaitingWelcome && !self.approvalPending) else { return }
                 self.finish(Self.unreachableMessage)
             }
         }
@@ -125,6 +136,8 @@ public final class ClientTransport: @unchecked Sendable {
             guard self.phase != .ended else { return }
             if self.phase == .ready {
                 for message in self.held.releaseAll() { self.sendSealed(message) }
+                self.sendSealed(.bye(.userQuit))
+            } else if self.phase == .awaitingWelcome {
                 self.sendSealed(.bye(.userQuit))
             }
             self.teardown()
@@ -185,6 +198,27 @@ public final class ClientTransport: @unchecked Sendable {
                 controlOpener = keys.opener(.hostToClient, control: true)
                 mediaSealer = keys.sealer(.clientToHost)
                 mediaOpener = keys.opener(.hostToClient)
+                // Say which device this is; the host lets known devices straight in.
+                let publicKey = device.publicKey
+                approvalCode = keys.approvalCode(devicePublicKey: publicKey)
+                let signature = device.sign(keys.deviceTranscript(publicKey: publicKey, name: deviceName))
+                phase = .awaitingWelcome
+                sendSealed(.identify(publicKey: publicKey, name: deviceName, signature: signature))
+            case let .bye(reason):
+                finish(Self.message(for: reason))
+            default:
+                finish(Self.message(for: .protocolError))
+            }
+        case .awaitingWelcome:
+            guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
+                if case let .bye(reason)? = try? ControlMessage(decoding: payload) { return finish(Self.message(for: reason)) }
+                return finish(Self.message(for: .protocolError))
+            }
+            switch message {
+            case .approvalPending:
+                approvalPending = true
+                onState?(.awaitingApproval(code: approvalCode))
+            case .welcome:
                 phase = .ready
                 lastHeard = .now()
                 onState?(.connected)

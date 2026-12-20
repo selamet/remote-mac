@@ -135,7 +135,7 @@ private func makeServer(_ shared: SharedKey, port: UInt16, timeout: Duration = .
     let server = makeServer(shared, port: 47910)
     try server.start(); defer { server.stop() }
     let first = TestPeer(port: 47910)
-    var crypto = try #require(await first.handshake(shared: shared))
+    var crypto = try #require(await first.handshake(shared: shared, welcomed: true))
     first.send(crypto.0.seal(ControlMessage.ping(clientTime: 1).encoded()))
     let pong = try #require(await first.next())
     guard case .pong(clientTime: 1, hostTime: _) = try ControlMessage(decoding: crypto.1.open(pong)) else {
@@ -244,7 +244,7 @@ private func makeServer(_ shared: SharedKey, port: UInt16, timeout: Duration = .
     let strangers = (0..<12).map { _ in TestPeer(port: 47900) }
     try? await Task.sleep(for: .milliseconds(200))
     let real = TestPeer(port: 47900)
-    var crypto = try #require(await real.handshake(shared: shared))
+    var crypto = try #require(await real.handshake(shared: shared, welcomed: true))
     real.send(crypto.0.seal(ControlMessage.ping(clientTime: 9).encoded()))
     let reply = try #require(await real.next())
     guard case .pong(clientTime: 9, hostTime: _) = try ControlMessage(decoding: crypto.1.open(reply)) else {
