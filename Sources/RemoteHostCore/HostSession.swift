@@ -63,7 +63,7 @@ final class MediaSender: @unchecked Sendable {
 
 /// One client's session: handshake, stream control and input, from first byte to teardown.
 public actor HostSession {
-    public typealias EncoderFactory = @Sendable (EncoderSettings, @escaping @Sendable (EncodedFrame) -> Void) throws -> VideoEncoder
+    public typealias EncoderFactory = @Sendable (EncoderSettings, @escaping @Sendable (EncodedFrame) -> Void) async throws -> VideoEncoder
 
     private enum State { case awaitingHello, awaitingProof, ready, ended }
 
@@ -87,6 +87,7 @@ public actor HostSession {
     private var current: (size: PixelSize, fps: Int)?
     private var pending: (requested: PixelSize, fps: Int)?
     private var debounceTask: Task<Void, Never>?
+    private var applying = false
     private var lastPoint: CGPoint
 
     public init(shared: SharedKey, frameSource: FrameSource, inputSink: InputSink, displayBounds: CGRect,
@@ -170,17 +171,12 @@ public actor HostSession {
         switch message {
         case let .configure(width, height, fps):
             let request = (requested: PixelSize(width: Int(width), height: Int(height)), fps: min(max(Int(fps), 1), 60))
-            if current == nil {
+            if current == nil, !applying {
                 await apply(request)
             } else {
                 // A window being dragged sends many sizes; only the last one is worth a restart.
                 pending = request
-                debounceTask?.cancel()
-                debounceTask = Task { [reconfigureDebounce] in
-                    try? await Task.sleep(for: reconfigureDebounce)
-                    guard !Task.isCancelled else { return }
-                    await self.applyPending()
-                }
+                scheduleApply()
             }
         case .requestKeyframe:
             sender.requestKeyframe()
@@ -198,19 +194,33 @@ public actor HostSession {
         }
     }
 
+    private func scheduleApply() {
+        debounceTask?.cancel()
+        debounceTask = Task { [reconfigureDebounce] in
+            try? await Task.sleep(for: reconfigureDebounce)
+            guard !Task.isCancelled else { return }
+            await self.applyPending()
+        }
+    }
+
     private func applyPending() async {
+        // A start still in flight keeps the request; try again after another pause.
+        if applying, state == .ready, pending != nil { return scheduleApply() }
         guard state == .ready, let request = pending else { return }
         pending = nil
         await apply(request)
     }
 
     private func apply(_ request: (requested: PixelSize, fps: Int)) async {
+        // Starting capture suspends; a second request must not start it again meanwhile.
+        applying = true
+        defer { applying = false }
         do {
             let display = try await frameSource.displaySize
             let size = StreamGeometry.fit(display: display, into: request.requested)
             if let current, current.size == size, current.fps == request.fps { return }
             let sender = self.sender
-            let encoder = try makeEncoder(EncoderSettings.make(size: size, fps: request.fps)) { sender.send($0) }
+            let encoder = try await makeEncoder(EncoderSettings.make(size: size, fps: request.fps)) { sender.send($0) }
             if current == nil {
                 sender.setEncoder(encoder)?.invalidate()
                 try await frameSource.start(size: size, fps: request.fps) { [weak self] event in

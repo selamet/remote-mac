@@ -62,7 +62,7 @@ final class SessionHarness {
         let ended = self.ended, authenticated = self.authenticated
         session = HostSession(shared: shared, frameSource: source, inputSink: sink,
                               displayBounds: CGRect(x: 0, y: 0, width: 1280, height: 720),
-                              makeEncoder: { try VideoEncoder(settings: $0, output: $1) },
+                              makeEncoder: { try await VideoEncoder.create(settings: $0, output: $1) },
                               channel: channel, clock: { 777 }, reconfigureDebounce: debounce,
                               onAuthenticated: { authenticated.set() }, onEnded: { ended.set() })
     }

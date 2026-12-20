@@ -12,7 +12,18 @@ public final class VideoEncoder: @unchecked Sendable {
     private let lock = NSLock()
     private var nextNumber: UInt32 = 1
     private var keyframeRequested = false
+    /// Session creation waits on other system services. Doing that on a Swift concurrency thread
+    /// can starve the reply and hang forever, so it happens on this queue instead.
+    private static let setupQueue = DispatchQueue(label: "remotemac.encoder-setup", qos: .userInitiated)
 
+    /// Creates an encoder without blocking the caller's thread.
+    public static func create(settings: EncoderSettings, output: @escaping @Sendable (EncodedFrame) -> Void) async throws -> VideoEncoder {
+        try await withCheckedThrowingContinuation { continuation in
+            setupQueue.async { continuation.resume(with: Result { try VideoEncoder(settings: settings, output: output) }) }
+        }
+    }
+
+    /// Blocks while the system sets the session up; prefer `create` from async code.
     public init(settings: EncoderSettings, output: @escaping @Sendable (EncodedFrame) -> Void) throws {
         self.output = output
         var spec: [CFString: Any] = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true]

@@ -1,0 +1,104 @@
+import CoreMedia
+import Foundation
+import Testing
+import VideoToolbox
+import RemoteKit
+import RemoteHostCore
+import RemoteClientCore
+
+@Test func builderMakesDecodableSamplesFromEncoderOutput() async throws {
+    let frames = Box<EncodedFrame>()
+    let encoder = try await VideoEncoder.create(settings: .make(size: .init(width: 640, height: 360), fps: 60)) { frames.add($0) }
+    for i in 1...3 { encoder.encode(e2eBuffer(width: 640, height: 360, seed: i), captureTime: UInt64(i)) }
+    #expect(await eventually { frames.all.count == 3 })
+    encoder.invalidate()
+
+    var builder = HEVCSampleBuilder()
+    let samples = try frames.all.compactMap { try builder.sampleBuffer(for: $0) }
+    #expect(samples.count == 3)
+    let format = try #require(CMSampleBufferGetFormatDescription(samples[0]))
+    let dims = CMVideoFormatDescriptionGetDimensions(format)
+    #expect(dims.width == 640); #expect(dims.height == 360)
+
+    var session: VTDecompressionSession?
+    #expect(VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
+                                         imageBufferAttributes: nil, outputCallback: nil, decompressionSessionOut: &session) == noErr)
+    let decoder = try #require(session)
+    let decoded = Box<Int>()
+    for sample in samples {
+        let status = VTDecompressionSessionDecodeFrame(decoder, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { status, _, image, _, _ in
+            if status == noErr, let image { decoded.add(CVPixelBufferGetWidth(image)) }
+        }
+        #expect(status == noErr)
+    }
+    VTDecompressionSessionWaitForAsynchronousFrames(decoder)
+    VTDecompressionSessionInvalidate(decoder)
+    #expect(decoded.all == [640, 640, 640])
+}
+
+@Test func clientReceivesDecodableFramesOverLoopback() async throws {
+    let shared = SharedKey.generate()
+    let server = makeLoopbackServer(shared, port: 47950)
+    try server.start(); defer { server.stop() }
+    let frames = Box<EncodedFrame>(), states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47950, mediaPort: 47951)
+    client.onFrame = { frames.add($0) }; client.onState = { states.add($0) }
+    client.configure(width: 1280, height: 800, fps: 60)
+    client.connect()
+    #expect(await eventually { frames.all.count >= 30 })
+    client.disconnect()
+    #expect(states.all.contains(.streaming(PixelSize(width: 1280, height: 720))))
+    #expect(frames.all.first?.isKeyframe == true)
+    var builder = HEVCSampleBuilder()
+    #expect(try frames.all.allSatisfy { try builder.sampleBuffer(for: $0) != nil })
+}
+
+@Test func keyPressReachesHostSink() async throws {
+    let shared = SharedKey.generate(); let recorder = KeyRecorder()
+    let server = makeLoopbackServer(shared, port: 47960, sink: recorder)
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47960, mediaPort: 47961)
+    client.onState = { states.add($0) }
+    client.configure(width: 640, height: 360, fps: 30)
+    client.connect()
+    #expect(await eventually { states.all.contains { if case .streaming = $0 { return true } else { return false } } })
+    client.send(.key(code: 12, down: true, flags: 0))
+    #expect(await eventually { recorder.keys == [12] })
+    client.disconnect()
+}
+
+@Test func wrongKeyEndsWithWrongKeyMessage() async throws {
+    let server = makeLoopbackServer(.generate(), port: 47970)
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), controlPort: 47970, mediaPort: 47971)
+    client.onState = { states.add($0) }
+    client.connect()
+    #expect(await eventually { states.all.last == .ended("Anahtar yanlış") })
+}
+
+@Test func unreachableHostEndsWithUnreachableMessage() async {
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: .generate(), controlPort: 47990, mediaPort: 47991)
+    client.onState = { states.add($0) }
+    client.connect()
+    #expect(await eventually { states.all.last == .ended("Mac'e ulaşılamıyor") })
+}
+
+@Test func secondClientSeesBusyMessage() async throws {
+    let shared = SharedKey.generate()
+    let server = makeLoopbackServer(shared, port: 47980)
+    try server.start(); defer { server.stop() }
+    let firstStates = Box<ClientState>(), secondStates = Box<ClientState>()
+    let first = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47980, mediaPort: 47981)
+    first.onState = { firstStates.add($0) }
+    first.configure(width: 640, height: 360, fps: 30)
+    first.connect()
+    #expect(await eventually { firstStates.all.contains { if case .streaming = $0 { return true } else { return false } } })
+    let second = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47980, mediaPort: 47981)
+    second.onState = { secondStates.add($0) }
+    second.connect()
+    #expect(await eventually { secondStates.all.last == .ended("Başka bir cihaz bağlı") })
+    first.disconnect()
+}

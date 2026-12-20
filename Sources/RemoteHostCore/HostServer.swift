@@ -133,7 +133,7 @@ public final class HostServer: @unchecked Sendable {
         let power = self.power
         let session = HostSession(
             shared: shared, frameSource: makeFrameSource(), inputSink: inputSink, displayBounds: displayBounds(),
-            makeEncoder: { try VideoEncoder(settings: $0, output: $1) }, channel: channel,
+            makeEncoder: { try await VideoEncoder.create(settings: $0, output: $1) }, channel: channel,
             clock: { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) },
             onAuthenticated: { [weak self] in
                 power.hold()

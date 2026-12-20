@@ -38,7 +38,7 @@ func firstNALType(_ data: Data) -> Int? {
 
 @Test func encoderEmitsKeyframeFirstWithParameterSetsThenDeltas() async throws {
     let collector = FrameCollector()
-    let encoder = try VideoEncoder(settings: .make(size: .init(width: 640, height: 360), fps: 60)) { collector.add($0) }
+    let encoder = try await VideoEncoder.create(settings: .make(size: .init(width: 640, height: 360), fps: 60)) { collector.add($0) }
     for i in 1...5 { encoder.encode(syntheticBuffer(width: 640, height: 360, seed: i), captureTime: UInt64(i) * 16_000_000) }
     let frames = await collector.wait(for: 5)
     encoder.invalidate()
@@ -52,7 +52,7 @@ func firstNALType(_ data: Data) -> Int? {
 
 @Test func requestKeyframeForcesNextFrameToBeKeyframe() async throws {
     let collector = FrameCollector()
-    let encoder = try VideoEncoder(settings: .make(size: .init(width: 640, height: 360), fps: 60)) { collector.add($0) }
+    let encoder = try await VideoEncoder.create(settings: .make(size: .init(width: 640, height: 360), fps: 60)) { collector.add($0) }
     for i in 1...3 { encoder.encode(syntheticBuffer(width: 640, height: 360, seed: i), captureTime: UInt64(i)) }
     _ = await collector.wait(for: 3)
     encoder.requestKeyframe()

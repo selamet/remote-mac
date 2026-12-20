@@ -1,0 +1,300 @@
+import Foundation
+import Network
+import RemoteKit
+
+public enum ClientState: Equatable, Sendable {
+    case connecting
+    /// Authenticated; no picture yet.
+    case connected
+    /// The size of the picture the host is sending.
+    case streaming(PixelSize)
+    /// Over, with a sentence to show the user.
+    case ended(String)
+}
+
+/// The client's side of one session: handshake, control messages, video in, input out.
+/// Callbacks arrive on a private queue.
+public final class ClientTransport: @unchecked Sendable {
+    public static let unreachableMessage = "Mac'e ulaşılamıyor"
+    public static let lostMessage = "Bağlantı kesildi"
+
+    public static func message(for reason: ByeReason) -> String {
+        switch reason {
+        case .userQuit: return "Oturum kapatıldı"
+        case .busy: return "Başka bir cihaz bağlı"
+        case .captureStopped: return "Mac'in ekranı durdu"
+        case .authFailed: return "Anahtar yanlış"
+        case .protocolError: return "Sürümler uyuşmuyor"
+        }
+    }
+
+    public var onFrame: (@Sendable (EncodedFrame) -> Void)?
+    public var onState: (@Sendable (ClientState) -> Void)?
+
+    private enum Phase { case idle, awaitingAck, ready, ended }
+
+    private let host: String
+    private let shared: SharedKey
+    private let controlPort: UInt16
+    private let mediaPort: UInt16
+    private let connectTimeout: TimeInterval
+    private let queue = DispatchQueue(label: "remotemac.client", qos: .userInteractive)
+
+    private var phase = Phase.idle
+    private var control: NWConnection?
+    private var media: NWConnection?
+    private var framer = MessageFramer()
+    private var clientNonce = Data()
+    private var controlSealer: PacketSealer?
+    private var controlOpener: PacketOpener?
+    private var mediaSealer: PacketSealer?
+    private var mediaOpener: PacketOpener?
+    private var reassembler = Reassembler()
+    private var wanted: (width: UInt16, height: UInt16, fps: UInt8)?
+    private var hostConfirmed = false
+    private var videoSeen = false
+    private var timer: DispatchSourceTimer?
+    private var ticks = 0
+
+    private let meterLock = NSLock()
+    private var meter = LatencyMeter()
+
+    public init(host: String, shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5) {
+        self.host = host
+        self.shared = shared
+        self.controlPort = controlPort
+        self.mediaPort = mediaPort
+        self.connectTimeout = connectTimeout
+    }
+
+    public var latency: LatencyMeter { meterLock.lock(); defer { meterLock.unlock() }; return meter }
+
+    /// Call when a frame has reached the screen, with the frame's capture time.
+    public func frameDisplayed(captureTime: UInt64) {
+        let now = Self.now()
+        meterLock.lock(); meter.displayed(captureTime: captureTime, clientNow: now); meterLock.unlock()
+    }
+
+    /// The picture size wanted, in pixels. May be called before `connect` and again on every resize.
+    public func configure(width: Int, height: Int, fps: Int) {
+        queue.async {
+            self.wanted = (UInt16(clamping: width), UInt16(clamping: height), UInt8(clamping: fps))
+            if self.hostConfirmed { self.sendConfigure() }
+        }
+    }
+
+    public func connect() {
+        queue.async {
+            guard self.phase == .idle, let port = NWEndpoint.Port(rawValue: self.controlPort) else { return }
+            self.phase = .awaitingAck
+            self.onState?(.connecting)
+            let tcp = NWParameters.tcp
+            (tcp.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.noDelay = true
+            let connection = NWConnection(host: NWEndpoint.Host(self.host), port: port, using: tcp)
+            self.control = connection
+            connection.stateUpdateHandler = { [weak self] state in
+                guard let self else { return }
+                switch state {
+                case .ready:
+                    var generator = SystemRandomNumberGenerator()
+                    self.clientNonce = Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+                    self.sendPlain(.hello(version: protocolVersion, clientNonce: self.clientNonce))
+                    self.receiveControl(connection)
+                case .waiting, .failed:
+                    self.finish(self.phase == .ready ? Self.lostMessage : Self.unreachableMessage)
+                default:
+                    break
+                }
+            }
+            connection.start(queue: self.queue)
+            self.queue.asyncAfter(deadline: .now() + self.connectTimeout) { [weak self] in
+                guard let self, self.phase == .awaitingAck else { return }
+                self.finish(Self.unreachableMessage)
+            }
+        }
+    }
+
+    /// Ends the session quietly; no `ended` state is reported for a disconnect the user asked for.
+    public func disconnect() {
+        queue.async {
+            guard self.phase != .ended else { return }
+            if self.phase == .ready { self.sendSealed(.bye(.userQuit)) }
+            self.teardown()
+        }
+    }
+
+    /// Keys and buttons go over the reliable connection.
+    public func send(_ message: ControlMessage) {
+        queue.async { if self.phase == .ready { self.sendSealed(message) } }
+    }
+
+    /// Pointer moves and scrolling go as datagrams; a late one is worthless.
+    public func sendInput(_ event: InputEvent) {
+        queue.async { self.sendMedia(.input, event.encoded()) }
+    }
+
+    // MARK: - Control connection
+
+    private func receiveControl(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, complete, error in
+            guard let self, self.phase != .ended else { return }
+            if let data, !data.isEmpty {
+                guard let payloads = try? self.framer.append(data) else { return self.finish(Self.message(for: .protocolError)) }
+                for payload in payloads where self.phase != .ended { self.handleControl(payload) }
+            }
+            if complete || error != nil {
+                return self.finish(self.phase == .ready ? Self.lostMessage : Self.unreachableMessage)
+            }
+            self.receiveControl(connection)
+        }
+    }
+
+    private func handleControl(_ payload: Data) {
+        switch phase {
+        case .awaitingAck:
+            guard let message = try? ControlMessage(decoding: payload) else { return finish(Self.message(for: .protocolError)) }
+            switch message {
+            case let .helloAck(hostNonce, proof):
+                let keys = SessionKeys(shared: shared, clientNonce: clientNonce, hostNonce: hostNonce)
+                // The host proves it knows the key before we send anything else.
+                guard proof == keys.hostProof() else { return finish(Self.message(for: .authFailed)) }
+                sendPlain(.clientProof(keys.clientProof()))
+                controlSealer = keys.sealer(.clientToHost, control: true)
+                controlOpener = keys.opener(.hostToClient, control: true)
+                mediaSealer = keys.sealer(.clientToHost)
+                mediaOpener = keys.opener(.hostToClient)
+                phase = .ready
+                onState?(.connected)
+                sendSealed(.ping(clientTime: Self.now()))
+                startTimer()
+            case let .bye(reason):
+                finish(Self.message(for: reason))
+            default:
+                finish(Self.message(for: .protocolError))
+            }
+        case .ready:
+            guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
+                if case let .bye(reason)? = try? ControlMessage(decoding: payload) { return finish(Self.message(for: reason)) }
+                return finish(Self.message(for: .protocolError))
+            }
+            switch message {
+            case let .pong(clientTime, hostTime):
+                let now = Self.now()
+                meterLock.lock(); meter.pong(clientSent: clientTime, hostTime: hostTime, clientReceived: now); meterLock.unlock()
+                if !hostConfirmed {
+                    // The host has finished the handshake, so it will accept our datagrams now.
+                    hostConfirmed = true
+                    openMedia()
+                    sendConfigure()
+                }
+            case let .streamInfo(width, height, _, _):
+                onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
+            case let .bye(reason):
+                finish(Self.message(for: reason))
+            default:
+                break
+            }
+        case .idle, .ended:
+            break
+        }
+    }
+
+    private func sendPlain(_ message: ControlMessage) {
+        control?.send(content: MessageFramer.frame(message.encoded()), completion: .contentProcessed { _ in })
+    }
+
+    private func sendSealed(_ message: ControlMessage) {
+        guard var sealer = controlSealer else { return }
+        let sealed = sealer.seal(message.encoded())
+        controlSealer = sealer
+        control?.send(content: MessageFramer.frame(sealed), completion: .contentProcessed { _ in })
+    }
+
+    private func sendConfigure() {
+        guard phase == .ready, let wanted else { return }
+        sendSealed(.configure(width: wanted.width, height: wanted.height, fps: wanted.fps))
+    }
+
+    // MARK: - Media
+
+    private func openMedia() {
+        guard let port = NWEndpoint.Port(rawValue: mediaPort) else { return }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .udp)
+        media = connection
+        connection.start(queue: queue)
+        announce()
+        receiveMedia(connection)
+    }
+
+    /// An empty datagram that tells the host where to send video.
+    private func announce() {
+        sendMedia(.video, Data())
+    }
+
+    private func sendMedia(_ kind: MediaKind, _ body: Data) {
+        guard phase == .ready, let media, var sealer = mediaSealer else { return }
+        let datagram = sealer.seal(MediaPacket.wrap(kind, body))
+        mediaSealer = sealer
+        media.send(content: datagram, completion: .idempotent)
+    }
+
+    private func receiveMedia(_ connection: NWConnection) {
+        connection.receiveMessage { [weak self] data, _, _, error in
+            guard let self, self.phase == .ready else { return }
+            if let data, !data.isEmpty { self.handleMedia(data) }
+            if error != nil { return }
+            self.receiveMedia(connection)
+        }
+    }
+
+    private func handleMedia(_ datagram: Data) {
+        guard let plain = try? mediaOpener?.open(datagram), let (kind, body) = try? MediaPacket.unwrap(plain),
+              kind == .video, let packet = try? VideoPacket(decoding: body) else { return }
+        videoSeen = true
+        for output in reassembler.ingest(packet) {
+            switch output {
+            case let .frame(frame): onFrame?(frame)
+            case .needKeyframe: sendSealed(.requestKeyframe)
+            }
+        }
+    }
+
+    // MARK: - Housekeeping
+
+    private func startTimer() {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + .milliseconds(200), repeating: .milliseconds(200))
+        timer.setEventHandler { [weak self] in
+            guard let self, self.phase == .ready else { return }
+            self.ticks += 1
+            // Until video arrives the announcement may have been lost; after that once a second
+            // keeps address translation on the path from forgetting us.
+            if self.hostConfirmed, !self.videoSeen || self.ticks % 5 == 0 { self.announce() }
+            if self.ticks % 5 == 0 { self.sendSealed(.ping(clientTime: Self.now())) }
+        }
+        timer.resume()
+        self.timer = timer
+    }
+
+    private func finish(_ message: String) {
+        guard phase != .ended else { return }
+        teardown()
+        onState?(.ended(message))
+    }
+
+    private func teardown() {
+        phase = .ended
+        timer?.cancel()
+        timer = nil
+        if let control {
+            control.stateUpdateHandler = nil
+            control.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                         completion: .contentProcessed { _ in control.cancel() })
+        }
+        media?.cancel()
+        control = nil
+        media = nil
+    }
+
+    private static func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+}
