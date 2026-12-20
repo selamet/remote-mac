@@ -25,7 +25,7 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class ClientModel: ObservableObject {
-    enum Screen: Equatable { case connect, connecting, awaitingApproval(String), session, ended(String) }
+    enum Screen: Equatable { case connect, connecting, awaitingApproval(String), session, reconnecting, ended(String) }
 
     static let keychainService = "com.selametsamli.remotemac.client"
     private static let hostDefaultsKey = "host"
@@ -43,6 +43,8 @@ final class ClientModel: ObservableObject {
     private var pipeline = FramePipeline()
     private var statsTimer: Timer?
     private var clipboard: ClipboardSync?
+    private var reconnect = ReconnectPolicy()
+    private var retry: Task<Void, Never>?
     private let shortcutTap = SystemShortcutTap()
 
     init() {
@@ -83,6 +85,11 @@ final class ClientModel: ObservableObject {
     var capturesSystemShortcuts: Bool { shortcutTap.isInstalled }
 
     func connect() {
+        reconnect.reset()
+        open()
+    }
+
+    private func open() {
         let name = host.trimmingCharacters(in: .whitespaces)
         guard let key = try? SharedKey(displayString: keyText) else {
             formError = "Anahtar eksik ya da hatalı yazılmış"
@@ -120,7 +127,7 @@ final class ClientModel: ObservableObject {
         self.clipboard = clipboard
         transport.onClipboard = { clipboard.receive($0) }
         self.transport = transport
-        screen = .connecting
+        if screen != .reconnecting { screen = .connecting }
         view.flush()
         // The video view joins the window only once the stream starts, and the stream starts only
         // once a size has been asked for. So ask for the window's size now; the view asks again
@@ -157,21 +164,38 @@ final class ClientModel: ObservableObject {
         case let .streaming(size):
             pictureSize = size
             view.pictureSize = size
+            reconnect.streamed()
             screen = .session
             view.window?.makeFirstResponder(view)
         case let .ended(message):
             stop()
-            screen = .ended(message)
+            // A session that lost the network comes back by itself; anything the Mac decided is final.
+            guard let delay = reconnect.nextDelay(afterEnd: message) else {
+                screen = .ended(message)
+                return
+            }
+            screen = .reconnecting
+            retry = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self, self.screen == .reconnecting else { return }
+                self.open()
+            }
         }
     }
 
     func disconnect() {
+        retry?.cancel()
+        reconnect.reset()
         transport?.disconnect()
         stop()
         screen = .connect
     }
 
-    func giveUp() { screen = .connect }
+    func giveUp() {
+        retry?.cancel()
+        reconnect.reset()
+        screen = .connect
+    }
 
     private func shareClipboard() {
         guard screen == .session, let text = clipboard?.poll() else { return }

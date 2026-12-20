@@ -38,6 +38,22 @@ struct RootView: View {
             }
         case .session:
             SessionView(model: model)
+        case .reconnecting:
+            ZStack {
+                SoftBackground()
+                SoftCard {
+                    VStack(spacing: 16) {
+                        HStack(spacing: 8) {
+                            PulsingDot(color: Theme.teal)
+                            Eyebrow("Bağlantı koptu")
+                        }
+                        Headline("Yeniden ", "bağlanıyor", size: 28)
+                        Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
+                        Button("Vazgeç") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                    }
+                    .frame(width: 320)
+                }
+            }
         case let .ended(reason):
             EndedView(model: model, reason: reason)
         }
