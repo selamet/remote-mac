@@ -333,13 +333,20 @@ public struct SoftToggleStyle: ToggleStyle {
 public struct PoweredBy: View {
     public static let url = URL(string: "https://selamet.dev")!
 
+    @State private var hovering = false
+
     public init() {}
 
     public var body: some View {
         Link(destination: Self.url) {
-            (Text("Powered by ").foregroundStyle(Theme.muted) + Text("selamet.dev").foregroundStyle(Theme.ink).underline())
-                .font(Theme.font(11, .semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("by").font(Theme.font(11, .medium)).foregroundStyle(Theme.muted)
+                SiteMarkView(size: 15, expanded: hovering)
+            }
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel("Powered by selamet.dev")
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel("by selamet.dev")
     }
 }
