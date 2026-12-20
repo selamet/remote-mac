@@ -115,6 +115,10 @@ final class AppModel: ObservableObject {
     private var pipeline = FramePipeline()
     private var statsTimer: Timer?
     private var remainingHosts: [String] = []
+    /// The last thing to try: not an address, but the relay, for when the Mac is on another network.
+    private static let relayMarker = "relay:"
+    /// The session in progress goes through the relay.
+    @Published private(set) var relayed = false
     private var current: PairingCode?
     private var policy = ReconnectPolicy()
     private var retry: Task<Void, Never>?
@@ -182,7 +186,7 @@ final class AppModel: ObservableObject {
     func connect(to code: PairingCode) {
         forgetSession()
         current = code
-        remainingHosts = code.hosts
+        remainingHosts = code.hosts + [Self.relayMarker]
         screen = .connecting
         tryNextHost()
     }
@@ -198,7 +202,10 @@ final class AppModel: ObservableObject {
             screen = .ended("Bu cihazın kimliği kaydedilemedi")
             return
         }
-        let transport = ClientTransport(host: host, shared: code.key, device: device, deviceName: UIDevice.current.name, connectTimeout: 4)
+        let viaRelay = host == Self.relayMarker
+        relayed = viaRelay
+        let transport = ClientTransport(host: host, shared: code.key, device: device, deviceName: UIDevice.current.name,
+                                        connectTimeout: viaRelay ? 7 : 4, relay: viaRelay ? .standard : nil)
         let video = self.video
         transport.onFrame = { [weak transport] frame in
             guard let sample = pipeline.sample(for: frame) else { return }
@@ -334,7 +341,7 @@ final class AppModel: ObservableObject {
 
     private func retryNow() {
         guard screen == .reconnecting, transport == nil, let current else { return }
-        remainingHosts = current.hosts
+        remainingHosts = current.hosts + [Self.relayMarker]
         tryNextHost()
     }
 

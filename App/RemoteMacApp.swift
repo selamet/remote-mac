@@ -205,7 +205,7 @@ struct SessionView: View {
             VStack(spacing: 0) {
                 if barShown {
                     HStack(spacing: 8) {
-                        StatusPill(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "Bağlı", active: true)
+                        StatusPill((model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "Bağlı") + (model.relayed ? " · uzaktan" : ""), active: true)
                         // The extras show only where there is room for them; held upright there is not.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
