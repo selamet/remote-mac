@@ -202,6 +202,7 @@ final class AppModel: ObservableObject {
                 self.shownDisplay = selected
             }
         }
+        transport.onWorkFinished = { WorkNotice.shared.post(seconds: $0) }
         transport.setQuality(quality)
         transport.setAudio(enabled: soundOn)
         transport.onAudio = { [player] in player.play($0) }
