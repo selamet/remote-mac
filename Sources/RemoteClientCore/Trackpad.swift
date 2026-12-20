@@ -164,3 +164,22 @@ public struct ZoomViewport: Equatable, Sendable {
         offset.height = min(max(offset.height, -limitY), limitY)
     }
 }
+
+/// Three fingers swiped across the screen, turned into the Mac shortcut its own trackpad
+/// gesture stands for. These are the Mac's default Mission Control shortcuts.
+public enum TrackpadSwipe {
+    public enum Direction: Sendable { case left, right, up, down }
+
+    public static func messages(fingers: Int, direction: Direction) -> [ControlMessage] {
+        guard fingers == 3 else { return [] }
+        let key: SpecialKey
+        switch direction {
+        // The desktops move with the fingers: swiping left reveals the one on the right.
+        case .left: key = .right
+        case .right: key = .left
+        case .up: key = .up
+        case .down: key = .down
+        }
+        return KeyComposer().shortcut([.control], key)
+    }
+}

@@ -165,3 +165,36 @@ import RemoteKit
         #expect(rect == CGRect(x: 0, y: 100, width: 800, height: 400))
     }
 }
+
+@Suite struct TrackpadSwipeTests {
+    private func keys(_ direction: TrackpadSwipe.Direction, fingers: Int = 3) -> [ControlMessage] {
+        TrackpadSwipe.messages(fingers: fingers, direction: direction)
+    }
+
+    private func chord(_ code: UInt16) -> [ControlMessage] {
+        [.key(code: 0x3B, down: true, flags: 0x40000), .key(code: code, down: true, flags: 0x40000),
+         .key(code: code, down: false, flags: 0x40000), .key(code: 0x3B, down: false, flags: 0)]
+    }
+
+    @Test func swipingLeftBringsTheDesktopOnTheRight() {
+        // The content follows the fingers, as on the Mac's own trackpad.
+        #expect(keys(.left) == chord(124))
+    }
+
+    @Test func swipingRightBringsTheDesktopOnTheLeft() {
+        #expect(keys(.right) == chord(123))
+    }
+
+    @Test func swipingUpOpensMissionControl() {
+        #expect(keys(.up) == chord(126))
+    }
+
+    @Test func swipingDownShowsTheAppsWindows() {
+        #expect(keys(.down) == chord(125))
+    }
+
+    @Test func otherFingerCountsDoNothing() {
+        #expect(keys(.left, fingers: 2).isEmpty)
+        #expect(keys(.left, fingers: 4).isEmpty)
+    }
+}
