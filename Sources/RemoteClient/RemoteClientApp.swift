@@ -141,6 +141,18 @@ struct SessionView: View {
                 if let status = model.hostStatus { HostStatusChip(status) }
                 HeaderIconButton(symbol: model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                  label: model.soundOn ? "Sesi kapat" : "Sesi aç") { model.soundOn.toggle() }
+                if model.displays.count > 1 {
+                    Menu {
+                        ForEach(model.displays, id: \.id) { display in
+                            Button { model.show(display: display.id) } label: {
+                                if display.id == model.shownDisplay { Label(display.name, systemImage: "checkmark") } else { Text(display.name) }
+                            }
+                        }
+                    } label: { Image(systemName: "display.2") }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Gösterilen ekran")
+                    .accessibilityLabel("Gösterilen ekran")
+                }
                 QualityMenu(quality: $model.quality) { Text(model.quality.title) }
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Görüntü kalitesi: " + model.quality.detail)

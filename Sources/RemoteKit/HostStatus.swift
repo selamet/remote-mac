@@ -26,3 +26,21 @@ public enum StreamQuality: UInt8, CaseIterable, Sendable {
     /// For slow or metered connections: small, few frames, little data.
     case saver = 3
 }
+
+/// One of the Mac's displays, as the client lists it.
+public struct DisplayInfo: Equatable, Sendable {
+    public let id: UInt32
+    public let name: String
+    /// Size in pixels.
+    public let width: UInt16
+    public let height: UInt16
+    public let isMain: Bool
+
+    public init(id: UInt32, name: String, width: UInt16, height: UInt16, isMain: Bool) {
+        self.id = id
+        self.name = String(name.prefix(60))
+        self.width = width
+        self.height = height
+        self.isMain = isMain
+    }
+}

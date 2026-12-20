@@ -101,7 +101,7 @@ public actor HostSession {
     private let shared: SharedKey
     private let frameSource: FrameSource
     private let sink: TrackingInputSink
-    private let displayBounds: CGRect
+    private var displayBounds: CGRect
     private let makeEncoder: EncoderFactory
     private let channel: SessionChannel
     private let clock: @Sendable () -> UInt64
@@ -258,6 +258,35 @@ public actor HostSession {
         startClipboard()
         startStatus()
         onAuthenticated?()
+        Task { await self.announceDisplays(selected: nil) }
+    }
+
+    /// Tells the client which displays there are; with one display there is nothing to choose.
+    private func announceDisplays(selected: UInt32?) async {
+        let list = await frameSource.displays()
+        guard state == .ready, list.count > 1, let shown = selected ?? list.first(where: { $0.info.isMain })?.info.id ?? list.first?.info.id else { return }
+        sendSealed(.displays(list.map(\.info), selected: shown))
+    }
+
+    private func select(display id: UInt32) async {
+        let list = await frameSource.displays()
+        guard state == .ready, let chosen = list.first(where: { $0.info.id == id }), chosen.bounds != displayBounds || current == nil else { return }
+        // Nothing may stay pressed on the display being left.
+        sink.releaseAll(at: lastPoint)
+        await frameSource.select(display: id)
+        displayBounds = chosen.bounds
+        lastPoint = CGPoint(x: chosen.bounds.midX, y: chosen.bounds.midY)
+        if current != nil {
+            sender.setEncoder(nil)?.invalidate()
+            await frameSource.stop()
+            current = nil
+        }
+        guard state == .ready else { return }
+        await announceDisplays(selected: id)
+        if let lastRequest {
+            pending = lastRequest
+            scheduleApply()
+        }
     }
 
     /// Tells the client every few seconds how busy this Mac is.
@@ -396,6 +425,8 @@ public actor HostSession {
             sender.requestKeyframe()
         case let .audio(enabled):
             sender.setAudio(enabled: enabled)
+        case let .selectDisplay(id):
+            await select(display: id)
         case let .quality(chosen):
             guard chosen != quality else { break }
             quality = chosen
@@ -418,7 +449,7 @@ public actor HostSession {
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus, .displays:
             await end(bye: .protocolError)
         }
     }

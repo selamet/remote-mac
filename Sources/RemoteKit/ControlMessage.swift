@@ -26,6 +26,10 @@ public enum ControlMessage: Equatable, Sendable {
     case configure(width: UInt16, height: UInt16, fps: UInt8)
     case streamInfo(width: UInt16, height: UInt16, displayWidth: UInt16, displayHeight: UInt16)
     case requestKeyframe
+    /// The Mac's displays and the one being shown. Host to client.
+    case displays([DisplayInfo], selected: UInt32)
+    /// The display the client wants to see.
+    case selectDisplay(UInt32)
     /// Whether the client wants the Mac's sound.
     case audio(enabled: Bool)
     /// What the client wants the stream to favour from now on.
@@ -72,6 +76,14 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x13); w.u8(quality.rawValue)
         case let .audio(enabled):
             w.u8(0x14); w.u8(enabled ? 1 : 0)
+        case let .displays(list, selected):
+            w.u8(0x15); w.u32(selected); w.u8(UInt8(clamping: list.count))
+            for display in list.prefix(255) {
+                w.u32(display.id); w.u16(display.width); w.u16(display.height); w.u8(display.isMain ? 1 : 0)
+                w.lengthPrefixed(Data(display.name.utf8))
+            }
+        case let .selectDisplay(id):
+            w.u8(0x16); w.u32(id)
         case let .key(code, down, flags):
             w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
         case let .text(text):
@@ -121,6 +133,16 @@ public enum ControlMessage: Equatable, Sendable {
             guard let quality = StreamQuality(rawValue: try r.u8()) else { throw WireError.invalid("quality") }
             self = .quality(quality)
         case 0x14: self = .audio(enabled: try r.u8() != 0)
+        case 0x15:
+            let selected = try r.u32()
+            var list: [DisplayInfo] = []
+            for _ in 0..<Int(try r.u8()) {
+                let id = try r.u32(), width = try r.u16(), height = try r.u16(), isMain = try r.u8() != 0
+                guard let name = String(data: try r.lengthPrefixed(), encoding: .utf8) else { throw WireError.invalid("display name") }
+                list.append(DisplayInfo(id: id, name: name, width: width, height: height, isMain: isMain))
+            }
+            self = .displays(list, selected: selected)
+        case 0x16: self = .selectDisplay(try r.u32())
         case 0x23: self = .textFocus(try r.u8() != 0)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x40:

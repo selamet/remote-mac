@@ -10,11 +10,20 @@ final class FakeFrameSource: FrameSource, @unchecked Sendable {
     private var handler: (@Sendable (FrameSourceEvent) -> Void)?
     private var _starts: [(PixelSize, Int)] = [], _reconfigures: [(PixelSize, Int)] = [], _stops = 0
     var display = PixelSize(width: 1280, height: 720)
+    var screens: [HostDisplay] = []
+    private var chosen: UInt32?
     var starts: [(PixelSize, Int)] { lock.lock(); defer { lock.unlock() }; return _starts }
     var reconfigures: [(PixelSize, Int)] { lock.lock(); defer { lock.unlock() }; return _reconfigures }
     var stops: Int { lock.lock(); defer { lock.unlock() }; return _stops }
 
-    var displaySize: PixelSize { get async throws { display } }
+    var displaySize: PixelSize {
+        get async throws {
+            guard let screen = screens.first(where: { $0.info.id == chosen }) ?? screens.first(where: { $0.info.isMain }) else { return display }
+            return PixelSize(width: Int(screen.info.width), height: Int(screen.info.height))
+        }
+    }
+    func displays() async -> [HostDisplay] { screens }
+    func select(display id: UInt32) async { chosen = id }
     func start(size: PixelSize, fps: Int, handler: @escaping @Sendable (FrameSourceEvent) -> Void) async throws {
         lock.lock(); _starts.append((size, fps)); self.handler = handler; lock.unlock()
     }

@@ -38,6 +38,8 @@ public final class ClientTransport: @unchecked Sendable {
     public var onClipboard: (@Sendable (String) -> Void)?
     /// After a click: whether focus on the Mac is now on a place to type.
     public var onTextFocus: (@Sendable (Bool) -> Void)?
+    /// The Mac's displays and the one being shown; only sent when there is more than one.
+    public var onDisplays: (@Sendable ([DisplayInfo], UInt32) -> Void)?
     /// The Mac's sound, one packet at a time, in order.
     public var onAudio: (@Sendable (AudioPacket) -> Void)?
     /// How busy the Mac is, every few seconds.
@@ -290,6 +292,8 @@ public final class ClientTransport: @unchecked Sendable {
                 onTextFocus?(onText)
             case let .hostStatus(status):
                 onHostStatus?(status)
+            case let .displays(list, selected):
+                onDisplays?(list, selected)
             case let .streamInfo(width, height, _, _):
                 onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
             case let .bye(reason):

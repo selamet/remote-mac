@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import CoreMedia
 import Foundation
@@ -12,12 +13,32 @@ public enum FrameSourceEvent: @unchecked Sendable {
     case stopped(String)
 }
 
+/// One display with where it sits on the Mac's desktop, in points.
+public struct HostDisplay: Equatable, Sendable {
+    public let info: DisplayInfo
+    public let bounds: CGRect
+
+    public init(info: DisplayInfo, bounds: CGRect) {
+        self.info = info
+        self.bounds = bounds
+    }
+}
+
 /// Where frames come from. The session only knows this protocol, so tests can supply frames.
 public protocol FrameSource: AnyObject {
     var displaySize: PixelSize { get async throws }
     func start(size: PixelSize, fps: Int, handler: @escaping @Sendable (FrameSourceEvent) -> Void) async throws
     func reconfigure(size: PixelSize, fps: Int) async throws
     func stop() async
+    /// Every display that can be shown. Empty when the source has only the one it shows.
+    func displays() async -> [HostDisplay]
+    /// The display the next `start` captures and `displaySize` describes.
+    func select(display id: UInt32) async
+}
+
+public extension FrameSource {
+    func displays() async -> [HostDisplay] { [] }
+    func select(display id: UInt32) async {}
 }
 
 public enum FrameSourceError: Error { case noDisplay }
@@ -39,11 +60,47 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
         set { lock.lock(); _handler = newValue; lock.unlock() }
     }
 
+    private var _chosen: CGDirectDisplayID?
+    /// The display being shown: the one chosen while it is still attached, else the main one.
+    private var shownID: CGDirectDisplayID {
+        lock.lock(); let chosen = _chosen; lock.unlock()
+        if let chosen, Self.activeDisplays().contains(chosen) { return chosen }
+        return CGMainDisplayID()
+    }
+
     public override init() { super.init() }
+
+    private static func activeDisplays() -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
+        return Array(ids.prefix(Int(count)))
+    }
+
+    public func displays() async -> [HostDisplay] {
+        let names = await MainActor.run {
+            Dictionary(NSScreen.screens.compactMap { screen -> (CGDirectDisplayID, String)? in
+                guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
+                return (number.uint32Value, screen.localizedName)
+            }, uniquingKeysWith: { first, _ in first })
+        }
+        let mainID = CGMainDisplayID()
+        return Self.activeDisplays().enumerated().compactMap { index, id in
+            guard let mode = CGDisplayCopyDisplayMode(id) else { return nil }
+            let info = DisplayInfo(id: id, name: names[id] ?? "Ekran \(index + 1)", width: UInt16(clamping: mode.pixelWidth),
+                                   height: UInt16(clamping: mode.pixelHeight), isMain: id == mainID)
+            return HostDisplay(info: info, bounds: CGDisplayBounds(id))
+        }
+    }
+
+    public func select(display id: UInt32) async {
+        lock.lock(); _chosen = id; lock.unlock()
+    }
 
     public var displaySize: PixelSize {
         get async throws {
-            guard let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { throw FrameSourceError.noDisplay }
+            guard let mode = CGDisplayCopyDisplayMode(shownID) else { throw FrameSourceError.noDisplay }
             return PixelSize(width: mode.pixelWidth, height: mode.pixelHeight)
         }
     }
@@ -65,7 +122,7 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
 
     public func start(size: PixelSize, fps: Int, handler: @escaping @Sendable (FrameSourceEvent) -> Void) async throws {
         let content = try await SCShareableContent.current
-        let mainID = CGMainDisplayID()
+        let mainID = shownID
         guard let display = content.displays.first(where: { $0.displayID == mainID }) ?? content.displays.first else {
             throw FrameSourceError.noDisplay
         }

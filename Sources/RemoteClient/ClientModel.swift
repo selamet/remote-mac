@@ -36,6 +36,15 @@ final class ClientModel: ObservableObject {
     @Published private(set) var formError: String?
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
+    /// The Mac's displays, when it has more than one, and the one being shown.
+    @Published private(set) var displays: [DisplayInfo] = []
+    @Published private(set) var shownDisplay: UInt32 = 0
+
+    func show(display id: UInt32) {
+        guard id != shownDisplay else { return }
+        transport?.send(.selectDisplay(id))
+    }
+
     /// Whether the Mac's sound plays here; remembered between sessions.
     @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
         didSet {
@@ -144,6 +153,13 @@ final class ClientModel: ObservableObject {
         let clipboard = ClipboardSync(board: SystemPasteboard())
         self.clipboard = clipboard
         transport.onClipboard = { clipboard.receive($0) }
+        transport.onDisplays = { [weak self, weak transport] list, selected in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.displays = list
+                self.shownDisplay = selected
+            }
+        }
         transport.setQuality(quality)
         transport.setAudio(enabled: soundOn)
         transport.onAudio = { [player] in player.play($0) }
@@ -238,6 +254,7 @@ final class ClientModel: ObservableObject {
         framesPerSecond = 0
         latencyMs = nil
         hostStatus = nil
+        displays = []
         pictureSize = nil
         view.flush()
     }
