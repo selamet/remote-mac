@@ -97,6 +97,8 @@ struct WelcomeView: View {
                     PoweredBy().frame(maxWidth: .infinity).padding(.top, 18)
                 }
                 .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 10)
+                // On a tablet the content stays a readable column in the middle.
+                .frame(maxWidth: 560).frame(maxWidth: .infinity)
             } else {
                 VStack(spacing: 28) {
                     LogoMark(reveal: logoReveal).frame(width: 170, height: 170)
@@ -149,6 +151,8 @@ struct ScanView: View {
                 Button("Vazgeç") { model.cancel() }
                     .buttonStyle(PillButtonStyle(primary: false, large: true))
                     .padding(.horizontal, 26).padding(.bottom, 24)
+                    // On a tablet the content stays a readable column in the middle.
+                    .frame(maxWidth: 560).frame(maxWidth: .infinity)
             }
         }
     }
@@ -182,6 +186,8 @@ struct ConnectingView: View {
                 Button("Vazgeç") { model.cancel() }.buttonStyle(PillButtonStyle(primary: false, large: true))
             }
             .padding(.horizontal, 26).padding(.bottom, 24)
+            // On a tablet the content stays a readable column in the middle.
+            .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
     }
 }
@@ -284,6 +290,8 @@ struct EndedView: View {
                 .riseIn(delay: 0.1)
             }
             .padding(.horizontal, 26).padding(.bottom, 24)
+            // On a tablet the content stays a readable column in the middle.
+            .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
     }
 }

@@ -1,4 +1,5 @@
 import AVFoundation
+import GameController
 import RemoteClientCore
 import RemoteKit
 import SwiftUI
@@ -55,6 +56,14 @@ final class VideoView: UIView {
         addGestureRecognizer(secondary)
         pinch.isEnabled = false
         addGestureRecognizer(pinch)
+        // A mouse or trackpad attached to the device: moving, and scrolling with its wheel.
+        addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(scroll(_:)))
+        wheel.allowedScrollTypesMask = .all
+        wheel.maximumNumberOfTouches = 0
+        addGestureRecognizer(wheel)
+        // The Mac's own pointer is in the picture; a second one on top would only confuse.
+        addInteraction(UIPointerInteraction(delegate: self))
     }
 
     @available(*, unavailable)
@@ -119,6 +128,78 @@ final class VideoView: UIView {
     var smartInsertDeleteType: UITextSmartInsertDeleteType = .no
     var keyboardAppearance: UIKeyboardAppearance = .dark
 
+    /// True when a keyboard is attached; then the view takes key presses without the on-screen keyboard.
+    static var hardwareKeyboardAttached: Bool { GCKeyboard.coalesced != nil }
+
+    // MARK: Hardware keyboard
+
+    private var pressedKeys: Set<UInt16> = []
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !forward(presses, down: true) { super.pressesBegan(presses, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !forward(presses, down: false) { super.pressesEnded(presses, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !forward(presses, down: false) { super.pressesCancelled(presses, with: event) }
+    }
+
+    /// Sends real keys as keys, by position, so shortcuts and the Mac's own layout work. Returns
+    /// false for presses that are not keyboard keys, which then go the usual way.
+    private func forward(_ presses: Set<UIPress>, down: Bool) -> Bool {
+        var handled = false
+        for press in presses {
+            guard let key = press.key, let code = HardwareKey.macKeyCode(forHIDUsage: key.keyCode.rawValue) else { continue }
+            handled = true
+            // A release for a key that never went down here would be noise on the Mac.
+            if down { pressedKeys.insert(code) } else if pressedKeys.remove(code) == nil { continue }
+            onControl?(.key(code: code, down: down, flags: HardwareKey.flags(fromModifierFlags: key.modifierFlags.rawValue)))
+        }
+        return handled
+    }
+
+    // MARK: Mouse or trackpad attached to the device
+
+    @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
+        guard hover.state == .began || hover.state == .changed,
+              let n = InputCapture.normalized(hover.location(in: self), viewSize: bounds.size, pictureSize: pictureSize) else { return }
+        pointer.place(x: n.x, y: n.y)
+        onInput?(.pointer(x: n.x, y: n.y))
+    }
+
+    private var mouseButton: UInt8?
+
+    /// A click from a mouse lands where the mouse is, whatever the touch mode. Returns true when
+    /// the touch was a mouse click and has been dealt with.
+    private func mouseDown(_ touch: UITouch, _ event: UIEvent?) -> Bool {
+        guard touch.type == .indirectPointer else { return false }
+        guard let n = point(touch, clamp: false) else { return true }
+        let index: UInt8 = event?.buttonMask.contains(.secondary) == true ? 1 : 0
+        mouseButton = index
+        pointer.place(x: n.x, y: n.y)
+        onInput?(.pointer(x: n.x, y: n.y))
+        onControl?(.button(index: index, down: true, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch.tapCount, 1))))
+        return true
+    }
+
+    private func mouseMoved(_ touch: UITouch) -> Bool {
+        guard touch.type == .indirectPointer else { return false }
+        guard mouseButton != nil, let n = point(touch, clamp: true) else { return true }
+        pointer.place(x: n.x, y: n.y)
+        onInput?(.pointer(x: n.x, y: n.y))
+        return true
+    }
+
+    private func mouseUp(_ touch: UITouch?) {
+        guard let index = mouseButton else { return }
+        mouseButton = nil
+        let n = touch.flatMap { point($0, clamp: true) } ?? pointer.normalized
+        onControl?(.button(index: index, down: false, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch?.tapCount ?? 1, 1))))
+    }
+
     // MARK: Touch as pointer
 
     private func point(_ touch: UITouch, clamp: Bool) -> (x: UInt16, y: UInt16)? {
@@ -129,6 +210,7 @@ final class VideoView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
+        if mouseDown(touch, event) { return }
         if trackpad {
             guard event?.allTouches?.count == 1 else { return cancelTrackpadTouch() }
             tracking = true
@@ -144,6 +226,7 @@ final class VideoView: UIView {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
+        if mouseMoved(touch) { return }
         if trackpad {
             guard tracking else { return }
             perform(gesture.moved(to: touch.location(in: superview), time: touch.timestamp))
@@ -156,6 +239,7 @@ final class VideoView: UIView {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        mouseUp(touches.first)
         if trackpad, tracking, let touch = touches.first {
             tracking = false
             perform(gesture.ended(time: touch.timestamp))
@@ -164,6 +248,7 @@ final class VideoView: UIView {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        mouseUp(touches.first)
         cancelTrackpadTouch()
         release(touches.first)
     }
@@ -265,6 +350,12 @@ final class VideoView: UIView {
         }
         onInput?(.scroll(dx: Int16(clamping: Int(translation.x.rounded())), dy: Int16(clamping: Int(translation.y.rounded())),
                          phase: phase, momentum: 0))
+    }
+}
+
+extension VideoView: UIPointerInteractionDelegate {
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        .hidden()
     }
 }
 

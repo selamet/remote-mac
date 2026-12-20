@@ -202,6 +202,10 @@ final class AppModel: ObservableObject {
             video.pictureSize = size
             policy.streamed()
             screen = .session
+            // With a real keyboard attached, take its keys at once; no on-screen keyboard comes up.
+            if VideoView.hardwareKeyboardAttached {
+                DispatchQueue.main.async { [video] in video.setKeyboard(shown: true) }
+            }
             UIApplication.shared.isIdleTimerDisabled = true
         case let .ended(message):
             // The address in the code may be stale; the name may still work.
