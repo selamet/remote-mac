@@ -117,7 +117,10 @@ final class HostModel: ObservableObject {
 
     func showKeyWindow() {
         if keyWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: self)))
+            let hosting = NSHostingController(rootView: MainView(model: self))
+            // The view fills whatever the window gives it; it must not size the window itself.
+            hosting.sizingOptions = []
+            let window = NSWindow(contentViewController: hosting)
             window.title = "Remote Mac"
             // The content runs under the title bar, so only the three window buttons float over it.
             window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
@@ -125,6 +128,7 @@ final class HostModel: ObservableObject {
             window.titleVisibility = .hidden
             window.isMovableByWindowBackground = true
             window.appearance = NSAppearance(named: .aqua)
+            window.setContentSize(NSSize(width: 880, height: 600))
             window.isReleasedWhenClosed = false
             window.center()
             keyWindow = window

@@ -139,7 +139,8 @@ struct MainView: View {
         }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
-        .frame(width: 880, height: 600)
+        // Fills the window, title bar area included; the window itself sets the size.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottomTrailing) { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
         .ignoresSafeArea()
         .onAppear(perform: play)
