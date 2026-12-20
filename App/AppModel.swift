@@ -29,12 +29,15 @@ final class AppModel: ObservableObject {
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
+    private static let hostsAccount = "pairings"
     /// A new name on purpose: it used to start on, and whoever has the old value never chose it.
     private static let autoKeyboardKey = "keyboard.auto.chosen"
     private static let trackpadKey = "pointer.trackpad"
 
     @Published private(set) var screen = Screen.welcome
-    @Published private(set) var saved: PairingCode?
+    /// Every Mac this device has connected to, most recent first.
+    @Published private(set) var hosts = SavedHosts()
+    var saved: PairingCode? { hosts.all.first }
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
@@ -125,9 +128,13 @@ final class AppModel: ObservableObject {
     private var retry: Task<Void, Never>?
 
     init() {
-        if let name = UserDefaults.standard.string(forKey: Self.nameKey),
-           let key = try? KeyStore.load(service: Self.keychainService) {
-            saved = PairingCode(name: name, address: UserDefaults.standard.string(forKey: Self.addressKey), key: key)
+        if let data = try? KeyStore.loadData(service: Self.keychainService, account: Self.hostsAccount) {
+            hosts = SavedHosts(data: data)
+        } else if let name = UserDefaults.standard.string(forKey: Self.nameKey),
+                  let key = try? KeyStore.load(service: Self.keychainService) {
+            // From when only one Mac was remembered.
+            hosts.remember(PairingCode(name: name, address: UserDefaults.standard.string(forKey: Self.addressKey), key: key))
+            storeHosts()
         }
         video.onPixelSizeChange = { [weak self] size in
             self?.transport?.configure(width: size.width, height: size.height, fps: 60)
@@ -176,16 +183,16 @@ final class AppModel: ObservableObject {
         connect(to: code)
     }
 
-    /// Drops the remembered Mac; its code has to be scanned again to come back.
-    func forgetSaved() {
-        UserDefaults.standard.removeObject(forKey: Self.nameKey)
-        UserDefaults.standard.removeObject(forKey: Self.addressKey)
-        _ = KeyStore.delete(service: Self.keychainService)
-        saved = nil
+    /// Drops a remembered Mac; its code has to be scanned again to come back.
+    func forget(_ host: PairingCode) {
+        hosts.forget(host)
+        storeHosts()
     }
 
-    func connectToSaved() {
-        if let saved { connect(to: saved) }
+    func connect(toSaved host: PairingCode) { connect(to: host) }
+
+    private func storeHosts() {
+        try? KeyStore.saveData(hosts.data, service: Self.keychainService, account: Self.hostsAccount)
     }
 
     func reconnect() {
@@ -323,10 +330,8 @@ final class AppModel: ObservableObject {
 
     private func remember() {
         guard let current else { return }
-        UserDefaults.standard.set(current.name, forKey: Self.nameKey)
-        UserDefaults.standard.set(current.address, forKey: Self.addressKey)
-        try? KeyStore.save(current.key, service: Self.keychainService)
-        saved = current
+        hosts.remember(current)
+        storeHosts()
     }
 
     func disconnect() {

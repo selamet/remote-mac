@@ -8,6 +8,8 @@ struct HomeView: View {
     @ObservedObject var model: AppModel
     @Environment(\.horizontalSizeClass) private var widthClass
     @State private var settingsShown = false
+    /// The key of the Mac swiped to.
+    @State private var shown: Data?
 
     var body: some View {
         GeometryReader { proxy in
@@ -32,7 +34,7 @@ struct HomeView: View {
             }
             .riseIn(delay: 0.06)
             Spacer(minLength: 18)
-            macCard.riseIn(delay: 0.14)
+            macCards(side: 150).riseIn(delay: 0.14)
             Spacer(minLength: 18)
             actions.riseIn(delay: 0.22)
             PoweredBy().frame(maxWidth: .infinity).padding(.top, 16)
@@ -50,7 +52,7 @@ struct HomeView: View {
                 HStack(alignment: .center, spacing: 48) {
                     pitch(headline: 60).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(spacing: 18) {
-                        macCard.riseIn(delay: 0.14)
+                        macCards(side: 200).riseIn(delay: 0.14)
                         HStack(alignment: .top, spacing: 18) {
                             steps.riseIn(delay: 0.2)
                             gestures.riseIn(delay: 0.26)
@@ -62,7 +64,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     HStack(alignment: .center, spacing: 32) {
                         pitch(headline: 52).frame(maxWidth: .infinity, alignment: .leading)
-                        macCard.frame(maxWidth: 340).riseIn(delay: 0.14)
+                        macCards(side: 170).frame(maxWidth: 340).riseIn(delay: 0.14)
                     }
                     HStack(alignment: .top, spacing: 18) {
                         steps.riseIn(delay: 0.2)
@@ -100,69 +102,73 @@ struct HomeView: View {
         }
     }
 
-    /// The Mac this device already knows, ready to go; or what it takes to get one.
-    private var macCard: some View {
-        SoftCard(padding: 20) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    Image(systemName: model.saved == nil ? "qrcode.viewfinder" : "desktopcomputer")
-                        .font(.system(size: 21, weight: .medium)).foregroundStyle(Theme.ink)
-                        .frame(width: 52, height: 52).background(Color.white, in: Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(model.saved?.name ?? "Henüz bir Mac yok").font(Theme.font(17, .semibold)).foregroundStyle(Theme.ink)
-                            .lineLimit(1).truncationMode(.middle)
-                        HStack(spacing: 6) {
-                            tag(model.saved == nil ? "Kod bekleniyor" : "Kayıtlı")
-                            if model.saved != nil { tag("Şifreli") }
+    /// The Mac on screen: the one swiped to, or the most recent.
+    private var shownHost: PairingCode? {
+        model.hosts.all.first { $0.key.raw == shown } ?? model.hosts.all.first
+    }
+
+    /// One card per remembered Mac, swiped sideways; or what it takes to get the first.
+    private func macCards(side: CGFloat) -> some View {
+        let hosts = model.hosts.all
+        return VStack(spacing: 12) {
+            if hosts.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(hosts.enumerated()), id: \.element.key.raw) { index, host in
+                            macCard(host, side: side, place: "\(index + 1) / \(hosts.count)")
+                                .padding(.horizontal, 3)
+                                .containerRelativeFrame(.horizontal)
                         }
                     }
-                    Spacer(minLength: 8)
-                    if let saved = model.saved {
-                        Button { model.connectToSaved() } label: {
-                            Image(systemName: "arrow.up.right").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
-                                .frame(width: 44, height: 44)
-                                .background(Color.white.opacity(0.35), in: Circle())
-                                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(saved.name) ile bağlan")
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $shown)
+                HStack(spacing: 6) {
+                    ForEach(hosts, id: \.key.raw) { host in
+                        Capsule().fill(Theme.ink.opacity(host.key == shownHost?.key ? 1 : 0.2))
+                            .frame(width: host.key == shownHost?.key ? 18 : 6, height: 6)
                     }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    fact("Evde ", "doğrudan", " bağlanır")
-                    fact("Dışarıda ", "internet üzerinden", "")
-                    fact("Yeni cihaza ", "Mac'te onay", " gerekir")
+                .animation(.easeInOut(duration: 0.2), value: shown)
+                .accessibilityHidden(true)
+            } else {
+                macCard(hosts.first, side: side, place: nil)
+            }
+        }
+    }
+
+    private func macCard(_ host: PairingCode?, side: CGFloat, place: String?) -> some View {
+        SoftCard(padding: 20) {
+            VStack(spacing: 16) {
+                HStack(spacing: 8) {
+                    LogoMark().frame(width: 22, height: 22)
+                    Text(host == nil ? "MAC BEKLENİYOR" : "KAYITLI MAC").font(Theme.display(10, .semibold)).tracking(1.8)
+                        .foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
+                    Spacer(minLength: 8)
+                    if let place { Text(place).font(Theme.mono(11)).foregroundStyle(Theme.muted) }
+                }
+                TickGauge(progress: host == nil ? 0.25 : 1, thickness: side * 0.085) {
+                    Image(systemName: host == nil ? "qrcode.viewfinder" : "desktopcomputer")
+                        .font(.system(size: side * 0.24)).foregroundStyle(Theme.ink)
+                }
+                .frame(width: side, height: side * 0.62)
+                VStack(spacing: 4) {
+                    Text(host?.name ?? "Henüz bir Mac yok").font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                        .lineLimit(1).truncationMode(.middle)
+                    Text(host == nil ? "Mac'te Remote Mac'i aç, kodu tara" : "Evde doğrudan, dışarıda internetten")
+                        .font(Theme.font(13)).foregroundStyle(Theme.muted)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private func tag(_ text: String) -> some View {
-        Text(text).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink)
-            .padding(.horizontal, 12).frame(height: 26)
-            .background(Theme.ink.opacity(0.07), in: Capsule()).fixedSize()
-    }
-
-    /// One line of the card: a ringed mark, ticked once a Mac is saved.
-    private func fact(_ before: String, _ strong: String, _ after: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
-                .foregroundStyle(model.saved == nil ? Color.clear : Theme.teal)
-                .frame(width: 30, height: 30)
-                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
-                .accessibilityHidden(true)
-            (Text(before) + Text(strong).fontWeight(.bold) + Text(after))
-                .font(Theme.font(15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-        }
+        .accessibilityElement(children: .combine)
     }
 
     private var actions: some View {
         VStack(spacing: 12) {
-            if let saved = model.saved {
-                Button { model.connectToSaved() } label: { Label("Bağlan", systemImage: "arrow.right") }
+            if let saved = shownHost {
+                Button { model.connect(toSaved: saved) } label: { Label("Bağlan", systemImage: "arrow.right") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
                     .accessibilityLabel("\(saved.name) ile bağlan")
                 Button { model.startScanning() } label: { Label("Başka bir Mac'in kodunu tara", systemImage: "qrcode.viewfinder") }
@@ -213,7 +219,7 @@ struct HomeView: View {
 struct SettingsSheet: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmingForget = false
+    @State private var forgetting: PairingCode?
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "geliştirme"
@@ -230,19 +236,18 @@ struct SettingsSheet: View {
                         Button("Bitti") { dismiss() }.buttonStyle(PillButtonStyle(primary: true))
                     }
 
-                    section("Kayıtlı Mac") {
-                        if let saved = model.saved {
+                    section("Kayıtlı Mac'ler") {
+                        ForEach(model.hosts.all, id: \.key.raw) { host in
                             HStack(spacing: 12) {
                                 StepBadge(symbol: "desktopcomputer").frame(width: 40, height: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(saved.name).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                                    Text("Kod yeniden taranmadan bağlanılır").font(Theme.font(13)).foregroundStyle(Theme.muted)
-                                }
+                                Text(host.name).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 8)
-                                Button("Unut") { confirmingForget = true }
+                                Button("Unut") { forgetting = host }
                                     .buttonStyle(.plain).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
+                                    .accessibilityLabel("\(host.name) unut")
                             }
-                        } else {
+                        }
+                        if model.hosts.all.isEmpty {
                             row("Kayıtlı Mac yok", "Bir kodu taradığında Mac burada görünür.")
                         }
                     }
@@ -287,8 +292,8 @@ struct SettingsSheet: View {
                 .frame(maxWidth: 620).frame(maxWidth: .infinity)
             }
         }
-        .confirmationDialog("Bu Mac unutulsun mu?", isPresented: $confirmingForget, titleVisibility: .visible) {
-            Button("Unut", role: .destructive) { model.forgetSaved() }
+        .confirmationDialog("\(forgetting?.name ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
+            Button("Unut", role: .destructive) { if let forgetting { model.forget(forgetting) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text("Yeniden bağlanmak için Mac'teki kodu bir kez daha taraman gerekir.")
