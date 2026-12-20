@@ -219,6 +219,11 @@ struct SessionView: View {
                             }
                             Spacer(minLength: 0)
                         }
+                        QualityMenu(quality: $model.quality) {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 38, height: 38)
+                                .background(Color.white.opacity(0.85), in: Circle())
+                        }
                         modeButton
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
                         Button { barShown = false } label: {
