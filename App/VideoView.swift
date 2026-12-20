@@ -15,6 +15,9 @@ final class VideoView: UIView {
     var onControl: ((ControlMessage) -> Void)?
     var onInput: ((InputEvent) -> Void)?
     var onNeedsKeyframe: (() -> Void)?
+    var onText: ((String) -> Void)?
+    var onDelete: (() -> Void)?
+    var onKeyboardChange: ((Bool) -> Void)?
 
     private var lastReported = PixelSize(width: 0, height: 0)
     private var pressed: (x: UInt16, y: UInt16)?
@@ -57,6 +60,39 @@ final class VideoView: UIView {
         lastReported = size
         onPixelSizeChange?(size)
     }
+
+    // MARK: Keyboard
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    var keyboardShown: Bool { isFirstResponder }
+
+    func setKeyboard(shown: Bool) {
+        if shown { becomeFirstResponder() } else { resignFirstResponder() }
+    }
+
+    @discardableResult
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { onKeyboardChange?(true) }
+        return became
+    }
+
+    @discardableResult
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { onKeyboardChange?(false) }
+        return resigned
+    }
+
+    // What is typed goes to the Mac untouched; corrections belong to the app in front there.
+    var autocorrectionType: UITextAutocorrectionType = .no
+    var autocapitalizationType: UITextAutocapitalizationType = .none
+    var spellCheckingType: UITextSpellCheckingType = .no
+    var smartQuotesType: UITextSmartQuotesType = .no
+    var smartDashesType: UITextSmartDashesType = .no
+    var smartInsertDeleteType: UITextSmartInsertDeleteType = .no
+    var keyboardAppearance: UIKeyboardAppearance = .dark
 
     // MARK: Touch as pointer
 
@@ -103,6 +139,13 @@ final class VideoView: UIView {
         onInput?(.scroll(dx: Int16(clamping: Int(translation.x.rounded())), dy: Int16(clamping: Int(translation.y.rounded())),
                          phase: phase, momentum: 0))
     }
+}
+
+extension VideoView: UIKeyInput {
+    // Always true so the delete key keeps working: the text lives on the Mac, not here.
+    var hasText: Bool { true }
+    func insertText(_ text: String) { onText?(text) }
+    func deleteBackward() { onDelete?() }
 }
 
 struct VideoSurface: UIViewRepresentable {

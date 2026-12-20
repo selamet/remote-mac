@@ -14,7 +14,7 @@ struct RemoteMacApp: App {
                 .onOpenURL { model.open($0) }
                 .onChange(of: scenePhase) { _, phase in
                     // Nothing may stay pressed on the Mac while the app is in the background.
-                    if phase != .active { model.releaseHeldInput() }
+                    if phase != .active { model.releaseHeldInput() } else { model.becameActive() }
                 }
         }
     }
@@ -28,7 +28,7 @@ struct RootView: View {
             switch model.screen {
             case .welcome: WelcomeView(model: model)
             case .scanning: ScanView(model: model)
-            case .connecting: ConnectingView(model: model)
+            case .connecting, .reconnecting: ConnectingView(model: model)
             case let .awaitingApproval(code):
                 ZStack {
                     SoftBackground()
@@ -171,7 +171,7 @@ struct ConnectingView: View {
                         .frame(width: 170, height: 100)
                         .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { turn = 1 } }
                         VStack(spacing: 6) {
-                            Text("Bağlanıyor").font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(.white)
+                            Text(model.screen == .reconnecting ? "Yeniden bağlanıyor" : "Bağlanıyor").font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(.white)
                             Text(model.hostName).font(Theme.mono(12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).truncationMode(.middle)
                         }
                     }
@@ -189,37 +189,62 @@ struct ConnectingView: View {
 struct SessionView: View {
     @ObservedObject var model: AppModel
     @State private var barShown = true
+    @State private var keysShown = false
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Color.black.ignoresSafeArea()
+            // The picture keeps its size when the keyboard comes up; only the bars move.
             VideoSurface(view: model.video).ignoresSafeArea()
-            if barShown {
-                HStack(spacing: 8) {
-                    StatusPill(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "Bağlı", active: true)
-                    Chip(String(model.framesPerSecond) + " kare/sn")
-                        .background(Color.white.opacity(0.85), in: Capsule())
-                    Spacer()
-                    Button("Gizle") { barShown = false }.buttonStyle(PillButtonStyle(primary: false))
-                        .background(Color.white.opacity(0.85), in: Capsule())
-                    Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
-                }
-                .padding(.horizontal, 12).padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            } else {
-                HStack {
-                    Spacer()
-                    Button { withAnimation { barShown = true } } label: {
-                        LogoMark(solid: true, ticks: .white, pill: .white).frame(width: 30, height: 30).padding(6)
-                            .background(Color.black.opacity(0.45), in: Circle())
+            VStack(spacing: 0) {
+                if barShown {
+                    HStack(spacing: 8) {
+                        StatusPill(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "Bağlı", active: true)
+                        Chip(String(model.framesPerSecond) + " kare/sn")
+                            .background(Color.white.opacity(0.85), in: Capsule())
+                        Spacer()
+                        keysButton.background(Color.white.opacity(0.85), in: Circle())
+                        Button("Gizle") { barShown = false }.buttonStyle(PillButtonStyle(primary: false))
+                            .background(Color.white.opacity(0.85), in: Capsule())
+                        Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
                     }
-                    .accessibilityLabel("Çubuğu göster")
+                    .padding(.horizontal, 12).padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                } else {
+                    HStack(spacing: 8) {
+                        Spacer()
+                        keysButton.background(Color.white.opacity(0.85), in: Circle())
+                        Button { withAnimation { barShown = true } } label: {
+                            LogoMark(solid: true, ticks: .white, pill: .white).frame(width: 30, height: 30).padding(6)
+                                .background(Color.black.opacity(0.45), in: Circle())
+                        }
+                        .accessibilityLabel("Çubuğu göster")
+                    }
+                    .padding(.horizontal, 12).padding(.top, 8)
                 }
-                .padding(.horizontal, 12).padding(.top, 8)
+                Spacer(minLength: 0)
+                if keysShown {
+                    KeyBar(model: model) { setKeys(false) }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+    }
+
+    private var keysButton: some View {
+        Button { setKeys(!keysShown) } label: {
+            Image(systemName: "keyboard").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 38, height: 38)
+        }
+        .accessibilityLabel(keysShown ? "Klavyeyi gizle" : "Klavye")
+    }
+
+    /// Opening the keys also brings up the keyboard; closing them puts both away.
+    private func setKeys(_ shown: Bool) {
+        withAnimation(.easeInOut(duration: 0.2)) { keysShown = shown }
+        model.video.setKeyboard(shown: shown)
     }
 }
 

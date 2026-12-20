@@ -25,7 +25,7 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen: Equatable { case welcome, scanning, connecting, awaitingApproval(String), session, ended(String) }
+    enum Screen: Equatable { case welcome, scanning, connecting, awaitingApproval(String), session, reconnecting, ended(String) }
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
@@ -35,6 +35,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
+    /// Modifier keys tapped on the bar, waiting for the next key.
+    @Published private(set) var composer = KeyComposer()
+    /// The system keyboard is up.
+    @Published private(set) var keyboardUp = false
 
     let video = VideoView()
     private var transport: ClientTransport?
@@ -42,6 +46,8 @@ final class AppModel: ObservableObject {
     private var statsTimer: Timer?
     private var remainingHosts: [String] = []
     private var current: PairingCode?
+    private var policy = ReconnectPolicy()
+    private var retry: Task<Void, Never>?
 
     init() {
         if let name = UserDefaults.standard.string(forKey: Self.nameKey),
@@ -54,12 +60,16 @@ final class AppModel: ObservableObject {
         video.onControl = { [weak self] in self?.transport?.send($0) }
         video.onInput = { [weak self] in self?.transport?.sendInput($0) }
         video.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
+        video.onText = { [weak self] in self?.typed($0) }
+        video.onKeyboardChange = { [weak self] up in self?.keyboardUp = up }
+        video.onDelete = { [weak self] in self?.press(.delete) }
     }
 
     var hostName: String { current?.name ?? saved?.name ?? "" }
 
     func startScanning() { screen = .scanning }
     func cancel() {
+        forgetSession()
         transport?.disconnect()
         stop()
         screen = .welcome
@@ -92,6 +102,7 @@ final class AppModel: ObservableObject {
     }
 
     func connect(to code: PairingCode) {
+        forgetSession()
         current = code
         remainingHosts = code.hosts
         screen = .connecting
@@ -124,6 +135,10 @@ final class AppModel: ObservableObject {
                 self.apply(state)
             }
         }
+        // Text copied on the Mac is ready to paste on the phone.
+        transport.onClipboard = { text in
+            DispatchQueue.main.async { UIPasteboard.general.string = text }
+        }
         self.transport = transport
         video.flush()
         let size = initialPixelSize()
@@ -154,16 +169,27 @@ final class AppModel: ObservableObject {
         case let .streaming(size):
             pictureSize = size
             video.pictureSize = size
+            policy.streamed()
             screen = .session
             UIApplication.shared.isIdleTimerDisabled = true
         case let .ended(message):
             // The address in the code may be stale; the name may still work.
-            if screen == .connecting, message == ClientTransport.unreachableMessage, !remainingHosts.isEmpty {
+            if screen == .connecting || screen == .reconnecting, message == ClientTransport.unreachableMessage, !remainingHosts.isEmpty {
                 transport = nil
                 return tryNextHost()
             }
             stop()
-            screen = .ended(message)
+            // A session that lost the network comes back by itself; anything the Mac decided is final.
+            guard let delay = policy.nextDelay(afterEnd: message) else {
+                screen = .ended(message)
+                return
+            }
+            screen = .reconnecting
+            retry = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                self?.retryNow()
+            }
         }
     }
 
@@ -176,12 +202,53 @@ final class AppModel: ObservableObject {
     }
 
     func disconnect() {
+        forgetSession()
         transport?.disconnect()
         stop()
         screen = .welcome
     }
 
-    func giveUp() { screen = .welcome }
+    func giveUp() {
+        forgetSession()
+        screen = .welcome
+    }
+
+    private func forgetSession() {
+        retry?.cancel()
+        policy.reset()
+        composer = KeyComposer()
+    }
+
+    private func retryNow() {
+        guard screen == .reconnecting, transport == nil, let current else { return }
+        remainingHosts = current.hosts
+        tryNextHost()
+    }
+
+    /// The app is in front again: do not sit out the rest of a retry delay.
+    func becameActive() {
+        guard screen == .reconnecting, transport == nil else { return }
+        retry?.cancel()
+        retryNow()
+    }
+
+    // MARK: - Keyboard
+
+    private func send(_ messages: [ControlMessage]) {
+        for message in messages { transport?.send(message) }
+    }
+
+    func typed(_ text: String) { send(composer.type(text)) }
+    func press(_ key: SpecialKey) { send(composer.press(key)) }
+    func toggle(_ modifier: KeyModifier) { composer.toggle(modifier) }
+    func shortcut(_ modifiers: Set<KeyModifier>, _ key: SpecialKey) { send(composer.shortcut(modifiers, key)) }
+
+    /// Puts the phone's clipboard text on the Mac and pastes it there.
+    func pasteFromPhone() {
+        guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+        transport?.send(.clipboard(text))
+        shortcut([.command], .code(9))
+    }
 
     func releaseHeldInput() { transport?.releaseHeldInput() }
 
