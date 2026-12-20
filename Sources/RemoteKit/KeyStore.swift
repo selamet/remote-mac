@@ -1,5 +1,4 @@
 import Foundation
-import RemoteKit
 import Security
 
 public enum KeyStoreError: Error { case keychain(OSStatus) }

@@ -111,6 +111,14 @@ import RemoteKit
     #expect(h.received() == [.pong(clientTime: 42, hostTime: 777)])
 }
 
+@Test func hostDisconnectSendsUserQuitByeAndEnds() async {
+    let h = SessionHarness()
+    await h.handshake()
+    await h.session.disconnect()
+    #expect(h.received() == [.bye(.userQuit)])
+    #expect(h.channel.closed); #expect(h.ended.isSet)
+}
+
 @Test func mediaBeforeHandshakeIsIgnored() async {
     let h = SessionHarness()
     #expect(!(await h.session.receiveMedia(Data(repeating: 0, count: 64))))

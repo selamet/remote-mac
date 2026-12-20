@@ -1,0 +1,85 @@
+import SwiftUI
+
+public enum GaugeMath {
+    /// How far `value` is toward `target`, from 0 to 1.
+    public static func progress(value: Double, target: Double) -> Double {
+        guard target > 0, value.isFinite, target.isFinite else { return 0 }
+        return min(max(value / target, 0), 1)
+    }
+
+    public static func litTicks(progress: Double, total: Int) -> Int {
+        min(max(Int((progress * Double(total)).rounded()), 0), total)
+    }
+}
+
+/// The outline of a stadium (a pill), starting at the middle of the left end and going clockwise over the top.
+struct StadiumOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.height, rect.width) / 2
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.midY), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.midY), radius: r, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.midY), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        return p
+    }
+}
+
+/// The ticked oval gauge: ticks light up clockwise as `progress` goes from 0 to 1.
+public struct TickGauge<Label: View>: View {
+    private let progress: Double
+    private let thickness: CGFloat
+    private let label: Label
+
+    public init(progress: Double, thickness: CGFloat = 14, @ViewBuilder label: () -> Label) {
+        self.progress = min(max(progress, 0), 1)
+        self.thickness = thickness
+        self.label = label()
+    }
+
+    public var body: some View {
+        let style = StrokeStyle(lineWidth: thickness, dash: [thickness * 0.18, thickness * 0.24])
+        ZStack {
+            StadiumOutline().stroke(Theme.ink.opacity(0.13), style: style)
+            StadiumOutline().trim(from: 0, to: progress).stroke(Theme.teal, style: style)
+            label
+        }
+        .padding(thickness / 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text("\(Int(progress * 100))%"))
+    }
+}
+
+/// The app's mark: a ticked stadium with a pill in the middle. `solid` is the single-color
+/// version for small sizes such as the menu bar.
+public struct LogoMark: View {
+    private let solid: Bool
+    private let ticks: Color
+    private let pill: Color
+
+    public init(solid: Bool = false, ticks: Color = Theme.teal, pill: Color = Theme.ink) {
+        self.solid = solid
+        self.ticks = ticks
+        self.pill = pill
+    }
+
+    public var body: some View {
+        GeometryReader { proxy in
+            let u = min(proxy.size.width, proxy.size.height) / 100
+            ZStack {
+                if solid {
+                    StadiumOutline().stroke(ticks, lineWidth: 9 * u).frame(width: 76 * u, height: 44 * u)
+                } else {
+                    StadiumOutline().stroke(ticks, style: StrokeStyle(lineWidth: 13 * u, dash: [2.3 * u, 3.1 * u]))
+                        .frame(width: 78 * u, height: 46 * u)
+                }
+                Capsule().fill(pill).frame(width: 26 * u, height: 14 * u)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}

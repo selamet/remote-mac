@@ -1,0 +1,149 @@
+import AppKit
+import CoreMedia
+import RemoteClientCore
+import RemoteKit
+import SwiftUI
+
+/// Builds sample buffers on the transport's queue and counts frames.
+private final class FramePipeline: @unchecked Sendable {
+    private var builder = HEVCSampleBuilder()
+    private let lock = NSLock()
+    private var count = 0
+
+    func sample(for frame: EncodedFrame) -> CMSampleBuffer? {
+        lock.lock(); count += 1; lock.unlock()
+        return try? builder.sampleBuffer(for: frame)
+    }
+
+    func takeCount() -> Int {
+        lock.lock(); defer { lock.unlock() }
+        let n = count
+        count = 0
+        return n
+    }
+}
+
+@MainActor
+final class ClientModel: ObservableObject {
+    enum Screen: Equatable { case connect, connecting, session, ended(String) }
+
+    static let keychainService = "com.selametsamli.remotemac.client"
+    private static let hostDefaultsKey = "host"
+
+    @Published var host: String
+    @Published var keyText: String
+    @Published private(set) var screen = Screen.connect
+    @Published private(set) var formError: String?
+    @Published private(set) var framesPerSecond = 0
+    @Published private(set) var latencyMs: Double?
+    @Published private(set) var pictureSize: PixelSize?
+
+    let view = VideoDisplayView(frame: .zero)
+    private var transport: ClientTransport?
+    private var pipeline = FramePipeline()
+    private var statsTimer: Timer?
+    private let shortcutTap = SystemShortcutTap()
+
+    init() {
+        host = UserDefaults.standard.string(forKey: Self.hostDefaultsKey) ?? ""
+        keyText = (try? KeyStore.load(service: Self.keychainService))?.displayString ?? ""
+        view.onDrawableSizeChange = { [weak self] size in
+            self?.transport?.configure(width: size.width, height: size.height, fps: 60)
+        }
+        view.onControl = { [weak self] in self?.transport?.send($0) }
+        view.onInput = { [weak self] in self?.transport?.sendInput($0) }
+        view.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
+        shortcutTap.onKey = { [weak self] message in self?.transport?.send(message) }
+        shortcutTap.isActive = { [weak self] in
+            guard let self else { return false }
+            return self.screen == .session && self.view.window?.isKeyWindow == true && self.view.window?.firstResponder === self.view
+        }
+    }
+
+    var canConnect: Bool { !host.trimmingCharacters(in: .whitespaces).isEmpty && !keyText.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// True when system shortcuts such as Command-Tab reach the other Mac.
+    var capturesSystemShortcuts: Bool { shortcutTap.isInstalled }
+
+    func connect() {
+        let name = host.trimmingCharacters(in: .whitespaces)
+        guard let key = try? SharedKey(displayString: keyText) else {
+            formError = "Anahtar eksik ya da hatalı yazılmış"
+            return
+        }
+        formError = nil
+        UserDefaults.standard.set(name, forKey: Self.hostDefaultsKey)
+        try? KeyStore.save(key, service: Self.keychainService)
+
+        let pipeline = FramePipeline()
+        self.pipeline = pipeline
+        let transport = ClientTransport(host: name, shared: key)
+        let view = self.view
+        transport.onFrame = { [weak transport] frame in
+            guard let sample = pipeline.sample(for: frame) else { return }
+            DispatchQueue.main.async {
+                view.enqueue(sample)
+                transport?.frameDisplayed(captureTime: frame.captureTime)
+            }
+        }
+        transport.onState = { [weak self, weak transport] state in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.apply(state)
+            }
+        }
+        self.transport = transport
+        screen = .connecting
+        view.flush()
+        let size = view.drawablePixelSize
+        if size.width > 0, size.height > 0 { transport.configure(width: size.width, height: size.height, fps: 60) }
+        transport.connect()
+        shortcutTap.installIfPermitted()
+        startStats()
+    }
+
+    private func apply(_ state: ClientState) {
+        switch state {
+        case .connecting, .connected:
+            break
+        case let .streaming(size):
+            pictureSize = size
+            view.pictureSize = size
+            screen = .session
+            view.window?.makeFirstResponder(view)
+        case let .ended(message):
+            stop()
+            screen = .ended(message)
+        }
+    }
+
+    func disconnect() {
+        transport?.disconnect()
+        stop()
+        screen = .connect
+    }
+
+    func giveUp() { screen = .connect }
+
+    private func stop() {
+        transport = nil
+        statsTimer?.invalidate()
+        statsTimer = nil
+        framesPerSecond = 0
+        latencyMs = nil
+        pictureSize = nil
+        view.flush()
+    }
+
+    private func startStats() {
+        statsTimer?.invalidate()
+        statsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.framesPerSecond = self.pipeline.takeCount()
+                self.latencyMs = self.transport?.latency.p50Ms
+            }
+        }
+    }
+
+    func toggleFullScreen() { view.window?.toggleFullScreen(nil) }
+}

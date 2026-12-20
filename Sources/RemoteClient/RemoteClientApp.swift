@@ -1,0 +1,167 @@
+import AppKit
+import RemoteClientCore
+import RemoteUI
+import SwiftUI
+
+@main
+struct RemoteClientApp: App {
+    @StateObject private var model = ClientModel()
+
+    init() {
+        // Without a bundle (swift run) the process would not get a Dock icon or focus.
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
+
+    var body: some Scene {
+        Window("Remote Mac", id: "main") {
+            RootView(model: model)
+                .frame(minWidth: 760, minHeight: 520)
+        }
+        .defaultSize(width: 1280, height: 800)
+    }
+}
+
+struct RootView: View {
+    @ObservedObject var model: ClientModel
+
+    var body: some View {
+        switch model.screen {
+        case .connect:
+            ConnectView(model: model, busy: false)
+        case .connecting:
+            ConnectView(model: model, busy: true)
+        case .session:
+            SessionView(model: model)
+        case let .ended(reason):
+            EndedView(model: model, reason: reason)
+        }
+    }
+}
+
+struct ConnectView: View {
+    @ObservedObject var model: ClientModel
+    let busy: Bool
+
+    var body: some View {
+        ZStack {
+            SoftBackground()
+            HStack(spacing: 48) {
+                VStack(alignment: .leading, spacing: 18) {
+                    LogoMark().frame(width: 84, height: 84)
+                    Text("Evdeki Mac'in,\nolduğun yerde").font(Theme.font(44, .light)).foregroundStyle(Theme.ink)
+                    Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş evdeki Mac'te kalır.")
+                        .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
+                }
+                .frame(maxWidth: 380, alignment: .leading)
+
+                SoftCard {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Bağlan").font(Theme.font(26, .light)).foregroundStyle(Theme.ink)
+                        field("Mac'in adı ya da adresi", text: $model.host, prompt: "mac-mini.local")
+                        field("Anahtar", text: $model.keyText, prompt: "Diğer Mac'te “Anahtarı göster”")
+                        if let error = model.formError {
+                            Text(error).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                        }
+                        HStack {
+                            Button(busy ? "Bağlanıyor…" : "Bağlan") { model.connect() }
+                                .buttonStyle(PillButtonStyle(primary: true))
+                                .disabled(busy || !model.canConnect)
+                                .keyboardShortcut(.defaultAction)
+                            if busy {
+                                Button("Vazgeç") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                            }
+                        }
+                    }
+                    .frame(width: 320)
+                }
+            }
+            .padding(40)
+        }
+    }
+
+    private func field(_ label: String, text: Binding<String>, prompt: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+            TextField(prompt, text: text)
+                .textFieldStyle(.plain)
+                .font(Theme.font(14))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Color.white.opacity(0.75), in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
+                .disabled(busy)
+        }
+    }
+}
+
+struct SessionView: View {
+    @ObservedObject var model: ClientModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                LogoMark().frame(width: 26, height: 26)
+                Text(model.host).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                StatusPill("Bağlı", active: true)
+                Spacer()
+                TickGauge(progress: GaugeMath.progress(value: model.latencyMs ?? 0, target: 60), thickness: 6) {
+                    Text(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "– ms")
+                        .font(Theme.font(11, .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
+                }
+                .frame(width: 92, height: 34)
+                .help("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar.")
+                Chip("\(model.framesPerSecond) kare/sn")
+                Button("Tam ekran") { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
+                Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(SoftBackground())
+
+            VideoSurface(view: model.view).background(Color.black)
+
+            HStack {
+                if let size = model.pictureSize {
+                    Text("\(size.width) × \(size.height)").font(Theme.font(12, .medium)).foregroundStyle(Theme.muted).monospacedDigit()
+                }
+                Spacer()
+                Text(model.capturesSystemShortcuts
+                     ? "Bu pencere öndeyken bütün kısayollar diğer Mac'e gider"
+                     : "⌘Tab ve ⌘Boşluk bu Mac'te kalır. Göndermek için Erişilebilirlik izni verin.")
+                    .font(Theme.font(12)).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .background(Theme.cream)
+        }
+    }
+}
+
+struct VideoSurface: NSViewRepresentable {
+    let view: VideoDisplayView
+    func makeNSView(context: Context) -> VideoDisplayView { view }
+    func updateNSView(_ nsView: VideoDisplayView, context: Context) {}
+}
+
+struct EndedView: View {
+    @ObservedObject var model: ClientModel
+    let reason: String
+
+    var body: some View {
+        ZStack {
+            SoftBackground()
+            SoftCard {
+                VStack(spacing: 16) {
+                    LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 64, height: 64)
+                    Text(reason).font(Theme.font(30, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                    Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
+                    HStack(spacing: 8) {
+                        Button("Yeniden bağlan") { model.connect() }
+                            .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+                        Button("Vazgeç") { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
+                    }
+                }
+                .frame(width: 340)
+            }
+        }
+    }
+}

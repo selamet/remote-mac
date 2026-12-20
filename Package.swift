@@ -14,6 +14,7 @@ let package = Package(
         .testTarget(name: "RemoteKitTests", dependencies: ["RemoteKit"]),
         .testTarget(name: "RemoteHostCoreTests", dependencies: ["RemoteHostCore"]),
         .testTarget(name: "RemoteClientCoreTests", dependencies: ["RemoteClientCore"]),
+        .testTarget(name: "RemoteUITests", dependencies: ["RemoteUI"]),
         .testTarget(name: "EndToEndTests", dependencies: ["RemoteKit", "RemoteHostCore", "RemoteClientCore"]),
     ],
     swiftLanguageModes: [.v5]

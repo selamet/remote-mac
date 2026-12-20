@@ -162,6 +162,11 @@ public actor HostSession {
         return true
     }
 
+    /// The person at the Mac ended the session.
+    public func disconnect() async {
+        await end(bye: .userQuit)
+    }
+
     /// The control connection went away without a goodbye.
     public func connectionClosed() async {
         await end(bye: nil)

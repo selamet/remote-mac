@@ -119,6 +119,12 @@ public final class HostServer: @unchecked Sendable {
         if let current { Task { await current.session.connectionClosed() } }
     }
 
+    /// Ends the current client's session, if there is one. The server keeps listening.
+    public func disconnectClient() {
+        let current = queue.sync { active }
+        if let current { Task { await current.session.disconnect() } }
+    }
+
     private func acceptControl(_ connection: NWConnection) {
         connection.start(queue: queue)
         if active != nil {
