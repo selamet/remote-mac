@@ -93,7 +93,10 @@ struct WelcomeView: View {
                 }
                 .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 10)
             } else {
-                LogoMark(reveal: logoReveal).frame(width: 170, height: 170)
+                VStack(spacing: 28) {
+                    LogoMark(reveal: logoReveal).frame(width: 170, height: 170)
+                    PoweredBy(size: 20, autoplay: true).opacity(logoReveal)
+                }
             }
         }
         .onAppear(perform: play)
@@ -103,7 +106,7 @@ struct WelcomeView: View {
     private func play() {
         guard !contentShown else { return }
         withAnimation(.easeInOut(duration: 0.9)) { logoReveal = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) {
             withAnimation(.easeOut(duration: 0.25)) { contentShown = true }
         }
     }
