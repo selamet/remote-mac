@@ -361,16 +361,14 @@ public struct PoweredBy: View {
             hovering = true
         }
         #if os(iOS)
-        // There is no hover on a phone, so the mark opens and closes by itself.
+        // There is no hover on a phone, so the mark opens and closes once by itself.
         .task {
             guard !reduceMotion, !autoplay else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.5))
-                hovering = true
-                try? await Task.sleep(for: .seconds(3))
-                hovering = false
-                try? await Task.sleep(for: .seconds(3.5))
-            }
+            try? await Task.sleep(for: .seconds(1.2))
+            if Task.isCancelled { return }
+            hovering = true
+            try? await Task.sleep(for: .seconds(3))
+            hovering = false
         }
         #endif
         .accessibilityLabel("by selamet.dev")
