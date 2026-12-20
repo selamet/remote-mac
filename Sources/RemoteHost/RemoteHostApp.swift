@@ -56,12 +56,12 @@ struct HostPanel: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 14) {
                 HStack(spacing: 10) {
                     LogoMark().frame(width: 34, height: 34)
-                    Text("Remote Mac").font(Theme.font(20, .light)).foregroundStyle(Theme.ink)
+                    Text("Remote Mac").font(Theme.font(20, .medium)).foregroundStyle(Theme.ink)
                     Spacer()
-                    StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected)
+                    if model.ready { StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected) }
                 }
 
                 if let problem = model.problem {
@@ -71,74 +71,92 @@ struct HostPanel: View {
                         .background(Theme.blush, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
-                SoftCard(padding: 18) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        permissionRow("Ekran Kaydı", granted: model.screenRecordingGranted,
-                                      missing: "Ekran gönderilemez. İzin verdikten sonra uygulamayı yeniden açın.", pane: "Privacy_ScreenCapture")
-                        permissionRow("Erişilebilirlik", granted: model.accessibilityGranted,
-                                      missing: "Klavye ve fare bu Mac'e iletilemez.", pane: "Privacy_Accessibility")
+                if model.ready, let code = model.pairingCode {
+                    SoftCard(padding: 16) {
+                        VStack(spacing: 10) {
+                            StyledQRCode(code.string).frame(width: 210, height: 210)
+                            Text(model.connected ? "Bir cihaz bağlı" : "Telefonunla tara, bağlan")
+                                .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                }
-
-                Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
-                    Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                }
-                .toggleStyle(.switch)
-                .tint(Theme.ink)
-
-                HStack(spacing: 8) {
-                    Button("Anahtarı göster") {
-                        model.showKeyWindow()
+                    Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
+                        Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
                     }
-                    .buttonStyle(PillButtonStyle(primary: true))
-                    Button("Bağlantıyı kes") { model.disconnectClient() }
-                        .buttonStyle(PillButtonStyle(primary: false))
-                        .disabled(!model.connected)
-                    Spacer()
-                    Button("Çıkış") { NSApp.terminate(nil) }
-                        .buttonStyle(PillButtonStyle(primary: false))
+                    .toggleStyle(SoftToggleStyle())
+                    .padding(.horizontal, 6)
+                    HStack(spacing: 8) {
+                        if model.connected {
+                            Button("Bağlantıyı kes") { model.disconnectClient() }.buttonStyle(PillButtonStyle(primary: true))
+                        } else {
+                            Button("Büyük göster") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
+                        }
+                        Spacer()
+                        Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
+                    }
+                } else {
+                    SoftCard(padding: 18) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Kurulum yarım kaldı").font(Theme.font(16, .semibold)).foregroundStyle(Theme.ink)
+                            Text("İki izin tamamlanınca bu Mac bağlanmaya hazır olacak.")
+                                .font(Theme.font(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                            CheckRow("Ekran Kaydı", done: model.screenRecordingGranted)
+                            CheckRow("Erişilebilirlik", done: model.accessibilityGranted)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Button("Kuruluma devam et") { model.showKeyWindow() }.buttonStyle(PillButtonStyle(primary: true))
+                        Spacer()
+                        Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
+                    }
                 }
             }
-            .padding(20)
+            .padding(18)
         }
-        .frame(width: 400)
+        .frame(width: 320)
         .onAppear { model.refresh() }
-    }
-
-    @ViewBuilder
-    private func permissionRow(_ title: String, granted: Bool, missing: String, pane: String) -> some View {
-        HStack(alignment: .top) {
-            CheckRow(title, detail: granted ? nil : missing, done: granted)
-            if !granted {
-                Button("Aç") { model.openSettings(pane) }.buttonStyle(PillButtonStyle(primary: false))
-            }
-        }
     }
 }
 
-struct KeyView: View {
+/// The app's one window: setup until both permissions are granted, the pairing code after.
+struct MainView: View {
     @ObservedObject var model: HostModel
-    @State private var copied = false
     @State private var logoReveal = 0.0
     @State private var contentShown = false
+    @State private var started = false
+    @State private var copied = false
+
+    private var grantedCount: Int { (model.screenRecordingGranted ? 1 : 0) + (model.accessibilityGranted ? 1 : 0) }
 
     var body: some View {
         ZStack {
             SoftBackground()
             VStack(spacing: 18) {
-                LogoMark(reveal: logoReveal)
-                    .frame(width: contentShown ? 64 : 150, height: contentShown ? 64 : 150)
+                if model.ready || !contentShown {
+                    LogoMark(reveal: logoReveal)
+                        .frame(width: contentShown ? 56 : 150, height: contentShown ? 56 : 150)
+                } else {
+                    TickGauge(progress: Double(grantedCount) / 2, thickness: 10) {
+                        Text("\(grantedCount) / 2").font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
+                    }
+                    .frame(width: 130, height: 70)
+                }
                 if contentShown {
-                    content.transition(.opacity.combined(with: .move(edge: .bottom)))
+                    Group {
+                        if model.ready { pairing } else { setup }
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
             .padding(32)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         }
-        .frame(width: 440, height: 640)
+        .frame(width: 440, height: 660)
         .onAppear(perform: play)
     }
 
-    /// The logo draws itself, then makes room for the QR code.
+    /// The logo draws itself, then makes room for what comes next.
     private func play() {
         logoReveal = 0
         contentShown = false
@@ -148,51 +166,81 @@ struct KeyView: View {
         }
     }
 
+    // MARK: Setup, one permission at a time
+
     @ViewBuilder
-    private var content: some View {
-        Text("Telefonunla tara").font(Theme.font(30, .light)).foregroundStyle(Theme.ink)
-        Text("iPhone'da Remote Mac'i açıp bu kodu tarayın. Başka bir Mac'ten bağlanacaksanız alttaki anahtarı girin.")
-            .font(Theme.font(13)).foregroundStyle(Theme.muted)
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-        if let code = model.pairingCode {
-            SoftCard(padding: 20) {
-                VStack(spacing: 14) {
-                    if let qr = QRCode.image(for: code.string) {
-                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: 230, height: 230)
-                            .accessibilityLabel("Bağlantı QR kodu")
-                    }
-                    Text(code.key.displayString)
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.center)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    private var setup: some View {
+        if !started && grantedCount == 0 {
+            step(title: "Merhaba! 👋",
+                 body: "Bu Mac'i telefonundan ya da başka bir Mac'ten kullanabilmen için iki küçük izne ihtiyacım var. Söz, bir dakikanı almaz.",
+                 note: nil, action: "Başlayalım") { started = true }
+        } else if !model.screenRecordingGranted {
+            if model.screenRecordingRequested {
+                step(title: "Neredeyse oldu",
+                     body: "Sistem Ayarları'nda “Remote Mac Sunucusu”nun yanındaki anahtarı aç. macOS bu izni ancak uygulama yeniden açılınca geçerli sayıyor; açtıysan beni yeniden başlat.",
+                     note: "Ayarlar açılmadıysa: Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı",
+                     action: "Yeniden başlat") { model.relaunch() }
+            } else {
+                step(title: "Önce ekranını görmem lazım",
+                     body: "Ekranını yalnızca senin bağlandığın cihaza, uçtan uca şifreli olarak gönderirim. Başka hiçbir yere gitmez, hiçbir yerde saklanmaz.",
+                     note: "1. adım: Ekran Kaydı izni", action: "İzin ver") { model.requestScreenRecording() }
             }
+        } else {
+            step(title: "Şimdi de klavye ve fare",
+                 body: "Telefonunda dokunduğunda ya da yazdığında bunu bu Mac'e iletebilmem için gerekli. Sen bağlı değilken hiçbir şeye dokunmam.",
+                 note: "2. adım: Erişilebilirlik izni. Anahtarı açınca burası kendiliğinden ilerler.",
+                 action: "İzin ver") { model.requestAccessibility() }
+        }
+    }
+
+    private func step(title: String, body: String, note: String?, action: String, perform: @escaping () -> Void) -> some View {
+        VStack(spacing: 16) {
+            Text(title).font(Theme.font(30, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            SoftCard(padding: 22) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(body).font(Theme.font(15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    if let note { Text(note).font(Theme.font(12, .medium)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button(action, action: perform).buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+            HStack(spacing: 14) {
+                CheckRow("Ekran Kaydı", done: model.screenRecordingGranted).fixedSize()
+                CheckRow("Erişilebilirlik", done: model.accessibilityGranted).fixedSize()
+            }
+        }
+    }
+
+    // MARK: Pairing
+
+    @ViewBuilder
+    private var pairing: some View {
+        Text(model.connected ? "Bağlısın 🎉" : "Hazırız! Telefonunla tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
+        if let problem = model.problem {
+            Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Theme.blush, in: Capsule())
+        }
+        if let code = model.pairingCode {
+            SoftCard(padding: 18) {
+                StyledQRCode(code.string).frame(width: 280, height: 280)
+            }
+            Text("iPhone'da Remote Mac'i açıp kodu tara. Başka bir Mac'ten bağlanacaksan anahtarı kopyalayıp oraya yapıştır.")
+                .font(Theme.font(13)).foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected)
-                Button(copied ? "Kopyalandı" : "Anahtarı kopyala") {
+                Button(copied ? "Kopyalandı ✓" : "Anahtarı kopyala") {
                     model.copyKey()
                     copied = true
                 }
                 .buttonStyle(PillButtonStyle(primary: true))
             }
-            Text("Bu kodu gören herkes bu Mac'i kullanabilir.").font(Theme.font(11)).foregroundStyle(Theme.muted)
+            Text("Bu kodu gören herkes bu Mac'i kullanabilir; paylaşırken dikkat et.")
+                .font(Theme.font(11)).foregroundStyle(Theme.muted)
         } else {
             Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
         }
     }
 }
 
-enum QRCode {
-    static func image(for text: String) -> NSImage? {
-        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
-        filter.setValue(Data(text.utf8), forKey: "inputMessage")
-        filter.setValue("M", forKey: "inputCorrectionLevel")
-        guard let output = filter.outputImage else { return nil }
-        let rep = NSCIImageRep(ciImage: output)
-        let image = NSImage(size: rep.size)
-        image.addRepresentation(rep)
-        return image
-    }
-}

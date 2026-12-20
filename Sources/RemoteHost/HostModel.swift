@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import ApplicationServices
 import CoreGraphics
 import RemoteHostCore
@@ -13,7 +14,10 @@ final class HostModel: ObservableObject {
     static let keychainService = "com.selametsamli.remotemac.host"
 
     @Published private(set) var connected = false
-    @Published private(set) var problem: String?
+    @Published private(set) var problem: String? {
+        didSet { if let problem, problem != oldValue { log.error("\(problem, privacy: .public)") } }
+    }
+    private let log = Logger(subsystem: "com.selametsamli.remotemac.host", category: "host")
     @Published private(set) var screenRecordingGranted = false
     @Published private(set) var accessibilityGranted = false
     @Published private(set) var startsAtLogin = false
@@ -27,9 +31,7 @@ final class HostModel: ObservableObject {
     private init() {
         // Without a bundle (swift run) there is no LSUIElement to keep us out of the Dock.
         NSApplication.shared.setActivationPolicy(.accessory)
-        requestPermissions()
         refresh()
-        startServer()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -53,17 +55,38 @@ final class HostModel: ObservableObject {
         }
     }
 
-    private func requestPermissions() {
-        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+    /// Both permissions are in place; without them the app only shows its setup.
+    var ready: Bool { screenRecordingGranted && accessibilityGranted }
+    /// The person has asked for Screen Recording; macOS applies it only after a restart.
+    @Published private(set) var screenRecordingRequested = false
+
+    func requestScreenRecording() {
+        screenRecordingRequested = true
+        if !CGRequestScreenCaptureAccess() { openSettings("Privacy_ScreenCapture") }
+        refresh()
+    }
+
+    func requestAccessibility() {
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(prompt)
+        if !AXIsProcessTrustedWithOptions(prompt) { openSettings("Privacy_Accessibility") }
+        refresh()
+    }
+
+    /// Starts a fresh copy of the app and quits this one, so a new permission takes effect.
+    func relaunch() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        task.arguments = ["-n", Bundle.main.bundlePath]
+        try? task.run()
+        NSApp.terminate(nil)
     }
 
     func refresh() {
         screenRecordingGranted = CGPreflightScreenCaptureAccess()
         accessibilityGranted = AXIsProcessTrusted()
         startsAtLogin = SMAppService.mainApp.status == .enabled
-        if server == nil { startServer() }
+        // Nothing listens on the network until the Mac can actually be shown and controlled.
+        if ready, server == nil { startServer() }
     }
 
     func setStartsAtLogin(_ on: Bool) {
@@ -83,8 +106,8 @@ final class HostModel: ObservableObject {
 
     func showKeyWindow() {
         if keyWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: KeyView(model: self)))
-            window.title = "Remote Mac anahtarı"
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: self)))
+            window.title = "Remote Mac"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

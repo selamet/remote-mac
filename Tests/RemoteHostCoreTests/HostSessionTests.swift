@@ -252,3 +252,28 @@ private func makeServer(_ shared: SharedKey, port: UInt16, timeout: Duration = .
     }
     strangers.forEach { $0.cancel() }; real.cancel()
 }
+
+@Test func secondServerOnTheSamePortsFailsFastAndFirstKeepsWorking() async throws {
+    let shared = SharedKey.generate()
+    let first = makeServer(shared, port: 47890)
+    try first.start(); defer { first.stop() }
+    let second = makeServer(shared, port: 47890)
+    let began = Date()
+    #expect(throws: HostServerError.self) { try second.start() }
+    #expect(Date().timeIntervalSince(began) < 2)
+    let peer = TestPeer(port: 47890)
+    #expect(await peer.handshake(shared: shared) != nil)
+    peer.cancel()
+}
+
+@Test func serverCanStartAgainRightAfterStopping() async throws {
+    let shared = SharedKey.generate()
+    let first = makeServer(shared, port: 47880)
+    try first.start()
+    first.stop()
+    let second = makeServer(shared, port: 47880)
+    try second.start(); defer { second.stop() }
+    let peer = TestPeer(port: 47880)
+    #expect(await peer.handshake(shared: shared) != nil)
+    peer.cancel()
+}

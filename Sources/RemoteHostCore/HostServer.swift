@@ -80,7 +80,17 @@ public final class HostServer: @unchecked Sendable {
     }
 
     /// Returns once both ports are listening, or throws (for example when a port is taken).
+    /// Ports released a moment ago can still look taken, so a busy port is tried a few times.
     public func start() throws {
+        var lastError: Error = HostServerError.listenerFailed("not started")
+        for attempt in 0..<4 {
+            if attempt > 0 { Thread.sleep(forTimeInterval: 0.25) }
+            do { return try startOnce() } catch { lastError = error }
+        }
+        throw lastError
+    }
+
+    private func startOnce() throws {
         let tcp = NWParameters.tcp
         (tcp.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.noDelay = true
         tcp.allowLocalEndpointReuse = true
@@ -100,7 +110,7 @@ public final class HostServer: @unchecked Sendable {
             listener.stateUpdateHandler = { state in
                 switch state {
                 case .ready: ready.signal()
-                case let .failed(error): failure.set("\(error)"); ready.signal()
+                case let .failed(error), let .waiting(error): failure.set("\(error)"); ready.signal()
                 default: break
                 }
             }
@@ -108,18 +118,29 @@ public final class HostServer: @unchecked Sendable {
         }
         for _ in 0..<2 where ready.wait(timeout: .now() + 3) == .timedOut { failure.set("timed out") }
         if let message = failure.value {
-            control.cancel(); media.cancel()
+            Self.close([control, media])
             throw HostServerError.listenerFailed(message)
         }
         queue.sync { controlListener = control; mediaListener = media }
     }
 
-    public func stop() {
-        let open: [HostSession] = queue.sync {
-            controlListener?.cancel(); mediaListener?.cancel()
-            controlListener = nil; mediaListener = nil
-            return sessions.values.map(\.session)
+    /// Cancels listeners and waits (briefly) until their ports are free again.
+    private static func close(_ listeners: [NWListener]) {
+        let done = DispatchSemaphore(value: 0)
+        for listener in listeners {
+            listener.stateUpdateHandler = { if case .cancelled = $0 { done.signal() } }
+            listener.cancel()
         }
+        for _ in listeners { _ = done.wait(timeout: .now() + 1) }
+    }
+
+    public func stop() {
+        let (listeners, open): ([NWListener], [HostSession]) = queue.sync {
+            let listeners = [controlListener, mediaListener].compactMap { $0 }
+            controlListener = nil; mediaListener = nil
+            return (listeners, sessions.values.map(\.session))
+        }
+        Self.close(listeners)
         for session in open { Task { await session.connectionClosed() } }
     }
 

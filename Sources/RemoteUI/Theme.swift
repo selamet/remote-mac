@@ -60,9 +60,11 @@ public struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(primary ? Color.white : Theme.ink)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(primary ? Theme.ink : Color.clear, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.ink.opacity(primary ? 0 : 0.35), lineWidth: 1))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(primary ? Theme.ink : Color.white.opacity(0.85), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.ink.opacity(primary ? 0 : 0.55), lineWidth: 1.2))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
             .contentShape(Capsule())
     }
 }
@@ -125,5 +127,27 @@ public struct CheckRow: View {
             }
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// A switch that stays readable on the soft background: black when on, grey when off.
+public struct SoftToggleStyle: ToggleStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer(minLength: 12)
+            Capsule()
+                .fill(configuration.isOn ? Theme.ink : Theme.ink.opacity(0.22))
+                .frame(width: 44, height: 26)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(Color.white).frame(width: 20, height: 20).padding(3)
+                        .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+                }
+                .animation(.easeInOut(duration: 0.15), value: configuration.isOn)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
