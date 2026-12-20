@@ -140,28 +140,46 @@ public struct ZoomViewport: Equatable, Sendable {
 
     public init() {}
 
+/// How much of the view's bottom something else covers (the on-screen keyboard).
+    public private(set) var cover: CGFloat = 0
+
     public mutating func setScale(_ newScale: CGFloat, viewSize: CGSize) {
         scale = min(max(newScale, 1), Self.maxScale)
         clamp(viewSize)
     }
 
-    /// Shifts the picture so `point` (in unzoomed view coordinates) is on screen, `margin` in from the edges.
+    /// The picture may slide up by as much as is covered, so its bottom can be brought into view.
+    public mutating func setCover(_ newCover: CGFloat, viewSize: CGSize) {
+        cover = min(max(newCover, 0), viewSize.height)
+        clamp(viewSize)
+    }
+
+    /// Moves the picture by hand, as far as zoom and cover allow.
+    public mutating func slide(dx: CGFloat = 0, dy: CGFloat, viewSize: CGSize) {
+        offset.width += dx
+        offset.height += dy
+        clamp(viewSize)
+    }
+
+    /// Shifts the picture so `point` (in unzoomed view coordinates) is on screen, `margin` in from
+    /// the edges of the part that is not covered.
     public mutating func keepVisible(_ point: CGPoint, viewSize: CGSize, margin: CGFloat = 60) {
-        guard scale > 1 else { return }
-        let inset = CGSize(width: min(margin, viewSize.width / 4), height: min(margin, viewSize.height / 4))
+        guard scale > 1 || cover > 0 else { return }
+        let visibleHeight = viewSize.height - cover
+        let inset = CGSize(width: min(margin, viewSize.width / 4), height: min(margin, visibleHeight / 4))
         let screenX = viewSize.width / 2 + scale * (point.x - viewSize.width / 2) + offset.width
         let screenY = viewSize.height / 2 + scale * (point.y - viewSize.height / 2) + offset.height
         if screenX < inset.width { offset.width += inset.width - screenX }
         if screenX > viewSize.width - inset.width { offset.width -= screenX - (viewSize.width - inset.width) }
         if screenY < inset.height { offset.height += inset.height - screenY }
-        if screenY > viewSize.height - inset.height { offset.height -= screenY - (viewSize.height - inset.height) }
+        if screenY > visibleHeight - inset.height { offset.height -= screenY - (visibleHeight - inset.height) }
         clamp(viewSize)
     }
 
     private mutating func clamp(_ viewSize: CGSize) {
         let limitX = (scale - 1) * viewSize.width / 2, limitY = (scale - 1) * viewSize.height / 2
         offset.width = min(max(offset.width, -limitX), limitX)
-        offset.height = min(max(offset.height, -limitY), limitY)
+        offset.height = min(max(offset.height, -limitY - cover), limitY)
     }
 }
 

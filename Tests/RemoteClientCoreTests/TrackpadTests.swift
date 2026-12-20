@@ -239,3 +239,50 @@ import RemoteKit
         #expect(pinch.moved(Array(fingers(40).prefix(3))) == nil)
     }
 }
+
+@Suite struct CoveredViewportTests {
+    private let view = CGSize(width: 800, height: 400)
+
+    @Test func withoutAKeyboardAnUnzoomedPictureStaysPut() {
+        var viewport = ZoomViewport()
+        viewport.slide(dy: -100, viewSize: view)
+        #expect(viewport.offset == .zero)
+    }
+
+    @Test func thePictureSlidesUpByAsMuchAsTheKeyboardCovers() {
+        var viewport = ZoomViewport()
+        viewport.setCover(180, viewSize: view)
+        viewport.slide(dy: -500, viewSize: view)
+        #expect(viewport.offset.height == -180)
+        viewport.slide(dy: 900, viewSize: view)
+        #expect(viewport.offset.height == 0)
+    }
+
+    @Test func aPointerUnderTheKeyboardPullsThePictureUp() {
+        var viewport = ZoomViewport()
+        viewport.setCover(180, viewSize: view)
+        // Visible height is 220; a point at y 350 is under the keyboard.
+        viewport.keepVisible(CGPoint(x: 400, y: 350), viewSize: view, margin: 40)
+        #expect(viewport.offset.height == -170)
+        // A point near the top brings it back down.
+        viewport.keepVisible(CGPoint(x: 400, y: 20), viewSize: view, margin: 40)
+        #expect(viewport.offset.height == 0)
+    }
+
+    @Test func closingTheKeyboardPutsThePictureBack() {
+        var viewport = ZoomViewport()
+        viewport.setCover(180, viewSize: view)
+        viewport.slide(dy: -180, viewSize: view)
+        viewport.setCover(0, viewSize: view)
+        #expect(viewport.offset == .zero)
+    }
+
+    @Test func zoomAndKeyboardAddUp() {
+        var viewport = ZoomViewport()
+        viewport.setScale(2, viewSize: view)
+        viewport.setCover(100, viewSize: view)
+        viewport.slide(dy: -1_000, viewSize: view)
+        // Half the extra height from the zoom, plus what the keyboard covers.
+        #expect(viewport.offset.height == -300)
+    }
+}
