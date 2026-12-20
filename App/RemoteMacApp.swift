@@ -11,6 +11,7 @@ struct RemoteMacApp: App {
         WindowGroup {
             RootView(model: model)
                 .preferredColorScheme(.light)
+                .onOpenURL { model.open($0) }
                 .onChange(of: scenePhase) { _, phase in
                     // Nothing may stay pressed on the Mac while the app is in the background.
                     if phase != .active { model.releaseHeldInput() }

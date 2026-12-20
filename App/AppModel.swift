@@ -73,6 +73,16 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    /// A pairing link opened from outside the app (shared from the Mac, or scanned with the Camera).
+    func open(_ url: URL) {
+        guard let code = PairingCode(string: url.absoluteString) else { return }
+        if screen == .session || screen == .connecting {
+            transport?.disconnect()
+            stop()
+        }
+        connect(to: code)
+    }
+
     func connectToSaved() {
         if let saved { connect(to: saved) }
     }
