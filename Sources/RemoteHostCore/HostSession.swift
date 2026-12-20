@@ -75,6 +75,8 @@ public actor HostSession {
     private let channel: SessionChannel
     private let clock: @Sendable () -> UInt64
     private let reconfigureDebounce: Duration
+    private let idleTimeout: Duration
+    private let admit: (@Sendable () -> Bool)?
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
@@ -88,12 +90,15 @@ public actor HostSession {
     private var pending: (requested: PixelSize, fps: Int)?
     private var debounceTask: Task<Void, Never>?
     private var applying = false
+    private var lastHeard = ContinuousClock.now
+    private var watchdog: Task<Void, Never>?
     private var lastPoint: CGPoint
 
     public init(shared: SharedKey, frameSource: FrameSource, inputSink: InputSink, displayBounds: CGRect,
                 makeEncoder: @escaping EncoderFactory, channel: SessionChannel, clock: @escaping @Sendable () -> UInt64,
-                reconfigureDebounce: Duration = .milliseconds(200),
-                onAuthenticated: (@Sendable () -> Void)? = nil, onEnded: (@Sendable () -> Void)? = nil) {
+                reconfigureDebounce: Duration = .milliseconds(200), idleTimeout: Duration = .seconds(5),
+                onAuthenticated: (@Sendable () -> Void)? = nil, onEnded: (@Sendable () -> Void)? = nil,
+                admit: (@Sendable () -> Bool)? = nil) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -102,6 +107,8 @@ public actor HostSession {
         self.channel = channel
         self.clock = clock
         self.reconfigureDebounce = reconfigureDebounce
+        self.idleTimeout = idleTimeout
+        self.admit = admit
         self.onAuthenticated = onAuthenticated
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
@@ -130,15 +137,19 @@ public actor HostSession {
             }
             guard Self.constantTimeEqual(proof, keys.clientProof()) else { return await end(plaintextBye: .authFailed) }
             controlSealer = keys.sealer(.hostToClient, control: true)
+            // Only someone who knows the key is told whether the Mac is free.
+            guard admit?() ?? true else { return await end(bye: .busy) }
             controlOpener = keys.opener(.clientToHost, control: true)
             mediaOpener = keys.opener(.clientToHost)
             sender.activate(keys.sealer(.hostToClient))
             state = .ready
+            startWatchdog()
             onAuthenticated?()
         case .ready:
             guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
                 return await end(bye: .protocolError)
             }
+            lastHeard = .now
             await handle(message)
         case .ended:
             return
@@ -149,6 +160,7 @@ public actor HostSession {
     @discardableResult
     public func receiveMedia(_ datagram: Data) async -> Bool {
         guard state == .ready, let plain = try? mediaOpener?.open(datagram) else { return false }
+        lastHeard = .now
         guard let (kind, body) = try? MediaPacket.unwrap(plain), kind == .input, let event = try? InputEvent(decoding: body) else {
             return true
         }
@@ -170,6 +182,25 @@ public actor HostSession {
     /// The control connection went away without a goodbye.
     public func connectionClosed() async {
         await end(bye: nil)
+    }
+
+    /// A client that loses its network sends no goodbye. It pings every second, so a few seconds
+    /// of silence means it is gone and nothing may stay pressed or keep running for it.
+    private func startWatchdog() {
+        lastHeard = .now
+        watchdog = Task { [idleTimeout] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: idleTimeout / 4)
+                if await self.endIfSilent() { return }
+            }
+        }
+    }
+
+    private func endIfSilent() async -> Bool {
+        guard state == .ready else { return true }
+        guard ContinuousClock.now - lastHeard > idleTimeout else { return false }
+        await end(bye: nil)
+        return true
     }
 
     private func handle(_ message: ControlMessage) async {
@@ -273,6 +304,7 @@ public actor HostSession {
         let wasStreaming = current != nil
         state = .ended
         debounceTask?.cancel()
+        watchdog?.cancel()
         channel.close()
         // Nothing may stay pressed on the Mac after the client is gone.
         sink.releaseAll(at: lastPoint)

@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreVideo
 import Foundation
+import Network
 import RemoteKit
 import RemoteHostCore
 import RemoteClientCore
@@ -41,9 +42,10 @@ final class TickingFrameSource: FrameSource, @unchecked Sendable {
 }
 
 final class KeyRecorder: InputSink, @unchecked Sendable {
-    private let lock = NSLock(); private var _keys: [UInt16] = []
+    private let lock = NSLock(); private var _keys: [UInt16] = [], _ups: [UInt16] = []
     var keys: [UInt16] { lock.lock(); defer { lock.unlock() }; return _keys }
-    func key(code: UInt16, down: Bool, flags: UInt32) { if down { lock.lock(); _keys.append(code); lock.unlock() } }
+    var ups: [UInt16] { lock.lock(); defer { lock.unlock() }; return _ups }
+    func key(code: UInt16, down: Bool, flags: UInt32) { lock.lock(); if down { _keys.append(code) } else { _ups.append(code) }; lock.unlock() }
     func button(index: UInt8, down: Bool, at point: CGPoint, clicks: UInt8) {}
     func pointer(to point: CGPoint) {}
     func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8) {}
@@ -64,4 +66,34 @@ func eventually(_ seconds: Double = 4, _ condition: () -> Bool) async -> Bool {
 func makeLoopbackServer(_ shared: SharedKey, port: UInt16, sink: InputSink = KeyRecorder()) -> HostServer {
     HostServer(shared: shared, controlPort: port, mediaPort: port + 1, frameSource: { TickingFrameSource() }, inputSink: sink,
                displayBounds: { CGRect(x: 0, y: 0, width: 1280, height: 720) })
+}
+
+/// Completes the handshake and then never says another word, like a Mac that fell asleep.
+final class SilentHost: @unchecked Sendable {
+    private let listener: NWListener
+    private var connections: [NWConnection] = []
+    init(shared: SharedKey, port: UInt16) throws {
+        listener = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: port)!)
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.connections.append(connection)
+            connection.start(queue: .global())
+            var framer = MessageFramer()
+            func read() {
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, complete, error in
+                    for payload in (data.flatMap { try? framer.append($0) }) ?? [] {
+                        if case let .hello(_, clientNonce)? = try? ControlMessage(decoding: payload) {
+                            let hostNonce = Data(repeating: 7, count: 32)
+                            let keys = SessionKeys(shared: shared, clientNonce: clientNonce, hostNonce: hostNonce)
+                            connection.send(content: MessageFramer.frame(ControlMessage.helloAck(hostNonce: hostNonce, proof: keys.hostProof()).encoded()),
+                                            completion: .contentProcessed { _ in })
+                        }
+                    }
+                    if !complete, error == nil { read() }
+                }
+            }
+            read()
+        }
+        listener.start(queue: .global())
+    }
+    func stop() { listener.cancel(); connections.forEach { $0.cancel() } }
 }

@@ -23,8 +23,18 @@ public enum FrameSourceError: Error { case noDisplay }
 /// Captures the main display with ScreenCaptureKit, scaled by the system to the requested size.
 public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "remotemac.capture", qos: .userInteractive)
-    private var stream: SCStream?
-    private var handler: (@Sendable (FrameSourceEvent) -> Void)?
+    // Written from async callers, read on the capture queue.
+    private let lock = NSLock()
+    private var _stream: SCStream?
+    private var _handler: (@Sendable (FrameSourceEvent) -> Void)?
+    private var stream: SCStream? {
+        get { lock.lock(); defer { lock.unlock() }; return _stream }
+        set { lock.lock(); _stream = newValue; lock.unlock() }
+    }
+    private var handler: (@Sendable (FrameSourceEvent) -> Void)? {
+        get { lock.lock(); defer { lock.unlock() }; return _handler }
+        set { lock.lock(); _handler = newValue; lock.unlock() }
+    }
 
     public override init() { super.init() }
 

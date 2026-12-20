@@ -57,6 +57,10 @@ public final class HostServer: @unchecked Sendable {
     private var controlListener: NWListener?
     private var mediaListener: NWListener?
     private var active: (session: HostSession, channel: ConnectionChannel, id: UUID)?
+    /// Every open control connection, authenticated or not, oldest first in `order`.
+    private var sessions: [UUID: (session: HostSession, channel: ConnectionChannel)] = [:]
+    private var order: [UUID] = []
+    private static let maxSessions = 8
 
     /// Called with true once a client has authenticated and false when its session ends.
     public var onStateChange: (@Sendable (Bool) -> Void)?
@@ -111,12 +115,12 @@ public final class HostServer: @unchecked Sendable {
     }
 
     public func stop() {
-        let current: (session: HostSession, channel: ConnectionChannel, id: UUID)? = queue.sync {
+        let open: [HostSession] = queue.sync {
             controlListener?.cancel(); mediaListener?.cancel()
             controlListener = nil; mediaListener = nil
-            return active
+            return sessions.values.map(\.session)
         }
-        if let current { Task { await current.session.connectionClosed() } }
+        for session in open { Task { await session.connectionClosed() } }
     }
 
     /// Ends the current client's session, if there is one. The server keeps listening.
@@ -127,12 +131,11 @@ public final class HostServer: @unchecked Sendable {
 
     private func acceptControl(_ connection: NWConnection) {
         connection.start(queue: queue)
-        if active != nil {
-            // One client at a time; the newcomer is told why and dropped.
-            connection.send(content: MessageFramer.frame(ControlMessage.bye(.busy).encoded()), completion: .contentProcessed { _ in })
-            connection.send(content: nil, contentContext: .finalMessage, isComplete: true,
-                            completion: .contentProcessed { _ in connection.cancel() })
-            return
+        // Anyone may knock, but strangers never hold the client slot, and when too many are
+        // waiting the oldest one makes room: a real client finishes its handshake in milliseconds.
+        if order.count >= Self.maxSessions, let oldest = order.first(where: { $0 != active?.id }), let entry = sessions[oldest] {
+            forget(oldest)
+            Task { await entry.session.connectionClosed() }
         }
         let id = UUID()
         let channel = ConnectionChannel(control: connection)
@@ -145,8 +148,10 @@ public final class HostServer: @unchecked Sendable {
                 power.hold()
                 self?.onStateChange?(true)
             },
-            onEnded: { [weak self] in self?.sessionEnded(id) })
-        active = (session, channel, id)
+            onEnded: { [weak self] in self?.sessionEnded(id) },
+            admit: { [weak self] in self?.admit(id) ?? false })
+        sessions[id] = (session, channel)
+        order.append(id)
 
         let (chunks, feed) = AsyncStream<Data?>.makeStream()
         Task {
@@ -162,11 +167,24 @@ public final class HostServer: @unchecked Sendable {
         }
         receiveControl(connection, feed)
 
-        // An unauthenticated connection may not hold the only slot for long.
-        queue.asyncAfter(deadline: .now() + .nanoseconds(Int(handshakeTimeout.components.seconds) * 1_000_000_000
-                                                           + Int(handshakeTimeout.components.attoseconds / 1_000_000_000))) {
+        let timeout = handshakeTimeout.components
+        queue.asyncAfter(deadline: .now() + .nanoseconds(Int(timeout.seconds) * 1_000_000_000 + Int(timeout.attoseconds / 1_000_000_000))) {
             Task { if await !session.isAuthenticated { await session.connectionClosed() } }
         }
+    }
+
+    /// Gives the single client slot to a session that has just proved it knows the key.
+    private func admit(_ id: UUID) -> Bool {
+        queue.sync {
+            guard active == nil, let entry = sessions[id] else { return false }
+            active = (entry.session, entry.channel, id)
+            return true
+        }
+    }
+
+    private func forget(_ id: UUID) {
+        sessions[id] = nil
+        order.removeAll { $0 == id }
     }
 
     private func receiveControl(_ connection: NWConnection, _ feed: AsyncStream<Data?>.Continuation) {
@@ -183,7 +201,9 @@ public final class HostServer: @unchecked Sendable {
 
     private func sessionEnded(_ id: UUID) {
         queue.async { [weak self] in
-            guard let self, let active = self.active, active.id == id else { return }
+            guard let self else { return }
+            self.forget(id)
+            guard let active = self.active, active.id == id else { return }
             self.active = nil
             self.power.release()
             self.onStateChange?(false)

@@ -102,3 +102,31 @@ import RemoteClientCore
     #expect(await eventually { secondStates.all.last == .ended("Başka bir cihaz bağlı") })
     first.disconnect()
 }
+
+@Test func hostThatGoesSilentEndsTheSessionWithLostMessage() async throws {
+    let shared = SharedKey.generate()
+    let host = try SilentHost(shared: shared, port: 47996); defer { host.stop() }
+    try? await Task.sleep(for: .milliseconds(100))
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47996, mediaPort: 47997, idleTimeout: 0.6)
+    client.onState = { states.add($0) }
+    client.connect()
+    #expect(await eventually { states.all.last == .ended("Bağlantı kesildi") })
+    #expect(states.all.contains(.connected))
+}
+
+@Test func releasingHeldInputSendsKeyUpToTheHost() async throws {
+    let shared = SharedKey.generate(); let recorder = KeyRecorder()
+    let server = makeLoopbackServer(shared, port: 47986, sink: recorder)
+    try server.start(); defer { server.stop() }
+    let states = Box<ClientState>()
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, controlPort: 47986, mediaPort: 47987)
+    client.onState = { states.add($0) }
+    client.configure(width: 640, height: 360, fps: 30)
+    client.connect()
+    #expect(await eventually { states.all.contains { if case .streaming = $0 { return true } else { return false } } })
+    client.send(.key(code: 55, down: true, flags: 0x10_0000))
+    client.releaseHeldInput()
+    #expect(await eventually { recorder.ups == [55] })
+    client.disconnect()
+}

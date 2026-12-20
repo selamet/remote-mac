@@ -142,10 +142,11 @@ private func makeServer(_ shared: SharedKey, port: UInt16, timeout: Duration = .
         Issue.record("first session did not answer its ping"); return
     }
 
+    // The newcomer learns the Mac is busy only after proving it knows the key.
     let second = TestPeer(port: 47910)
-    second.send(ControlMessage.hello(version: protocolVersion, clientNonce: Data(count: 32)).encoded())
+    var secondCrypto = try #require(await second.handshake(shared: shared))
     let reply = try #require(await second.next())
-    #expect(try ControlMessage(decoding: reply) == .bye(.busy))
+    #expect(try ControlMessage(decoding: secondCrypto.1.open(reply)) == .bye(.busy))
     #expect(await eventually { second.closed })
 
     first.send(crypto.0.seal(ControlMessage.ping(clientTime: 2).encoded()))
@@ -207,4 +208,47 @@ private func makeServer(_ shared: SharedKey, port: UInt16, timeout: Duration = .
     let guardian = PowerGuard()
     guardian.hold(); guardian.hold(); #expect(guardian.isHolding)
     guardian.release(); guardian.release(); #expect(!guardian.isHolding)
+}
+
+@Test func silentClientIsDroppedAndItsHeldKeysReleased() async {
+    let h = SessionHarness(idleTimeout: .milliseconds(200))
+    await h.handshake()
+    await h.send(.key(code: 55, down: true, flags: 0x10_0000))
+    #expect(await eventually { h.ended.isSet })
+    #expect(h.sink.calls.last == .key(55, false, 0))
+    #expect(h.channel.closed)
+}
+
+@Test func pingsKeepAnIdleSessionAlive() async {
+    let h = SessionHarness(idleTimeout: .milliseconds(300))
+    await h.handshake()
+    for i in 0..<12 {
+        await h.send(.ping(clientTime: UInt64(i)))
+        try? await Task.sleep(for: .milliseconds(60))
+    }
+    #expect(!h.ended.isSet)
+    await h.session.connectionClosed()
+}
+
+@Test func refusedAdmissionSendsBusyOnlyAfterAValidProof() async {
+    let h = SessionHarness(admit: { false })
+    await h.handshake()
+    #expect(h.received() == [.bye(.busy)])
+    #expect(!h.authenticated.isSet); #expect(h.ended.isSet); #expect(h.channel.closed)
+}
+
+@Test func idleStrangersDoNotBlockTheRealClient() async throws {
+    let shared = SharedKey.generate()
+    let server = makeServer(shared, port: 47900)
+    try server.start(); defer { server.stop() }
+    let strangers = (0..<12).map { _ in TestPeer(port: 47900) }
+    try? await Task.sleep(for: .milliseconds(200))
+    let real = TestPeer(port: 47900)
+    var crypto = try #require(await real.handshake(shared: shared))
+    real.send(crypto.0.seal(ControlMessage.ping(clientTime: 9).encoded()))
+    let reply = try #require(await real.next())
+    guard case .pong(clientTime: 9, hostTime: _) = try ControlMessage(decoding: crypto.1.open(reply)) else {
+        Issue.record("the real client was not served"); return
+    }
+    strangers.forEach { $0.cancel() }; real.cancel()
 }

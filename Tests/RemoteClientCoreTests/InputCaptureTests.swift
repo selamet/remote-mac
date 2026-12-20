@@ -58,3 +58,29 @@ private func keyEvent(_ type: NSEvent.EventType, code: UInt16, flags: NSEvent.Mo
     let event = try #require(NSEvent(cgEvent: cg))
     #expect(InputCapture.inputEvent(for: event, at: (0, 0)) == .scroll(dx: -3, dy: 5, phase: 4, momentum: 0))
 }
+
+private let box = CGSize(width: 1000, height: 1000), wide = PixelSize(width: 1920, height: 1080)
+
+@Test func releaseAndDragOutsideThePictureAreClampedToItsEdge() {
+    let up = InputCapture.point(for: .leftMouseUp, location: CGPoint(x: 500, y: 100), viewSize: box, pictureSize: wide)
+    #expect(up?.x == 32768); #expect(up?.y == 0)
+    let drag = InputCapture.point(for: .leftMouseDragged, location: CGPoint(x: -50, y: 2000), viewSize: box, pictureSize: wide)
+    #expect(drag?.x == 0); #expect(drag?.y == 65535)
+}
+
+@Test func moveAndPressOutsideThePictureAreDropped() {
+    #expect(InputCapture.point(for: .mouseMoved, location: CGPoint(x: 500, y: 100), viewSize: box, pictureSize: wide) == nil)
+    #expect(InputCapture.point(for: .leftMouseDown, location: CGPoint(x: 500, y: 100), viewSize: box, pictureSize: wide) == nil)
+    #expect(InputCapture.point(for: .keyDown, location: CGPoint(x: 500, y: 100), viewSize: box, pictureSize: wide) != nil)
+}
+
+@Test func heldInputReleasesEverythingStillDownOnce() {
+    var held = HeldInput()
+    held.note(.key(code: 55, down: true, flags: 0x10_0000))
+    held.note(.key(code: 8, down: true, flags: 0x10_0000))
+    held.note(.key(code: 8, down: false, flags: 0x10_0000))
+    held.note(.button(index: 0, down: true, x: 10, y: 20, clicks: 1))
+    held.note(.ping(clientTime: 1))
+    #expect(held.releaseAll() == [.key(code: 55, down: false, flags: 0), .button(index: 0, down: false, x: 10, y: 20, clicks: 1)])
+    #expect(held.releaseAll().isEmpty)
+}

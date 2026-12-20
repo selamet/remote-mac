@@ -54,6 +54,16 @@ final class ClientModel: ObservableObject {
         view.onInput = { [weak self] in self?.transport?.sendInput($0) }
         view.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
         shortcutTap.onKey = { [weak self] message in self?.transport?.send(message) }
+        // Keys released after focus has moved away never reach this app, so let go of them now.
+        for name in [NSWindow.didResignKeyNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let window = note.object as? NSWindow, window !== self.view.window { return }
+                    self.transport?.releaseHeldInput()
+                }
+            }
+        }
         shortcutTap.isActive = { [weak self] in
             guard let self else { return false }
             return self.screen == .session && self.view.window?.isKeyWindow == true && self.view.window?.firstResponder === self.view

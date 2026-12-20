@@ -38,6 +38,7 @@ public final class ClientTransport: @unchecked Sendable {
     private let controlPort: UInt16
     private let mediaPort: UInt16
     private let connectTimeout: TimeInterval
+    private let idleTimeout: TimeInterval
     private let queue = DispatchQueue(label: "remotemac.client", qos: .userInteractive)
 
     private var phase = Phase.idle
@@ -55,16 +56,20 @@ public final class ClientTransport: @unchecked Sendable {
     private var videoSeen = false
     private var timer: DispatchSourceTimer?
     private var ticks = 0
+    private var lastHeard = DispatchTime.now()
+    private var held = HeldInput()
 
     private let meterLock = NSLock()
     private var meter = LatencyMeter()
 
-    public init(host: String, shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5) {
+    public init(host: String, shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5,
+                idleTimeout: TimeInterval = 5) {
         self.host = host
         self.shared = shared
         self.controlPort = controlPort
         self.mediaPort = mediaPort
         self.connectTimeout = connectTimeout
+        self.idleTimeout = idleTimeout
     }
 
     public var latency: LatencyMeter { meterLock.lock(); defer { meterLock.unlock() }; return meter }
@@ -118,14 +123,31 @@ public final class ClientTransport: @unchecked Sendable {
     public func disconnect() {
         queue.async {
             guard self.phase != .ended else { return }
-            if self.phase == .ready { self.sendSealed(.bye(.userQuit)) }
+            if self.phase == .ready {
+                for message in self.held.releaseAll() { self.sendSealed(message) }
+                self.sendSealed(.bye(.userQuit))
+            }
             self.teardown()
         }
     }
 
     /// Keys and buttons go over the reliable connection.
     public func send(_ message: ControlMessage) {
-        queue.async { if self.phase == .ready { self.sendSealed(message) } }
+        queue.async {
+            guard self.phase == .ready else { return }
+            self.held.note(message)
+            self.sendSealed(message)
+        }
+    }
+
+    /// Releases every key and button this client still holds down on the other Mac. Call when
+    /// the session view loses focus: the releases would otherwise go to the local system only.
+    public func releaseHeldInput() {
+        queue.async {
+            let releases = self.held.releaseAll()
+            guard self.phase == .ready else { return }
+            for message in releases { self.sendSealed(message) }
+        }
     }
 
     /// Pointer moves and scrolling go as datagrams; a late one is worthless.
@@ -164,6 +186,7 @@ public final class ClientTransport: @unchecked Sendable {
                 mediaSealer = keys.sealer(.clientToHost)
                 mediaOpener = keys.opener(.hostToClient)
                 phase = .ready
+                lastHeard = .now()
                 onState?(.connected)
                 sendSealed(.ping(clientTime: Self.now()))
                 startTimer()
@@ -177,6 +200,7 @@ public final class ClientTransport: @unchecked Sendable {
                 if case let .bye(reason)? = try? ControlMessage(decoding: payload) { return finish(Self.message(for: reason)) }
                 return finish(Self.message(for: .protocolError))
             }
+            lastHeard = .now()
             switch message {
             case let .pong(clientTime, hostTime):
                 let now = Self.now()
@@ -251,6 +275,7 @@ public final class ClientTransport: @unchecked Sendable {
         guard let plain = try? mediaOpener?.open(datagram), let (kind, body) = try? MediaPacket.unwrap(plain),
               kind == .video, let packet = try? VideoPacket(decoding: body) else { return }
         videoSeen = true
+        lastHeard = .now()
         for output in reassembler.ingest(packet) {
             switch output {
             case let .frame(frame): onFrame?(frame)
@@ -267,6 +292,10 @@ public final class ClientTransport: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self, self.phase == .ready else { return }
             self.ticks += 1
+            // The host answers a ping every second; a long silence means it is gone, and waiting
+            // for TCP to notice would leave a frozen picture on screen for minutes.
+            let silence = Double(DispatchTime.now().uptimeNanoseconds - self.lastHeard.uptimeNanoseconds) / 1e9
+            if silence > self.idleTimeout { return self.finish(Self.lostMessage) }
             // Until video arrives the announcement may have been lost; after that once a second
             // keeps address translation on the path from forgetting us.
             if self.hostConfirmed, !self.videoSeen || self.ticks % 5 == 0 { self.announce() }

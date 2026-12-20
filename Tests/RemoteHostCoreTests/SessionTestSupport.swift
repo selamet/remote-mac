@@ -58,13 +58,13 @@ final class SessionHarness {
     var controlSealer: PacketSealer!, controlOpener: PacketOpener!, mediaSealer: PacketSealer!, mediaOpener: PacketOpener!
     private var cursor = 0
 
-    init(debounce: Duration = .milliseconds(100)) {
+    init(debounce: Duration = .milliseconds(100), idleTimeout: Duration = .seconds(30), admit: (@Sendable () -> Bool)? = nil) {
         let ended = self.ended, authenticated = self.authenticated
         session = HostSession(shared: shared, frameSource: source, inputSink: sink,
                               displayBounds: CGRect(x: 0, y: 0, width: 1280, height: 720),
                               makeEncoder: { try await VideoEncoder.create(settings: $0, output: $1) },
-                              channel: channel, clock: { 777 }, reconfigureDebounce: debounce,
-                              onAuthenticated: { authenticated.set() }, onEnded: { ended.set() })
+                              channel: channel, clock: { 777 }, reconfigureDebounce: debounce, idleTimeout: idleTimeout,
+                              onAuthenticated: { authenticated.set() }, onEnded: { ended.set() }, admit: admit)
     }
 
     /// Returns false when the host did not answer hello with a valid helloAck.

@@ -83,8 +83,7 @@ public final class VideoDisplayView: NSView {
 
     private func forward(_ event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        let isKey = [.keyDown, .keyUp, .flagsChanged].contains(event.type)
-        guard let n = InputCapture.normalized(point, viewSize: bounds.size, pictureSize: pictureSize) ?? (isKey ? (0, 0) : nil) else { return }
+        guard let n = InputCapture.point(for: event.type, location: point, viewSize: bounds.size, pictureSize: pictureSize) else { return }
         if let message = InputCapture.controlMessage(for: event, at: n) {
             onControl?(message)
         } else if let input = InputCapture.inputEvent(for: event, at: n) {
@@ -110,6 +109,11 @@ public final class VideoDisplayView: NSView {
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self, event.type == .keyDown else { return false }
         forward(event)
+        // AppKit does not deliver keyUp for a key released while Command is down, so the
+        // release is sent right away; otherwise the key would stay down on the other Mac.
+        if !event.isARepeat, let up = InputCapture.controlMessage(for: event, at: (0, 0)), case let .key(code, _, flags) = up {
+            onControl?(.key(code: code, down: false, flags: flags))
+        }
         return true
     }
 }
