@@ -45,31 +45,57 @@ struct WelcomeView: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            VStack(spacing: 22) {
-                Spacer()
-                LogoMark(reveal: logoReveal)
-                    .frame(width: contentShown ? 96 : 170, height: contentShown ? 96 : 170)
-                if contentShown {
-                    VStack(spacing: 22) {
-                        Text("Her yerden\nMac'ine bağlan")
-                            .font(Theme.font(38, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-                        Text("Mac'te Remote Mac Sunucusu'nu açın ve ekrandaki QR kodu tarayın.")
-                            .font(Theme.font(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("QR kodu tara") { model.startScanning() }
-                            .buttonStyle(PillButtonStyle(primary: true))
-                        if let saved = model.saved {
-                            Button("\(saved.name) ile bağlan") { model.connectToSaved() }
-                                .buttonStyle(PillButtonStyle(primary: false))
+            if contentShown {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 10) {
+                        LogoMark().frame(width: 40, height: 40)
+                        Text("Remote Mac").font(Theme.display(16, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
+                    }
+                    .riseIn()
+                    Spacer(minLength: 16)
+                    HeroCard(padding: 20) {
+                        HStack(spacing: 16) {
+                            LogoMark(ticks: Theme.lemon, pill: .white).frame(width: 76, height: 76)
+                            VStack(alignment: .leading, spacing: 9) {
+                                ForEach(["Uçtan uca şifreli", "Arada sunucu yok", "60 kare/sn"], id: \.self) { line in
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.lemon)
+                                        Text(line).font(Theme.font(14, .semibold)).foregroundStyle(.white)
+                                    }
+                                }
+                            }
                         }
                     }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .rotationEffect(.degrees(-4))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .riseIn(delay: 0.24)
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 16)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Eyebrow("Uzaktan masaüstü")
+                        Headline("Her yerden\n", "Mac'ine\nbağlan", size: 44)
+                        Text("Mac'te Remote Mac'i aç, ekrandaki kodu tara. Gerisi kendiliğinden.")
+                            .font(Theme.font(16)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .riseIn(delay: 0.08)
+                    VStack(spacing: 12) {
+                        Button { model.startScanning() } label: { Label("Kodu tara", systemImage: "qrcode.viewfinder") }
+                            .buttonStyle(PillButtonStyle(primary: true, large: true))
+                        if let saved = model.saved {
+                            Button { model.connectToSaved() } label: { Label(saved.name, systemImage: "arrow.right") }
+                                .buttonStyle(PillButtonStyle(primary: false, large: true))
+                                .accessibilityLabel("\(saved.name) ile bağlan")
+                        }
+                    }
+                    .padding(.top, 28)
+                    .riseIn(delay: 0.16)
+                    PoweredBy().frame(maxWidth: .infinity).padding(.top, 18)
                 }
-                Spacer()
+                .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 10)
+            } else {
+                LogoMark(reveal: logoReveal).frame(width: 170, height: 170)
             }
-            .padding(28)
         }
-        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 10) }
         .onAppear(perform: play)
     }
 
@@ -78,7 +104,7 @@ struct WelcomeView: View {
         guard !contentShown else { return }
         withAnimation(.easeInOut(duration: 0.9)) { logoReveal = 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { contentShown = true }
+            withAnimation(.easeOut(duration: 0.25)) { contentShown = true }
         }
     }
 }
@@ -86,6 +112,7 @@ struct WelcomeView: View {
 struct ScanView: View {
     @ObservedObject var model: AppModel
     @State private var wrongCode = false
+    @State private var breathing = false
 
     var body: some View {
         ZStack {
@@ -93,16 +120,27 @@ struct ScanView: View {
                 if !model.scanned(text) { wrongCode = true }
             }
             .ignoresSafeArea()
+            ViewfinderCorners()
+                .stroke(wrongCode ? Theme.blush : Theme.lemon, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                .frame(width: 250, height: 250)
+                .scaleEffect(breathing ? 1.04 : 1)
+                .shadow(color: .black.opacity(0.35), radius: 8)
+                .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { breathing = true } }
+                .accessibilityHidden(true)
             VStack {
-                Text(wrongCode ? "Bu bir Remote Mac kodu değil" : "Mac'teki QR kodu çerçeveye alın")
-                    .font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(wrongCode ? Theme.blush : Theme.statusYellow, in: Capsule())
-                    .padding(.top, 24)
+                HeroCard(padding: 14) {
+                    HStack(spacing: 10) {
+                        LogoMark(ticks: Theme.lemon, pill: .white).frame(width: 26, height: 26)
+                        Text(wrongCode ? "Bu bir Remote Mac kodu değil" : "Mac'teki kodu çerçeveye al")
+                            .font(Theme.font(15, .semibold)).foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 6)
+                }
+                .padding(.top, 20)
                 Spacer()
                 Button("Vazgeç") { model.cancel() }
-                    .buttonStyle(PillButtonStyle(primary: true))
-                    .padding(.bottom, 32)
+                    .buttonStyle(PillButtonStyle(primary: false, large: true))
+                    .padding(.horizontal, 26).padding(.bottom, 24)
             }
         }
     }
@@ -115,15 +153,27 @@ struct ConnectingView: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            VStack(spacing: 20) {
-                TickGauge(progress: turn, thickness: 12) { EmptyView() }
-                    .frame(width: 150, height: 90)
-                    .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { turn = 1 } }
-                Text("Bağlanıyor…").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
-                Text(model.hostName).font(Theme.font(14)).foregroundStyle(Theme.muted)
-                Button("Vazgeç") { model.cancel() }.buttonStyle(PillButtonStyle(primary: false))
+            VStack(spacing: 26) {
+                Spacer()
+                HeroCard(padding: 30) {
+                    VStack(spacing: 20) {
+                        TickGauge(progress: turn, thickness: 13, track: .white.opacity(0.14)) {
+                            PulsingDot(color: Theme.lemon)
+                        }
+                        .frame(width: 170, height: 100)
+                        .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { turn = 1 } }
+                        VStack(spacing: 6) {
+                            Text("Bağlanıyor").font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(.white)
+                            Text(model.hostName).font(Theme.mono(12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                    .frame(width: 230)
+                }
+                .riseIn()
+                Spacer()
+                Button("Vazgeç") { model.cancel() }.buttonStyle(PillButtonStyle(primary: false, large: true))
             }
-            .padding(28)
+            .padding(.horizontal, 26).padding(.bottom, 24)
         }
     }
 }
@@ -172,17 +222,25 @@ struct EndedView: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            SoftCard {
-                VStack(spacing: 16) {
-                    LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 64, height: 64)
-                    Text(reason).font(Theme.font(28, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-                    Text(model.hostName).font(Theme.font(13)).foregroundStyle(Theme.muted)
-                    Button("Yeniden bağlan") { model.reconnect() }.buttonStyle(PillButtonStyle(primary: true))
-                    Button("Vazgeç") { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer()
+                VStack(alignment: .leading, spacing: 14) {
+                    LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 72, height: 72)
+                    Eyebrow("Oturum bitti")
+                    Text(reason).font(Theme.display(34, .bold)).tracking(-1).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(model.hostName).font(Theme.mono(13)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
                 }
-                .frame(maxWidth: 300)
+                .riseIn()
+                VStack(spacing: 12) {
+                    Button { model.reconnect() } label: { Label("Yeniden bağlan", systemImage: "arrow.clockwise") }
+                        .buttonStyle(PillButtonStyle(primary: true, large: true))
+                    Button("Vazgeç") { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false, large: true))
+                }
+                .padding(.top, 28)
+                .riseIn(delay: 0.1)
             }
-            .padding(24)
+            .padding(.horizontal, 26).padding(.bottom, 24)
         }
     }
 }
