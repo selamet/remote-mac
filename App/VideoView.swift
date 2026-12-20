@@ -56,6 +56,13 @@ final class VideoView: UIView {
         addGestureRecognizer(secondary)
         pinch.isEnabled = false
         addGestureRecognizer(pinch)
+        // Three fingers across the screen: the Mac trackpad's desktop gestures, in either mode.
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right, .up, .down] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.numberOfTouchesRequired = 3
+            swipe.direction = direction
+            addGestureRecognizer(swipe)
+        }
         // A mouse or trackpad attached to the device: moving, and scrolling with its wheel.
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
         let wheel = UIPanGestureRecognizer(target: self, action: #selector(scroll(_:)))
@@ -321,6 +328,23 @@ final class VideoView: UIView {
         default:
             break
         }
+    }
+
+    /// iOS would otherwise take three-finger swipes for its own undo and redo.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
+
+    @objc private func swiped(_ swipe: UISwipeGestureRecognizer) {
+        let direction: TrackpadSwipe.Direction
+        switch swipe.direction {
+        case .left: direction = .left
+        case .right: direction = .right
+        case .up: direction = .up
+        default: direction = .down
+        }
+        // Whatever the first finger started is not a click or a drag after all.
+        cancelTrackpadTouch()
+        release(nil)
+        for message in TrackpadSwipe.messages(fingers: 3, direction: direction) { onControl?(message) }
     }
 
     /// Two fingers tapped: the secondary button, at the pointer or where the fingers landed.
