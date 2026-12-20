@@ -91,7 +91,11 @@ struct HostPanel: View {
                 }
 
                 if model.ready, let code = model.pairingCode {
-                    PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 200)
+                    if model.connected {
+                        SessionCard(device: model.connectedDevice ?? "Bir cihaz", since: model.connectedSince ?? Date(), name: code.name, address: code.address, side: 200)
+                    } else {
+                        PairingCard(code: code.string, name: code.name, address: code.address, connected: false, qrSide: 200)
+                    }
                     HStack(spacing: 8) {
                         if model.connected {
                             Button { model.disconnectClient() } label: { Label("Bağlantıyı kes", systemImage: "xmark.circle") }
@@ -250,7 +254,9 @@ struct MainView: View {
                 LogoMark().frame(width: 56, height: 56)
                 Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
                 if model.connected { Headline((model.connectedDevice ?? "Bir cihaz") + "\n", "bağlı", size: 42) } else { Headline("Remote Mac ile\n", "tara, bağlan", size: 42) }
-                Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
+                Text(model.connected
+                     ? "Bu Mac şu an uzaktan kullanılıyor. Oturumu buradan istediğin an bitirebilirsin; aynı cihaz sonra onay beklemeden yeniden bağlanır."
+                     : "Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
                     .font(Theme.font(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 if let problem = model.problem {
                     Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
@@ -279,8 +285,13 @@ struct MainView: View {
             .riseIn()
 
             if let code = model.pairingCode {
-                PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 280)
-                    .riseIn(delay: 0.1)
+                if model.connected {
+                    SessionCard(device: model.connectedDevice ?? "Bir cihaz", since: model.connectedSince ?? Date(), name: code.name, address: code.address, side: 280)
+                        .riseIn(delay: 0.1)
+                } else {
+                    PairingCard(code: code.string, name: code.name, address: code.address, connected: false, qrSide: 280)
+                        .riseIn(delay: 0.1)
+                }
             } else {
                 SoftCard { Text("Anahtar okunamadı").font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink) }
             }

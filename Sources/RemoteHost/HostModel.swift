@@ -32,6 +32,8 @@ final class HostModel: ObservableObject {
     @Published private(set) var history: [ConnectionRecord] = []
     /// The device controlling this Mac right now.
     @Published private(set) var connectedDevice: String?
+    /// When that device got in.
+    @Published private(set) var connectedSince: Date?
     private var runningRecord: UUID?
     /// New devices waiting for an answer, oldest first.
     @Published private(set) var approvals: [ApprovalRequest] = []
@@ -59,6 +61,7 @@ final class HostModel: ObservableObject {
         if let runningRecord { historyStore.end(runningRecord) }
         runningRecord = device.map { historyStore.begin(device: $0) }
         connectedDevice = device?.name
+        connectedSince = device == nil ? nil : Date()
         if let device { announce(device) }
     }
 
