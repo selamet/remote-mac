@@ -50,7 +50,7 @@ struct WelcomeView: View {
                     .frame(width: contentShown ? 96 : 170, height: contentShown ? 96 : 170)
                 if contentShown {
                     VStack(spacing: 22) {
-                        Text("Evdeki Mac'in,\nolduğun yerde")
+                        Text("Her yerden\nMac'ine bağlan")
                             .font(Theme.font(38, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                         Text("Mac'te Remote Mac Sunucusu'nu açın ve ekrandaki QR kodu tarayın.")
                             .font(Theme.font(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
