@@ -1,5 +1,6 @@
 import RemoteClientCore
 import RemoteUI
+import RemoteKit
 import SwiftUI
 
 @main
@@ -219,12 +220,7 @@ struct SessionView: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        QualityMenu(quality: $model.quality) {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                                .frame(width: 38, height: 38)
-                                .background(Color.white.opacity(0.85), in: Circle())
-                        }
-                        modeButton
+                        optionsMenu
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
                         Button { barShown = false } label: {
                             Image(systemName: "chevron.up").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -261,15 +257,23 @@ struct SessionView: View {
         .persistentSystemOverlays(.hidden)
     }
 
-    private var modeButton: some View {
-        Button { model.trackpadMode.toggle() } label: {
-            Image(systemName: model.trackpadMode ? "cursorarrow.motionlines" : "hand.point.up.left")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+    /// Everything that is set once and left alone lives in one menu, so the bar fits a phone held upright.
+    private var optionsMenu: some View {
+        Menu {
+            Toggle(isOn: $model.soundOn) { Label("Mac'in sesi", systemImage: "speaker.wave.2") }
+            Toggle(isOn: $model.trackpadMode) { Label("İzleme dörtgeni kipi", systemImage: "cursorarrow.motionlines") }
+            Picker("Görüntü kalitesi", selection: $model.quality) {
+                ForEach(StreamQuality.allCases, id: \.self) { option in
+                    Text("\(option.title) · \(option.detail)").tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 38, height: 38)
-                .background(model.trackpadMode ? Theme.lemon : Color.white.opacity(0.85), in: Circle())
+                .background(Color.white.opacity(0.85), in: Circle())
         }
-        .accessibilityLabel("İzleme dörtgeni kipi")
-        .accessibilityValue(model.trackpadMode ? "Açık" : "Kapalı")
+        .accessibilityLabel("Oturum seçenekleri")
     }
 
     private var keysButton: some View {

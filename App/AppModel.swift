@@ -37,6 +37,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
+    /// Whether the Mac's sound plays here; remembered between sessions.
+    @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(soundOn, forKey: "audio.enabled")
+            transport?.setAudio(enabled: soundOn)
+            if !soundOn { player.stop() }
+        }
+    }
+    private let player = AudioPlayer()
     /// What the stream favours; remembered, and applied at once during a session.
     @Published var quality = StreamQuality.stored {
         didSet {
@@ -174,6 +183,8 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { UIPasteboard.general.string = text }
         }
         transport.setQuality(quality)
+        transport.setAudio(enabled: soundOn)
+        transport.onAudio = { [player] in player.play($0) }
         transport.onHostStatus = { [weak self, weak transport] status in
             Task { @MainActor in
                 guard let self, let transport, self.transport === transport else { return }
@@ -227,6 +238,7 @@ final class AppModel: ObservableObject {
             // The address in the code may be stale; the name may still work.
             if screen == .connecting || screen == .reconnecting, message == ClientTransport.unreachableMessage, !remainingHosts.isEmpty {
                 transport = nil
+        player.stop()
                 return tryNextHost()
             }
             stop()
@@ -334,6 +346,7 @@ final class AppModel: ObservableObject {
 
     private func stop() {
         transport = nil
+        player.stop()
         statsTimer?.invalidate()
         statsTimer = nil
         framesPerSecond = 0
