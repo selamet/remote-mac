@@ -52,3 +52,24 @@ public enum SystemAction: UInt8, CaseIterable, Sendable {
     case showDesktop = 2
     case notificationCenter = 3
 }
+
+/// An app open on the Mac, as the client's app strip shows it.
+public struct AppInfo: Equatable, Sendable, Identifiable {
+    /// Icons larger than this are left out: the wire's length field is 16 bits.
+    public static let maxIconBytes = 60_000
+
+    public let pid: UInt32
+    public let name: String
+    /// A small PNG, or empty when there is none.
+    public let icon: Data
+    public let isActive: Bool
+
+    public var id: UInt32 { pid }
+
+    public init(pid: UInt32, name: String, icon: Data, isActive: Bool) {
+        self.pid = pid
+        self.name = String(name.prefix(60))
+        self.icon = icon.count <= Self.maxIconBytes ? icon : Data()
+        self.isActive = isActive
+    }
+}

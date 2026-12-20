@@ -122,6 +122,7 @@ public actor HostSession {
     private let statusInterval: Duration
     private var statusTask: Task<Void, Never>?
     private var workWatcher: WorkWatcher
+    private let appLister: AppLister?
     private let onAuthenticated: (@Sendable () -> Void)?
     private let onDevice: (@Sendable (DeviceInfo) -> Void)?
     private var device: DeviceInfo?
@@ -157,7 +158,7 @@ public actor HostSession {
                 pasteboard: TextPasteboard? = nil, clipboardInterval: Duration = .milliseconds(500),
                 focusProbe: FocusProbe? = nil, focusDelays: [Duration] = [.milliseconds(200), .milliseconds(700)],
                 statusSource: HostStatusSource? = nil, statusInterval: Duration = .seconds(2),
-                workWatcher: WorkWatcher = WorkWatcher()) {
+                workWatcher: WorkWatcher = WorkWatcher(), appLister: AppLister? = nil) {
         self.shared = shared
         self.frameSource = frameSource
         self.sink = TrackingInputSink(wrapping: inputSink)
@@ -178,6 +179,7 @@ public actor HostSession {
         self.statusSource = statusSource
         self.statusInterval = statusInterval
         self.workWatcher = workWatcher
+        self.appLister = appLister
         self.onAuthenticated = onAuthenticated
         self.onDevice = onDevice
         self.onEnded = onEnded
@@ -476,6 +478,11 @@ public actor HostSession {
             sink.text(text)
         case let .systemAction(action):
             perform(action)
+        case .requestApps:
+            if let appLister { sendSealed(.apps(appLister.list())) }
+        case let .activateApp(pid):
+            // Only something the list offers can be brought forward.
+            if let appLister, appLister.list().contains(where: { $0.pid == pid }) { appLister.activate(pid: pid) }
         case let .key(code, down, flags):
             sink.key(code: code, down: down, flags: flags)
         case let .button(index, down, x, y, clicks):
@@ -486,7 +493,7 @@ public actor HostSession {
             sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
         case .bye:
             await end(bye: nil)
-        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus, .displays, .workFinished:
+        case .hello, .helloAck, .clientProof, .identify, .approvalPending, .welcome, .streamInfo, .pong, .textFocus, .hostStatus, .displays, .workFinished, .apps:
             await end(bye: .protocolError)
         }
     }

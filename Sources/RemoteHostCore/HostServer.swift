@@ -64,6 +64,7 @@ public final class HostServer: @unchecked Sendable {
     private let pasteboard: TextPasteboard?
     private let focusProbe: FocusProbe?
     private let statusSource: HostStatusSource?
+    private let appLister: AppLister?
     private let queue = DispatchQueue(label: "remotemac.server", qos: .userInteractive)
     private let power = PowerGuard()
 
@@ -92,7 +93,7 @@ public final class HostServer: @unchecked Sendable {
                 handshakeTimeout: Duration = .seconds(5),
                 trusted: TrustedDeviceStore? = nil, approvalTimeout: Duration = .seconds(60),
                 pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil,
-                statusSource: HostStatusSource? = nil) {
+                statusSource: HostStatusSource? = nil, appLister: AppLister? = nil) {
         self.shared = shared
         self.controlPort = controlPort
         self.mediaPort = mediaPort
@@ -105,6 +106,7 @@ public final class HostServer: @unchecked Sendable {
         self.pasteboard = pasteboard
         self.focusProbe = focusProbe
         self.statusSource = statusSource
+        self.appLister = appLister
     }
 
     /// Returns once both ports are listening, or throws (for example when a port is taken).
@@ -209,7 +211,7 @@ public final class HostServer: @unchecked Sendable {
             // Without a store every device that knows the key is let in (used by tests only).
             isTrusted: { [trusted] device in trusted?.contains(device.publicKey) ?? true },
             approve: { [weak self] device, code in await self?.askForApproval(id, device, code) ?? false },
-            approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe, statusSource: statusSource)
+            approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe, statusSource: statusSource, appLister: appLister)
         sessions[id] = (session, channel)
         order.append(id)
 

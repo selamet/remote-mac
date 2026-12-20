@@ -13,6 +13,8 @@ public enum ByeReason: UInt8, Sendable {
 public enum ControlMessage: Equatable, Sendable {
     /// The most one `text` message carries.
     public static let maxTextBytes = 4096
+    /// The most an app list may weigh on the wire.
+    public static let maxAppListBytes = 600_000
 
     case hello(version: UInt16, clientNonce: Data)
     case helloAck(hostNonce: Data, proof: Data)
@@ -40,6 +42,12 @@ public enum ControlMessage: Equatable, Sendable {
     case key(code: UInt16, down: Bool, flags: UInt32)
     /// Text to type as it is, whatever keyboard layout the Mac uses.
     case text(String)
+    /// The client wants to know which apps are open on the Mac.
+    case requestApps
+    /// The Mac's open apps. Host to client.
+    case apps([AppInfo])
+    /// Bring this app to the front.
+    case activateApp(pid: UInt32)
     /// A trackpad gesture's effect, asked for by name.
     case systemAction(SystemAction)
     /// Sent by the Mac after a click: whether keyboard focus is now on a place to type.
@@ -100,6 +108,21 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x23); w.u8(onText ? 1 : 0)
         case let .systemAction(action):
             w.u8(0x24); w.u8(action.rawValue)
+        case .requestApps:
+            w.u8(0x25)
+        case let .apps(list):
+            let shown = list.prefix(255)
+            w.u8(0x26); w.u8(UInt8(shown.count))
+            // Names always fit; icons are sent while the message stays comfortably under the frame limit.
+            var budget = ControlMessage.maxAppListBytes - shown.count * 200
+            for app in shown {
+                let icon = app.icon.count <= budget ? app.icon : Data()
+                budget -= icon.count
+                w.u32(app.pid); w.u8(app.isActive ? 1 : 0)
+                w.lengthPrefixed(Data(app.name.utf8)); w.lengthPrefixed(icon)
+            }
+        case let .activateApp(pid):
+            w.u8(0x27); w.u32(pid)
         case let .button(index, down, x, y, clicks):
             w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
         case let .clipboard(text):
@@ -160,6 +183,16 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x24:
             guard let action = SystemAction(rawValue: try r.u8()) else { throw WireError.invalid("action") }
             self = .systemAction(action)
+        case 0x25: self = .requestApps
+        case 0x26:
+            var list: [AppInfo] = []
+            for _ in 0..<Int(try r.u8()) {
+                let pid = try r.u32(), active = try r.u8() != 0
+                guard let name = String(data: try r.lengthPrefixed(), encoding: .utf8) else { throw WireError.invalid("app name") }
+                list.append(AppInfo(pid: pid, name: name, icon: try r.lengthPrefixed(), isActive: active))
+            }
+            self = .apps(list)
+        case 0x27: self = .activateApp(pid: try r.u32())
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x33: self = .workFinished(seconds: try r.u32())
         case 0x40:

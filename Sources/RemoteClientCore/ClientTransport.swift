@@ -38,6 +38,8 @@ public final class ClientTransport: @unchecked Sendable {
     public var onClipboard: (@Sendable (String) -> Void)?
     /// After a click: whether focus on the Mac is now on a place to type.
     public var onTextFocus: (@Sendable (Bool) -> Void)?
+    /// The Mac's open apps, in answer to `.requestApps`.
+    public var onApps: (@Sendable ([AppInfo]) -> Void)?
     /// A long, heavy job on the Mac has finished; the value is how many seconds it took.
     public var onWorkFinished: (@Sendable (Int) -> Void)?
     /// The Mac's displays and the one being shown; only sent when there is more than one.
@@ -298,6 +300,8 @@ public final class ClientTransport: @unchecked Sendable {
                 onDisplays?(list, selected)
             case let .workFinished(seconds):
                 onWorkFinished?(Int(seconds))
+            case let .apps(list):
+                onApps?(list)
             case let .streamInfo(width, height, _, _):
                 onState?(.streaming(PixelSize(width: Int(width), height: Int(height))))
             case let .bye(reason):

@@ -85,7 +85,7 @@ final class SessionHarness {
     /// `trusted` nil lets every device in; otherwise only those keys are known and the rest wait
     /// for `answer`, which stands in for the person at the Mac.
     init(debounce: Duration = .milliseconds(100), idleTimeout: Duration = .seconds(30), admit: (@Sendable () -> Bool)? = nil,
-         pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil, statusSource: HostStatusSource? = nil, workWatcher: WorkWatcher = WorkWatcher(), device: DeviceKey = DeviceKey(), trusted: [Data]? = nil, answer: (@Sendable () async -> Bool)? = nil, approvalTimeout: Duration = .seconds(60)) {
+         pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil, statusSource: HostStatusSource? = nil, workWatcher: WorkWatcher = WorkWatcher(), appLister: AppLister? = nil, device: DeviceKey = DeviceKey(), trusted: [Data]? = nil, answer: (@Sendable () async -> Bool)? = nil, approvalTimeout: Duration = .seconds(60)) {
         self.device = device
         skipsWelcome = trusted == nil
         let ended = self.ended, authenticated = self.authenticated, asked = self.asked
@@ -99,7 +99,7 @@ final class SessionHarness {
                               approvalTimeout: approvalTimeout,
                               pasteboard: pasteboard, clipboardInterval: .milliseconds(20),
                               focusProbe: focusProbe, focusDelays: [.milliseconds(20), .milliseconds(80)],
-                              statusSource: statusSource, statusInterval: .milliseconds(30), workWatcher: workWatcher)
+                              statusSource: statusSource, statusInterval: .milliseconds(30), workWatcher: workWatcher, appLister: appLister)
     }
 
     /// Returns false when the host did not answer hello with a valid helloAck.
