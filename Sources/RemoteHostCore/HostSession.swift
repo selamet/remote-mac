@@ -122,6 +122,8 @@ public actor HostSession {
     private let statusInterval: Duration
     private var statusTask: Task<Void, Never>?
     private let onAuthenticated: (@Sendable () -> Void)?
+    private let onDevice: (@Sendable (DeviceInfo) -> Void)?
+    private var device: DeviceInfo?
     private let onEnded: (@Sendable () -> Void)?
     private let sender: MediaSender
 
@@ -146,6 +148,7 @@ public actor HostSession {
                 makeEncoder: @escaping EncoderFactory, channel: SessionChannel, clock: @escaping @Sendable () -> UInt64,
                 reconfigureDebounce: Duration = .milliseconds(200), idleTimeout: Duration = .seconds(5),
                 onAuthenticated: (@Sendable () -> Void)? = nil, onEnded: (@Sendable () -> Void)? = nil,
+                onDevice: (@Sendable (DeviceInfo) -> Void)? = nil,
                 admit: (@Sendable () -> Bool)? = nil,
                 isTrusted: (@Sendable (DeviceInfo) -> Bool)? = nil,
                 approve: (@Sendable (DeviceInfo, String) async -> Bool)? = nil,
@@ -173,6 +176,7 @@ public actor HostSession {
         self.statusSource = statusSource
         self.statusInterval = statusInterval
         self.onAuthenticated = onAuthenticated
+        self.onDevice = onDevice
         self.onEnded = onEnded
         self.sender = MediaSender(channel: channel)
         self.lastPoint = CGPoint(x: displayBounds.midX, y: displayBounds.midY)
@@ -217,6 +221,7 @@ public actor HostSession {
                 return await end(bye: .authFailed)
             }
             let device = DeviceInfo(publicKey: publicKey, name: name)
+            self.device = device
             if isTrusted?(device) ?? true { return await enter() }
             guard let approve else { return await end(bye: .denied) }
             state = .awaitingApproval
@@ -259,6 +264,7 @@ public actor HostSession {
         startClipboard()
         startStatus()
         onAuthenticated?()
+        if let device { onDevice?(device) }
         Task { await self.announceDisplays(selected: nil) }
     }
 

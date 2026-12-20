@@ -78,6 +78,8 @@ public final class HostServer: @unchecked Sendable {
 
     /// Called with true once a client has authenticated and false when its session ends.
     public var onStateChange: (@Sendable (Bool) -> Void)?
+    /// The device that was just let in, or nil when its session ended.
+    public var onClientChange: (@Sendable (DeviceInfo?) -> Void)?
     /// A device nobody has approved yet is asking to connect. Answer with `answer(_:allow:)`.
     public var onApprovalRequest: (@Sendable (ApprovalRequest) -> Void)?
     /// The request was answered, timed out, or the device went away.
@@ -202,6 +204,7 @@ public final class HostServer: @unchecked Sendable {
                 self?.onStateChange?(true)
             },
             onEnded: { [weak self] in self?.sessionEnded(id) },
+            onDevice: { [weak self] device in self?.onClientChange?(device) },
             admit: { [weak self] in self?.admit(id) ?? false },
             // Without a store every device that knows the key is let in (used by tests only).
             isTrusted: { [trusted] device in trusted?.contains(device.publicKey) ?? true },
@@ -288,6 +291,7 @@ public final class HostServer: @unchecked Sendable {
             self.active = nil
             self.power.release()
             self.onStateChange?(false)
+            self.onClientChange?(nil)
         }
     }
 

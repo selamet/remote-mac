@@ -244,3 +244,16 @@ final class LoopbackPasteboard: TextPasteboard, @unchecked Sendable {
     #expect(try sound.all.prefix(5).reduce(0) { $0 + (try decoder.decode($1.payload).count) } > 0)
     client.disconnect()
 }
+
+@Test func theServerSaysWhoConnectedAndWhenTheyLeft() async throws {
+    let shared = SharedKey.generate()
+    let server = makeLoopbackServer(shared, port: 47924)
+    let names = Box<String?>()
+    server.onClientChange = { names.add($0?.name) }
+    try server.start(); defer { server.stop() }
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Deneme cihazı", controlPort: 47924, mediaPort: 47925)
+    client.connect()
+    #expect(await eventually { names.all == ["Deneme cihazı"] })
+    client.disconnect()
+    #expect(await eventually { names.all == ["Deneme cihazı", nil] })
+}

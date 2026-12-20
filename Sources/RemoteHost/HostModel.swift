@@ -27,6 +27,11 @@ final class HostModel: ObservableObject {
 
     /// Devices the person at this Mac has allowed; they connect without asking again.
     @Published private(set) var trustedDevices: [TrustedDevice] = []
+    /// Who connected and for how long, newest first.
+    @Published private(set) var history: [ConnectionRecord] = []
+    /// The device controlling this Mac right now.
+    @Published private(set) var connectedDevice: String?
+    private var runningRecord: UUID?
     /// New devices waiting for an answer, oldest first.
     @Published private(set) var approvals: [ApprovalRequest] = []
 
@@ -41,7 +46,28 @@ final class HostModel: ObservableObject {
         return TrustedDeviceStore(url: folder?.appendingPathComponent("trusted-devices.json"))
     }()
 
+    private let historyStore: ConnectionLogStore = {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("RemoteMac", isDirectory: true)
+        return ConnectionLogStore(url: folder?.appendingPathComponent("connections.json"))
+    }()
+
+    func clearHistory() { historyStore.clear() }
+
+    private func clientChanged(_ device: DeviceInfo?) {
+        if let runningRecord { historyStore.end(runningRecord) }
+        runningRecord = device.map { historyStore.begin(device: $0) }
+        connectedDevice = device?.name
+    }
+
     private init() {
+        history = historyStore.all
+        historyStore.onChange = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.history = self.historyStore.all
+            }
+        }
         // Without a bundle (swift run) there is no LSUIElement to keep us out of the Dock.
         NSApplication.shared.setActivationPolicy(.accessory)
         trustedDevices = trustedStore.all
@@ -68,6 +94,9 @@ final class HostModel: ObservableObject {
             }
             server.onApprovalClosed = { [weak self] id in
                 Task { @MainActor in self?.approvalClosed(id) }
+            }
+            server.onClientChange = { [weak self] device in
+                Task { @MainActor in self?.clientChanged(device) }
             }
             server.onStateChange = { [weak self] connected in
                 Task { @MainActor in self?.connected = connected }

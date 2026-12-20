@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import RemoteHostCore
 import RemoteUI
 import SwiftUI
 
@@ -293,6 +294,7 @@ struct SettingsView: View {
     @ObservedObject var model: HostModel
     @State private var confirmingRenewal = false
     @State private var allDevicesShown = false
+    @State private var allHistoryShown = false
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "geliştirme"
@@ -368,6 +370,27 @@ struct SettingsView: View {
                     }
                 }
 
+                section("Bağlantı geçmişi", count: model.history.count) {
+                    if model.history.isEmpty {
+                        row("Henüz bağlantı yok", detail: "Bu Mac'e kimin, ne zaman ve ne kadar süre bağlandığı burada görünür.")
+                    } else {
+                        ForEach(Array(model.history.prefix(allHistoryShown ? model.history.count : 3))) { record in
+                            row(record.deviceName, detail: Self.historyDetail(record))
+                            Divider().opacity(0.4)
+                        }
+                        HStack {
+                            if model.history.count > 3 {
+                                Button(allHistoryShown ? "Daha az göster" : "Tümünü göster (\(model.history.count))") {
+                                    withAnimation(.easeInOut(duration: 0.2)) { allHistoryShown.toggle() }
+                                }
+                            }
+                            Spacer()
+                            Button("Geçmişi temizle") { model.clearHistory() }
+                        }
+                        .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                    }
+                }
+
                 HStack {
                     Text("Sürüm \(version)").font(Theme.mono(11)).foregroundStyle(Theme.muted)
                     Spacer()
@@ -393,6 +416,12 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 14) { content() }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private static func historyDetail(_ record: ConnectionRecord) -> String {
+        let when = record.started.formatted(date: .abbreviated, time: .shortened)
+        if let duration = record.duration { return when + " · " + ConnectionRecord.lengthText(duration) }
+        return when + (record.id == HostModel.shared.history.first?.id && HostModel.shared.connectedDevice != nil ? " · şu an bağlı" : " · süresi bilinmiyor")
     }
 
     private func row(_ title: String, detail: String) -> some View {
