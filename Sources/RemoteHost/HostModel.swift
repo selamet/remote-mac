@@ -121,6 +121,8 @@ final class HostModel: ObservableObject {
                 Task { @MainActor in self?.connected = connected }
             }
             try server.start()
+            // Devices that are not on this network find the Mac here.
+            server.attachRelay(.standard)
             self.server = server
             problem = nil
         } catch is KeyStoreError {

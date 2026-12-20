@@ -120,7 +120,11 @@ final class ClientModel: ObservableObject {
         open()
     }
 
-    private func open() {
+    /// Whether the attempt in progress goes through the relay.
+    private var viaRelay = false
+
+    private func open(viaRelay: Bool = false) {
+        self.viaRelay = viaRelay
         let name = host.trimmingCharacters(in: .whitespaces)
         guard let key = try? SharedKey(displayString: keyText) else {
             formError = "Anahtar eksik ya da hatalı yazılmış"
@@ -138,7 +142,8 @@ final class ClientModel: ObservableObject {
             return
         }
         let transport = ClientTransport(host: name, shared: key, device: device,
-                                        deviceName: Host.current().localizedName ?? "Mac")
+                                        deviceName: Host.current().localizedName ?? "Mac",
+                                        connectTimeout: viaRelay ? 7 : 5, relay: viaRelay ? .standard : nil)
         let view = self.view
         transport.onFrame = { [weak transport] frame in
             guard let sample = pipeline.sample(for: frame) else { return }
@@ -217,6 +222,8 @@ final class ClientModel: ObservableObject {
             view.window?.makeFirstResponder(view)
         case let .ended(message):
             stop()
+            // Not on the same network as the Mac: the relay is the other way to it.
+            if message == ClientTransport.unreachableMessage, !viaRelay { return open(viaRelay: true) }
             // A session that lost the network comes back by itself; anything the Mac decided is final.
             guard let delay = reconnect.nextDelay(afterEnd: message) else {
                 screen = .ended(message)
