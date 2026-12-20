@@ -176,6 +176,14 @@ final class AppModel: ObservableObject {
         connect(to: code)
     }
 
+    /// Drops the remembered Mac; its code has to be scanned again to come back.
+    func forgetSaved() {
+        UserDefaults.standard.removeObject(forKey: Self.nameKey)
+        UserDefaults.standard.removeObject(forKey: Self.addressKey)
+        _ = KeyStore.delete(service: Self.keychainService)
+        saved = nil
+    }
+
     func connectToSaved() {
         if let saved { connect(to: saved) }
     }

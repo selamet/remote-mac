@@ -52,54 +52,7 @@ struct WelcomeView: View {
         ZStack {
             SoftBackground()
             if contentShown {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 10) {
-                        LogoMark().frame(width: 40, height: 40)
-                        Text("Remote Mac").font(Theme.display(16, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
-                    }
-                    .riseIn()
-                    Spacer(minLength: 16)
-                    HeroCard(padding: 20) {
-                        HStack(spacing: 16) {
-                            LogoMark(ticks: Theme.lemon, pill: .white).frame(width: 76, height: 76)
-                            VStack(alignment: .leading, spacing: 9) {
-                                ForEach(["Uçtan uca şifreli", "Arada sunucu yok", "60 kare/sn"], id: \.self) { line in
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.lemon)
-                                        Text(line).font(Theme.font(14, .semibold)).foregroundStyle(.white)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .rotationEffect(.degrees(-4))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .riseIn(delay: 0.24)
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 16)
-                    VStack(alignment: .leading, spacing: 14) {
-                        Eyebrow("Uzaktan masaüstü")
-                        Headline("Her yerden\n", "Mac'ine\nbağlan", size: 44)
-                        Text("Mac'te Remote Mac'i aç, ekrandaki kodu tara. Gerisi kendiliğinden.")
-                            .font(Theme.font(16)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .riseIn(delay: 0.08)
-                    VStack(spacing: 12) {
-                        Button { model.startScanning() } label: { Label("Kodu tara", systemImage: "qrcode.viewfinder") }
-                            .buttonStyle(PillButtonStyle(primary: true, large: true))
-                        if let saved = model.saved {
-                            Button { model.connectToSaved() } label: { Label(saved.name, systemImage: "arrow.right") }
-                                .buttonStyle(PillButtonStyle(primary: false, large: true))
-                                .accessibilityLabel("\(saved.name) ile bağlan")
-                        }
-                    }
-                    .padding(.top, 28)
-                    .riseIn(delay: 0.16)
-                    PoweredBy().frame(maxWidth: .infinity).padding(.top, 18)
-                }
-                .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 10)
-                // On a tablet the content stays a readable column in the middle.
-                .frame(maxWidth: 560).frame(maxWidth: .infinity)
+                HomeView(model: model)
             } else {
                 VStack(spacing: 28) {
                     LogoMark(reveal: logoReveal).frame(width: 170, height: 170)
