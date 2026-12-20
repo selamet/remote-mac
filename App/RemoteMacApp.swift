@@ -247,6 +247,11 @@ struct SessionView: View {
                 }
                 Spacer(minLength: 0)
                 if model.keysShown {
+                    HStack {
+                        Spacer()
+                        PictureGrip { model.video.slide(dy: $0) }
+                    }
+                    .padding(.trailing, 12).padding(.bottom, 6)
                     KeyBar(model: model) { model.setKeys(shown: false) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -321,5 +326,25 @@ struct EndedView: View {
             // On a tablet the content stays a readable column in the middle.
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Drag it up or down to move the picture while the keyboard covers part of it.
+private struct PictureGrip: View {
+    let slide: (CGFloat) -> Void
+    @State private var last: CGFloat = 0
+
+    var body: some View {
+        Image(systemName: "arrow.up.and.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            .frame(width: 44, height: 44)
+            .background(Color.white.opacity(0.85), in: Circle())
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                .onChanged { value in
+                    slide(value.translation.height - last)
+                    last = value.translation.height
+                }
+                .onEnded { _ in last = 0 })
+            .accessibilityLabel("Görüntüyü kaydır")
+            .accessibilityHint("Yukarı ya da aşağı sürükle")
     }
 }

@@ -1,5 +1,6 @@
 import AVFoundation
 import GameController
+import UIKit.UIGestureRecognizerSubclass
 import RemoteClientCore
 import RemoteKit
 import SwiftUI
@@ -56,6 +57,13 @@ final class VideoView: UIView {
         addGestureRecognizer(secondary)
         pinch.isEnabled = false
         addGestureRecognizer(pinch)
+        let fourFingers = FourFingerPinchRecognizer(target: self, action: #selector(fourFingerPinched(_:)))
+        fourFingers.delegate = self
+        addGestureRecognizer(fourFingers)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)),
+                                               name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)),
+                                               name: UIResponder.keyboardWillHideNotification, object: nil)
         // Three fingers across the screen: the Mac trackpad's desktop gestures, in either mode.
         for direction in [UISwipeGestureRecognizer.Direction.left, .right, .up, .down] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
@@ -299,6 +307,37 @@ final class VideoView: UIView {
         }
     }
 
+    // MARK: Covered by the keyboard
+
+    /// Height of whatever sits above the keyboard and also covers the picture (the key bar).
+    var barHeight: CGFloat = 0 { didSet { if barHeight != oldValue { updateCover(animated: true) } } }
+    private var keyboardOverlap: CGFloat = 0
+
+    @objc private func keyboardMoved(_ note: Notification) {
+        guard let window else { return }
+        if note.name == UIResponder.keyboardWillHideNotification {
+            keyboardOverlap = 0
+        } else if let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue {
+            keyboardOverlap = max(0, window.bounds.height - window.convert(frame, from: nil).minY)
+        }
+        updateCover(animated: true)
+    }
+
+    /// The picture slides up just enough to show where the pointer is, and back when the keyboard goes.
+    private func updateCover(animated: Bool) {
+        viewport.setCover(keyboardOverlap + barHeight, viewSize: bounds.size)
+        let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
+        let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
+        viewport.keepVisible(spot, viewSize: bounds.size)
+        if animated { UIView.animate(withDuration: 0.25) { self.applyViewport() } } else { applyViewport() }
+    }
+
+    /// Moves the picture by hand while the keyboard covers part of it.
+    func slide(dy: CGFloat) {
+        viewport.slide(dy: dy, viewSize: bounds.size)
+        applyViewport()
+    }
+
     /// When zoomed in, the picture slides so the pointer stays on screen.
     private func followPointer() {
         let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
@@ -315,7 +354,7 @@ final class VideoView: UIView {
 
     private func resetZoom() {
         viewport = ZoomViewport()
-        applyViewport()
+        updateCover(animated: false)
     }
 
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
@@ -363,8 +402,28 @@ final class VideoView: UIView {
         onControl?(.button(index: 1, down: false, x: n.x, y: n.y, clicks: 1))
     }
 
+    @objc private func fourFingerPinched(_ recognizer: FourFingerPinchRecognizer) {
+        guard recognizer.state == .recognized, let result = recognizer.result else { return }
+        cancelTrackpadTouch()
+        release(nil)
+        onControl?(.systemAction(result == .pinchedIn ? .apps : .showDesktop))
+    }
+
+    /// A two-finger swipe that began at the right edge and is not a scroll.
+    private var edgeSwipe = false
+
     @objc private func scroll(_ pan: UIPanGestureRecognizer) {
         let translation = pan.translation(in: superview)
+        if pan.state == .began, pan.numberOfTouches == 2, let width = superview?.bounds.width {
+            // Both fingers started at the right edge, moving in: the Mac's notification centre.
+            let start = pan.location(in: superview).x - translation.x
+            edgeSwipe = start > width - 70 && translation.x < 0 && abs(translation.x) > abs(translation.y)
+            if edgeSwipe { onControl?(.systemAction(.notificationCenter)) }
+        }
+        if edgeSwipe {
+            if pan.state == .ended || pan.state == .cancelled || pan.state == .failed { edgeSwipe = false }
+            return
+        }
         pan.setTranslation(.zero, in: superview)
         let phase: UInt8
         switch pan.state {
@@ -384,6 +443,7 @@ extension VideoView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gestureRecognizer is UISwipeGestureRecognizer || other is UISwipeGestureRecognizer
+            || gestureRecognizer is FourFingerPinchRecognizer || other is FourFingerPinchRecognizer
     }
 }
 

@@ -73,7 +73,10 @@ final class AppModel: ObservableObject {
     /// The system keyboard is up.
     @Published private(set) var keyboardUp = false
     /// The key bar is on screen.
-    @Published private(set) var keysShown = false
+    @Published private(set) var keysShown = false {
+        // The bar itself covers the bottom of the picture, with or without the keyboard.
+        didSet { video.barHeight = keysShown ? 56 : 0 }
+    }
     /// Open the keyboard by itself when a text field is tapped on the Mac.
     @Published var autoKeyboard: Bool = UserDefaults.standard.object(forKey: AppModel.autoKeyboardKey) as? Bool ?? true {
         didSet {
