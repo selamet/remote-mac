@@ -1,0 +1,13 @@
+services:
+  relay:
+    build: .
+    container_name: remote-mac-relay
+    restart: unless-stopped
+    ports:
+      - "47810:47810/tcp"
+      - "47811:47811/udp"
+    mem_limit: 128m
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
