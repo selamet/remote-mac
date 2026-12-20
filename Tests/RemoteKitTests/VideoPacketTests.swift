@@ -50,3 +50,27 @@ func testFrame(_ n: UInt32, key: Bool, size: Int = 3000) -> EncodedFrame {
     let zero = VideoPacket(frame: 1, index: 0, count: 0, isKeyframe: true, captureTime: 0, payload: Data())
     #expect(r.ingest(zero).isEmpty)
 }
+
+@Test func lostKeyframeIsRequestedAgain() {
+    var r = Reassembler(); var out: [Reassembler.Output] = []
+    for p in Packetizer.packets(for: testFrame(1, key: true), maxPayload: 1000).dropLast() { out += r.ingest(p) }
+    for n in UInt32(2)...70 { for p in Packetizer.packets(for: testFrame(n, key: false), maxPayload: 1000) { out += r.ingest(p) } }
+    #expect(out.filter { $0 == .needKeyframe }.count == 3)
+    #expect(!out.contains { if case .frame = $0 { return true } else { return false } })
+}
+
+@Test func packetOvertakingAcrossFrameBoundaryStillDeliversBothFrames() {
+    let a = testFrame(1, key: true), b = testFrame(2, key: false)
+    let pa = Packetizer.packets(for: a, maxPayload: 1000), pb = Packetizer.packets(for: b, maxPayload: 1000)
+    var r = Reassembler(); var out: [Reassembler.Output] = []
+    for p in [pa[0], pa[1], pb[0], pa[2], pb[1], pb[2]] { out += r.ingest(p) }
+    #expect(out == [.frame(a), .frame(b)])
+}
+
+@Test func completeKeyframeSkipsPastAnIncompleteOlderFrame() {
+    var r = Reassembler(); var out: [Reassembler.Output] = []
+    for p in Packetizer.packets(for: testFrame(1, key: true), maxPayload: 1000) { out += r.ingest(p) }
+    for p in Packetizer.packets(for: testFrame(2, key: false), maxPayload: 1000).dropLast() { out += r.ingest(p) }
+    let k = testFrame(3, key: true); for p in Packetizer.packets(for: k, maxPayload: 1000) { out += r.ingest(p) }
+    #expect(out == [.frame(testFrame(1, key: true)), .frame(k)])
+}

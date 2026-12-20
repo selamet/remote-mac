@@ -61,67 +61,93 @@ public enum Packetizer {
 }
 
 /// Rebuilds frames from packets that may arrive reordered, duplicated or not at all.
-/// Only the newest frame is collected; a delta frame is delivered only right after its predecessor.
+///
+/// Two frames are collected at a time so packets can overtake each other across a frame boundary.
+/// A delta frame is delivered only right after its predecessor; when that chain breaks the
+/// reassembler asks for a keyframe, and asks again if the keyframe itself does not arrive.
 public struct Reassembler {
     public enum Output: Equatable, Sendable {
         case frame(EncodedFrame)
         case needKeyframe
     }
 
-    private var currentFrame: UInt32?
-    private var slots: [Data?] = []
-    private var filled = 0
-    private var currentIsKey = false
-    private var currentCaptureTime: UInt64 = 0
-    /// Highest frame number that was completed or abandoned; older packets are ignored.
+    /// How many frame numbers may be in progress at once.
+    private static let span: UInt32 = 2
+    /// Undeliverable frames tolerated after a keyframe request before asking again.
+    private static let reaskAfter = 30
+
+    private struct Partial {
+        var slots: [Data?]
+        var filled = 0
+        var isKeyframe: Bool
+        var captureTime: UInt64
+        var isComplete: Bool { filled == slots.count }
+    }
+
+    private var frames: [UInt32: Partial] = [:]
+    /// Highest frame number that was delivered or given up on; packets at or below it are ignored.
     private var floor: UInt32?
     private var lastDelivered: UInt32?
     private var askedForKeyframe = false
+    private var droppedSinceAsk = 0
 
     public init() {}
 
     public mutating func ingest(_ p: VideoPacket) -> [Output] {
         guard p.count > 0, p.index < p.count else { return [] }
         if let floor, p.frame <= floor { return [] }
-        if let currentFrame {
-            if p.frame < currentFrame { return [] }
-            if p.frame > currentFrame { begin(p) }
-            else if slots.count != Int(p.count) { return [] }
-        } else {
-            begin(p)
+
+        var partial = frames[p.frame]
+            ?? Partial(slots: Array(repeating: nil, count: Int(p.count)), isKeyframe: p.isKeyframe, captureTime: p.captureTime)
+        guard partial.slots.count == Int(p.count), partial.slots[Int(p.index)] == nil else { return [] }
+        partial.slots[Int(p.index)] = p.payload
+        partial.filled += 1
+        frames[p.frame] = partial
+
+        var out: [Output] = []
+        // Give up on frames that fell too far behind the newest one.
+        while let oldest = frames.keys.min(), let newest = frames.keys.max(), newest - oldest >= Self.span {
+            // A keyframe that was seen but not completed is the one we were waiting for: ask again now.
+            if frames[oldest]?.isKeyframe == true { askedForKeyframe = false }
+            frames[oldest] = nil
+            floor = oldest
+            out += lostFrame()
         }
-        let i = Int(p.index)
-        guard slots[i] == nil else { return [] }
-        slots[i] = p.payload
-        filled += 1
-        guard filled == slots.count else { return [] }
-        return complete()
+        while let oldest = frames.keys.min(), let frame = frames[oldest] {
+            if frame.isComplete {
+                frames[oldest] = nil
+                floor = oldest
+                out += finish(number: oldest, frame)
+            } else if let key = frames.filter({ $0.key > oldest && $0.value.isComplete && $0.value.isKeyframe }).keys.min() {
+                // A complete keyframe makes everything before it irrelevant.
+                for number in frames.keys where number < key { frames[number] = nil }
+                floor = key - 1
+            } else {
+                break
+            }
+        }
+        return out
     }
 
-    private mutating func begin(_ p: VideoPacket) {
-        currentFrame = p.frame
-        slots = Array(repeating: nil, count: Int(p.count))
-        filled = 0
-        currentIsKey = p.isKeyframe
-        currentCaptureTime = p.captureTime
-    }
-
-    private mutating func complete() -> [Output] {
-        guard let number = currentFrame else { return [] }
-        let isKey = currentIsKey
-        var data = Data()
-        for slot in slots { if let slot { data.append(slot) } }
-        currentFrame = nil; slots = []; filled = 0
-        floor = number
-
+    private mutating func finish(number: UInt32, _ frame: Partial) -> [Output] {
         let followsDelivered = lastDelivered.map { $0 &+ 1 == number } ?? false
-        if isKey || followsDelivered {
-            lastDelivered = number
-            if isKey { askedForKeyframe = false }
-            return [.frame(EncodedFrame(number: number, isKeyframe: isKey, captureTime: currentCaptureTime, data: data))]
+        guard frame.isKeyframe || followsDelivered else { return lostFrame() }
+        lastDelivered = number
+        if frame.isKeyframe { askedForKeyframe = false; droppedSinceAsk = 0 }
+        var data = Data()
+        for slot in frame.slots { if let slot { data.append(slot) } }
+        return [.frame(EncodedFrame(number: number, isKeyframe: frame.isKeyframe, captureTime: frame.captureTime, data: data))]
+    }
+
+    private mutating func lostFrame() -> [Output] {
+        if !askedForKeyframe {
+            askedForKeyframe = true
+            droppedSinceAsk = 0
+            return [.needKeyframe]
         }
-        if askedForKeyframe { return [] }
-        askedForKeyframe = true
+        droppedSinceAsk += 1
+        guard droppedSinceAsk >= Self.reaskAfter else { return [] }
+        droppedSinceAsk = 0
         return [.needKeyframe]
     }
 }
