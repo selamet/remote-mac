@@ -1,0 +1,77 @@
+import Foundation
+
+public let protocolVersion: UInt16 = 1
+
+/// Why a session ended; carried by `ControlMessage.bye`.
+public enum ByeReason: UInt8, Sendable {
+    case userQuit = 0, busy = 1, captureStopped = 2, authFailed = 3, protocolError = 4
+}
+
+/// Messages on the reliable control channel. The first byte is the message type.
+public enum ControlMessage: Equatable, Sendable {
+    case hello(version: UInt16, clientNonce: Data)
+    case helloAck(hostNonce: Data, proof: Data)
+    case clientProof(Data)
+    case configure(width: UInt16, height: UInt16, fps: UInt8)
+    case streamInfo(width: UInt16, height: UInt16, displayWidth: UInt16, displayHeight: UInt16)
+    case requestKeyframe
+    /// macOS virtual key code and the low 32 bits of `CGEventFlags`.
+    case key(code: UInt16, down: Bool, flags: UInt32)
+    /// Pointer position is normalized 0…65535 across the streamed picture.
+    case button(index: UInt8, down: Bool, x: UInt16, y: UInt16, clicks: UInt8)
+    /// Nanoseconds on the client's monotonic clock.
+    case ping(clientTime: UInt64)
+    case pong(clientTime: UInt64, hostTime: UInt64)
+    case bye(ByeReason)
+
+    public func encoded() -> Data {
+        var w = ByteWriter()
+        switch self {
+        case let .hello(version, clientNonce):
+            w.u8(0x01); w.u16(version); w.lengthPrefixed(clientNonce)
+        case let .helloAck(hostNonce, proof):
+            w.u8(0x02); w.lengthPrefixed(hostNonce); w.lengthPrefixed(proof)
+        case let .clientProof(proof):
+            w.u8(0x03); w.lengthPrefixed(proof)
+        case let .configure(width, height, fps):
+            w.u8(0x10); w.u16(width); w.u16(height); w.u8(fps)
+        case let .streamInfo(width, height, displayWidth, displayHeight):
+            w.u8(0x11); w.u16(width); w.u16(height); w.u16(displayWidth); w.u16(displayHeight)
+        case .requestKeyframe:
+            w.u8(0x12)
+        case let .key(code, down, flags):
+            w.u8(0x20); w.u16(code); w.u8(down ? 1 : 0); w.u32(flags)
+        case let .button(index, down, x, y, clicks):
+            w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
+        case let .ping(clientTime):
+            w.u8(0x30); w.u64(clientTime)
+        case let .pong(clientTime, hostTime):
+            w.u8(0x31); w.u64(clientTime); w.u64(hostTime)
+        case let .bye(reason):
+            w.u8(0x3F); w.u8(reason.rawValue)
+        }
+        return w.data
+    }
+
+    public init(decoding data: Data) throws {
+        var r = ByteReader(data)
+        switch try r.u8() {
+        case 0x01: self = .hello(version: try r.u16(), clientNonce: try r.lengthPrefixed())
+        case 0x02: self = .helloAck(hostNonce: try r.lengthPrefixed(), proof: try r.lengthPrefixed())
+        case 0x03: self = .clientProof(try r.lengthPrefixed())
+        case 0x10: self = .configure(width: try r.u16(), height: try r.u16(), fps: try r.u8())
+        case 0x11:
+            self = .streamInfo(width: try r.u16(), height: try r.u16(), displayWidth: try r.u16(), displayHeight: try r.u16())
+        case 0x12: self = .requestKeyframe
+        case 0x20: self = .key(code: try r.u16(), down: try r.u8() != 0, flags: try r.u32())
+        case 0x21:
+            self = .button(index: try r.u8(), down: try r.u8() != 0, x: try r.u16(), y: try r.u16(), clicks: try r.u8())
+        case 0x30: self = .ping(clientTime: try r.u64())
+        case 0x31: self = .pong(clientTime: try r.u64(), hostTime: try r.u64())
+        case 0x3F:
+            guard let reason = ByeReason(rawValue: try r.u8()) else { throw WireError.invalid("reason") }
+            self = .bye(reason)
+        default: throw WireError.invalid("type")
+        }
+    }
+}
