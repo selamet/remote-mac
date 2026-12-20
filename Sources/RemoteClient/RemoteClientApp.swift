@@ -48,23 +48,25 @@ struct ConnectView: View {
             HStack(spacing: 48) {
                 VStack(alignment: .leading, spacing: 18) {
                     LogoMark().frame(width: 84, height: 84)
-                    Text("Her yerden\nMac'ine bağlan").font(Theme.font(44, .light)).foregroundStyle(Theme.ink)
+                    Eyebrow("Uzaktan masaüstü")
+                    Headline("Her yerden\n", "Mac'ine bağlan", size: 42)
                     Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır.")
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
                 }
-                .frame(maxWidth: 380, alignment: .leading)
+                .frame(maxWidth: 420, alignment: .leading)
+                .riseIn()
 
                 SoftCard {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Bağlan").font(Theme.font(26, .light)).foregroundStyle(Theme.ink)
+                        Text("Bağlan").font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(Theme.ink)
                         field("Mac'in adı ya da adresi", text: $model.host, prompt: "mac-mini.local")
                         field("Anahtar", text: $model.keyText, prompt: "Diğer Mac'te “Anahtarı göster”")
                         if let error = model.formError {
                             Text(error).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                         }
                         HStack {
-                            Button(busy ? "Bağlanıyor…" : "Bağlan") { model.connect() }
+                            Button { model.connect() } label: { Label(busy ? "Bağlanıyor…" : "Bağlan", systemImage: "arrow.right") }
                                 .buttonStyle(PillButtonStyle(primary: true))
                                 .disabled(busy || !model.canConnect)
                                 .keyboardShortcut(.defaultAction)
@@ -75,6 +77,7 @@ struct ConnectView: View {
                     }
                     .frame(width: 320)
                 }
+                .riseIn(delay: 0.1)
             }
             .padding(40)
         }
@@ -117,7 +120,7 @@ struct SessionView: View {
                 Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(SoftBackground())
+            .background(SoftBackground(motif: false))
 
             VideoSurface(view: model.view).background(Color.black)
 
@@ -153,7 +156,7 @@ struct EndedView: View {
             SoftCard {
                 VStack(spacing: 16) {
                     LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 64, height: 64)
-                    Text(reason).font(Theme.font(30, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                    Text(reason).font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                     Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
                     HStack(spacing: 8) {
                         Button("Yeniden bağlan") { model.connect() }

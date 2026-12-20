@@ -59,9 +59,8 @@ struct HostPanel: View {
             VStack(spacing: 14) {
                 HStack(spacing: 10) {
                     LogoMark().frame(width: 34, height: 34)
-                    Text("Remote Mac").font(Theme.font(20, .medium)).foregroundStyle(Theme.ink)
+                    Text("Remote Mac").font(Theme.display(17, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
                     Spacer()
-                    if model.ready { StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected) }
                 }
 
                 if let problem = model.problem {
@@ -72,14 +71,7 @@ struct HostPanel: View {
                 }
 
                 if model.ready, let code = model.pairingCode {
-                    SoftCard(padding: 16) {
-                        VStack(spacing: 10) {
-                            StyledQRCode(code.string).frame(width: 210, height: 210)
-                            Text(model.connected ? "Bir cihaz bağlı" : "Remote Mac ile tara")
-                                .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
+                    PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected, qrSide: 200)
                     Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
                         Text("Girişte başlat").font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
                     }
@@ -95,12 +87,13 @@ struct HostPanel: View {
                             }
                         }
                         Spacer()
-                        Button("Çıkış") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle(primary: false))
+                        Button("Çıkış") { NSApp.terminate(nil) }
+                            .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.muted)
                     }
                 } else {
                     SoftCard(padding: 18) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Kurulum yarım kaldı").font(Theme.font(16, .semibold)).foregroundStyle(Theme.ink)
+                            Text("Kurulum yarım kaldı").font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
                             Text("İki izin tamamlanınca bu Mac bağlanmaya hazır olacak.")
                                 .font(Theme.font(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                             CheckRow("Ekran Kaydı", done: model.screenRecordingGranted)
@@ -117,7 +110,7 @@ struct HostPanel: View {
             }
             .padding(18)
         }
-        .frame(width: 320)
+        .frame(width: 340)
         .onAppear { model.refresh() }
     }
 }
@@ -137,9 +130,8 @@ struct MainView: View {
         ZStack {
             SoftBackground()
             VStack(spacing: 18) {
-                if model.ready || !contentShown {
-                    LogoMark(reveal: logoReveal)
-                        .frame(width: contentShown ? 56 : 150, height: contentShown ? 56 : 150)
+                if !contentShown {
+                    LogoMark(reveal: logoReveal).frame(width: 150, height: 150)
                 }
                 if contentShown {
                     Group {
@@ -153,7 +145,7 @@ struct MainView: View {
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: grantedCount)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         }
-        .frame(width: 440, height: 720)
+        .frame(width: 440, height: 740)
         .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 14) }
         .onAppear(perform: play)
     }
@@ -197,8 +189,10 @@ struct MainView: View {
 
     private func step(symbol: String, title: String, body: String, note: String?, action: String, perform: @escaping () -> Void) -> some View {
         VStack(spacing: 16) {
-            StepBadge(symbol: symbol).frame(width: 84, height: 84)
-            Text(title).font(Theme.font(30, .light)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            StepBadge(symbol: symbol).frame(width: 96, height: 96).riseIn()
+            Eyebrow("Kurulum · \(grantedCount) / 2")
+            Text(title).font(Theme.display(26, .bold)).tracking(-0.8).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             SoftCard(padding: 22) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(body).font(Theme.font(15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
@@ -218,37 +212,40 @@ struct MainView: View {
 
     @ViewBuilder
     private var pairing: some View {
-        Text(model.connected ? "Bağlısın" : "Remote Mac ile tara").font(Theme.font(28, .light)).foregroundStyle(Theme.ink)
+        VStack(spacing: 8) {
+            Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
+            if model.connected { Headline("Bir cihaz ", "bağlı", size: 28) } else { Headline("Remote Mac ile ", "tara", size: 28) }
+        }
+        .riseIn()
         if let problem = model.problem {
             Text(problem).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Theme.blush, in: Capsule())
         }
         if let code = model.pairingCode {
-            SoftCard(padding: 18) {
-                StyledQRCode(code.string).frame(width: 280, height: 280)
-            }
-            Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Başka bir Mac'ten bağlanacaksan anahtarı kopyala.")
-                .font(Theme.font(13)).foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                StatusPill(model.connected ? "Bağlı" : "Bekliyor", active: model.connected)
-                Button(copied ? "Kopyalandı" : "Anahtarı kopyala") {
+            PairingCard(code: code.string, name: code.name, address: code.address, connected: model.connected)
+                .riseIn(delay: 0.08)
+            HStack(spacing: 10) {
+                if let url = code.url {
+                    ShareLink(item: url, subject: Text("Remote Mac bağlantısı")) { Label("Paylaş", systemImage: "square.and.arrow.up") }
+                        .buttonStyle(PillButtonStyle(primary: true))
+                }
+                Button {
                     model.copyKey()
                     copied = true
+                } label: {
+                    Label(copied ? "Kopyalandı" : "Anahtarı kopyala", systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
-                .buttonStyle(PillButtonStyle(primary: true))
-                if let url = code.url {
-                    ShareLink(item: url, subject: Text("Remote Mac bağlantısı")) { Text("Paylaş") }
-                        .buttonStyle(PillButtonStyle(primary: false))
-                }
+                .buttonStyle(PillButtonStyle(primary: false))
             }
-            Text("Bu kodu ya da bağlantıyı alan herkes bu Mac'i kullanabilir; yalnızca kendi cihazlarınla paylaş.")
-                .font(Theme.font(11)).foregroundStyle(Theme.muted)
+            .riseIn(delay: 0.16)
+            Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
+                .font(Theme.font(12)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button("QR'ı yenile") { confirmingRenewal = true }
+                .riseIn(delay: 0.22)
+            Button { confirmingRenewal = true } label: { Label("QR'ı yenile", systemImage: "arrow.triangle.2.circlepath") }
                 .buttonStyle(.plain)
-                .font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink).underline()
+                .font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                 .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
                     Button("Yenile", role: .destructive) {
                         copied = false

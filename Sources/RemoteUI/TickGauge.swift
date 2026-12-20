@@ -31,9 +31,12 @@ struct StadiumOutline: Shape {
 public struct TickGauge<Label: View>: View {
     private let progress: Double
     private let thickness: CGFloat
+    private let track: Color
     private let label: Label
 
-    public init(progress: Double, thickness: CGFloat = 14, @ViewBuilder label: () -> Label) {
+    /// `track` is the color of the unlit ticks; pass a light one on a dark card.
+    public init(progress: Double, thickness: CGFloat = 14, track: Color = Theme.ink.opacity(0.13), @ViewBuilder label: () -> Label) {
+        self.track = track
         self.progress = min(max(progress, 0), 1)
         self.thickness = thickness
         self.label = label()
@@ -42,7 +45,7 @@ public struct TickGauge<Label: View>: View {
     public var body: some View {
         let style = StrokeStyle(lineWidth: thickness, dash: [thickness * 0.18, thickness * 0.24])
         ZStack {
-            StadiumOutline().stroke(Theme.ink.opacity(0.13), style: style)
+            StadiumOutline().stroke(track, style: style)
             StadiumOutline().trim(from: 0, to: progress).stroke(Theme.teal, style: style)
             label
         }
