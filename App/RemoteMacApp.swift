@@ -202,9 +202,14 @@ struct SessionView: View {
                         Chip(String(model.framesPerSecond) + " kare/sn")
                             .background(Color.white.opacity(0.85), in: Capsule())
                         Spacer()
+                        modeButton
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
-                        Button("Gizle") { barShown = false }.buttonStyle(PillButtonStyle(primary: false))
-                            .background(Color.white.opacity(0.85), in: Capsule())
+                        Button { barShown = false } label: {
+                            Image(systemName: "chevron.up").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 38, height: 38)
+                        }
+                        .background(Color.white.opacity(0.85), in: Circle())
+                        .accessibilityLabel("Çubuğu gizle")
                         Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
                     }
                     .padding(.horizontal, 12).padding(.top, 8)
@@ -231,6 +236,17 @@ struct SessionView: View {
         .animation(.easeInOut(duration: 0.2), value: model.keysShown)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+    }
+
+    private var modeButton: some View {
+        Button { model.trackpadMode.toggle() } label: {
+            Image(systemName: model.trackpadMode ? "cursorarrow.motionlines" : "hand.point.up.left")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 38, height: 38)
+                .background(model.trackpadMode ? Theme.lemon : Color.white.opacity(0.85), in: Circle())
+        }
+        .accessibilityLabel("İzleme dörtgeni kipi")
+        .accessibilityValue(model.trackpadMode ? "Açık" : "Kapalı")
     }
 
     private var keysButton: some View {

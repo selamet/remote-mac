@@ -30,6 +30,7 @@ final class AppModel: ObservableObject {
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
     private static let autoKeyboardKey = "keyboard.auto"
+    private static let trackpadKey = "pointer.trackpad"
 
     @Published private(set) var screen = Screen.welcome
     @Published private(set) var saved: PairingCode?
@@ -47,9 +48,17 @@ final class AppModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(autoKeyboard, forKey: Self.autoKeyboardKey)
             keyboardRule.enabled = autoKeyboard
+        video.trackpad = trackpadMode
         }
     }
     private var keyboardRule = KeyboardAutoShow()
+    /// The finger steers the pointer like a trackpad instead of touching the screen directly.
+    @Published var trackpadMode: Bool = UserDefaults.standard.bool(forKey: AppModel.trackpadKey) {
+        didSet {
+            UserDefaults.standard.set(trackpadMode, forKey: Self.trackpadKey)
+            video.trackpad = trackpadMode
+        }
+    }
 
     let video = VideoView()
     private var transport: ClientTransport?

@@ -23,6 +23,24 @@ final class VideoView: UIView {
     private var pressed: (x: UInt16, y: UInt16)?
     private var lastScrollPoint: CGPoint?
 
+    /// Trackpad mode: the finger steers the pointer from where it is instead of jumping to the touch.
+    var trackpad = false {
+        didSet {
+            guard trackpad != oldValue else { return }
+            // Whatever the old mode was holding down is let go.
+            cancelTrackpadTouch()
+            release(nil)
+            pinch.isEnabled = trackpad
+            if !trackpad { resetZoom() }
+        }
+    }
+    private var pointer = TrackpadPointer()
+    private var gesture = TrackpadGesture()
+    private var viewport = ZoomViewport()
+    private var tracking = false
+    private var pinchStartScale: CGFloat = 1
+    private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         displayLayer.videoGravity = .resizeAspect
@@ -32,6 +50,11 @@ final class VideoView: UIView {
         pan.minimumNumberOfTouches = 2
         pan.maximumNumberOfTouches = 2
         addGestureRecognizer(pan)
+        let secondary = UITapGestureRecognizer(target: self, action: #selector(secondaryTap(_:)))
+        secondary.numberOfTouchesRequired = 2
+        addGestureRecognizer(secondary)
+        pinch.isEnabled = false
+        addGestureRecognizer(pinch)
     }
 
     @available(*, unavailable)
@@ -57,6 +80,8 @@ final class VideoView: UIView {
         super.layoutSubviews()
         let size = pixelSize
         guard window != nil, size.width > 0, size.height > 0, size != lastReported else { return }
+        // A new shape (rotation) makes the old zoom offsets meaningless.
+        if viewport.scale > 1 { resetZoom() }
         lastReported = size
         onPixelSizeChange?(size)
     }
@@ -103,20 +128,45 @@ final class VideoView: UIView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard pressed == nil, event?.allTouches?.count == 1, let touch = touches.first, let n = point(touch, clamp: false) else { return }
+        guard let touch = touches.first else { return }
+        if trackpad {
+            guard event?.allTouches?.count == 1 else { return cancelTrackpadTouch() }
+            tracking = true
+            gesture.began(at: touch.location(in: superview), time: touch.timestamp)
+            return
+        }
+        guard pressed == nil, event?.allTouches?.count == 1, let n = point(touch, clamp: false) else { return }
         pressed = n
+        pointer.place(x: n.x, y: n.y)
         onInput?(.pointer(x: n.x, y: n.y))
         onControl?(.button(index: 0, down: true, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch.tapCount, 1))))
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard pressed != nil, let touch = touches.first, let n = point(touch, clamp: true) else { return }
+        guard let touch = touches.first else { return }
+        if trackpad {
+            guard tracking else { return }
+            perform(gesture.moved(to: touch.location(in: superview), time: touch.timestamp))
+            return
+        }
+        guard pressed != nil, let n = point(touch, clamp: true) else { return }
         pressed = n
+        pointer.place(x: n.x, y: n.y)
         onInput?(.pointer(x: n.x, y: n.y))
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { release(touches.first) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { release(touches.first) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if trackpad, tracking, let touch = touches.first {
+            tracking = false
+            perform(gesture.ended(time: touch.timestamp))
+        }
+        release(touches.first)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        cancelTrackpadTouch()
+        release(touches.first)
+    }
 
     /// The button always comes back up, wherever the finger left the glass.
     private func release(_ touch: UITouch?) {
@@ -126,9 +176,86 @@ final class VideoView: UIView {
         onControl?(.button(index: 0, down: false, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch?.tapCount ?? 1, 1))))
     }
 
+    // MARK: Touch as trackpad
+
+    private func cancelTrackpadTouch() {
+        guard tracking else { return }
+        tracking = false
+        perform(gesture.cancelled())
+    }
+
+    private func perform(_ actions: [TrackpadGesture.Action]) {
+        for action in actions {
+            switch action {
+            case let .move(dx, dy):
+                let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
+                let n = pointer.move(dx: dx, dy: dy, pictureSize: picture.size, zoom: viewport.scale)
+                onInput?(.pointer(x: n.x, y: n.y))
+                followPointer()
+            case let .click(count):
+                let n = pointer.normalized
+                onControl?(.button(index: 0, down: true, x: n.x, y: n.y, clicks: count))
+                onControl?(.button(index: 0, down: false, x: n.x, y: n.y, clicks: count))
+            case .dragBegan:
+                let n = pointer.normalized
+                onControl?(.button(index: 0, down: true, x: n.x, y: n.y, clicks: 1))
+            case .dragEnded:
+                let n = pointer.normalized
+                onControl?(.button(index: 0, down: false, x: n.x, y: n.y, clicks: 1))
+            }
+        }
+    }
+
+    /// When zoomed in, the picture slides so the pointer stays on screen.
+    private func followPointer() {
+        let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
+        let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
+        viewport.keepVisible(spot, viewSize: bounds.size)
+        applyViewport()
+    }
+
+    private func applyViewport() {
+        // Scale about the centre first, then shift.
+        transform = CGAffineTransform(translationX: viewport.offset.width, y: viewport.offset.height)
+            .scaledBy(x: viewport.scale, y: viewport.scale)
+    }
+
+    private func resetZoom() {
+        viewport = ZoomViewport()
+        applyViewport()
+    }
+
+    @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+        switch pinch.state {
+        case .began:
+            cancelTrackpadTouch()
+            pinchStartScale = viewport.scale
+        case .changed:
+            viewport.setScale(pinchStartScale * pinch.scale, viewSize: bounds.size)
+            followPointer()
+        default:
+            break
+        }
+    }
+
+    /// Two fingers tapped: the secondary button, at the pointer or where the fingers landed.
+    @objc private func secondaryTap(_ tap: UITapGestureRecognizer) {
+        let n: (x: UInt16, y: UInt16)
+        if trackpad {
+            n = pointer.normalized
+        } else {
+            guard let touched = InputCapture.normalized(tap.location(in: self), viewSize: bounds.size, pictureSize: pictureSize) else { return }
+            n = touched
+            pointer.place(x: n.x, y: n.y)
+            onInput?(.pointer(x: n.x, y: n.y))
+        }
+        onControl?(.button(index: 1, down: true, x: n.x, y: n.y, clicks: 1))
+        onControl?(.button(index: 1, down: false, x: n.x, y: n.y, clicks: 1))
+    }
+
     @objc private func scroll(_ pan: UIPanGestureRecognizer) {
-        let translation = pan.translation(in: self)
-        pan.setTranslation(.zero, in: self)
+        let translation = pan.translation(in: superview)
+        pan.setTranslation(.zero, in: superview)
         let phase: UInt8
         switch pan.state {
         case .began: phase = 1
