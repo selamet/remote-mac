@@ -1,0 +1,166 @@
+import CoreGraphics
+import Foundation
+import RemoteKit
+
+public extension InputCapture {
+    /// Where the picture sits inside the view when it is fitted without cropping.
+    static func pictureRect(viewSize: CGSize, pictureSize: PixelSize) -> CGRect {
+        guard viewSize.width > 0, viewSize.height > 0, pictureSize.width > 0, pictureSize.height > 0 else { return .zero }
+        let scale = min(viewSize.width / CGFloat(pictureSize.width), viewSize.height / CGFloat(pictureSize.height))
+        let width = CGFloat(pictureSize.width) * scale, height = CGFloat(pictureSize.height) * scale
+        return CGRect(x: (viewSize.width - width) / 2, y: (viewSize.height - height) / 2, width: width, height: height)
+    }
+}
+
+/// The Mac's pointer, steered like a trackpad: the finger moves it from where it is instead of
+/// jumping to where the finger lands.
+public struct TrackpadPointer: Sendable {
+    /// Position as a share of the picture, 0…1.
+    public private(set) var x = 0.5
+    public private(set) var y = 0.5
+
+    public init() {}
+
+    public var normalized: (x: UInt16, y: UInt16) {
+        (UInt16((x * 65535).rounded()), UInt16((y * 65535).rounded()))
+    }
+
+    /// Start from where a direct touch last put the pointer.
+    public mutating func place(x: UInt16, y: UInt16) {
+        self.x = Double(x) / 65535
+        self.y = Double(y) / 65535
+    }
+
+    /// Moves by a finger delta in points. `pictureSize` is the picture's size on screen in points
+    /// before zoom; zooming in makes the same finger movement finer.
+    @discardableResult
+    public mutating func move(dx: CGFloat, dy: CGFloat, pictureSize: CGSize, zoom: CGFloat) -> (x: UInt16, y: UInt16) {
+        guard pictureSize.width > 0, pictureSize.height > 0, zoom > 0 else { return normalized }
+        let gain = Self.gain(forDistance: hypot(dx, dy))
+        x = min(max(x + Double(dx * gain / (pictureSize.width * zoom)), 0), 1)
+        y = min(max(y + Double(dy * gain / (pictureSize.height * zoom)), 0), 1)
+        return normalized
+    }
+
+    /// Slow movement is exact; a quick flick crosses the screen without lifting the finger twice.
+    static func gain(forDistance distance: CGFloat) -> CGFloat {
+        1 + min(max(distance - 2, 0) / 8, 2.5)
+    }
+}
+
+/// Reads one finger on a trackpad surface: a quick touch is a click, a second one right after is
+/// a double click, and a tap followed at once by a drag holds the button down while dragging.
+public struct TrackpadGesture: Sendable {
+    public enum Action: Equatable, Sendable {
+        case move(dx: CGFloat, dy: CGFloat)
+        case click(count: UInt8)
+        case dragBegan
+        case dragEnded
+    }
+
+    private let tapTime: TimeInterval
+    private let tapGap: TimeInterval
+    private let slop: CGFloat
+
+    private var start = CGPoint.zero
+    private var last = CGPoint.zero
+    private var startTime: TimeInterval = 0
+    private var moved = false
+    private var dragging = false
+    private var followsTap = false
+    private var lastTap: (time: TimeInterval, count: UInt8)?
+
+    public init(tapTime: TimeInterval = 0.25, tapGap: TimeInterval = 0.3, slop: CGFloat = 8) {
+        self.tapTime = tapTime
+        self.tapGap = tapGap
+        self.slop = slop
+    }
+
+    public mutating func began(at point: CGPoint, time: TimeInterval) {
+        start = point
+        last = point
+        startTime = time
+        moved = false
+        dragging = false
+        if let tap = lastTap, time - tap.time <= tapGap {
+            followsTap = true
+        } else {
+            followsTap = false
+            lastTap = nil
+        }
+    }
+
+    public mutating func moved(to point: CGPoint, time: TimeInterval) -> [Action] {
+        if !moved {
+            guard hypot(point.x - start.x, point.y - start.y) >= slop else { return [] }
+            // Movement counts from here, so the pointer does not jump by the slack.
+            moved = true
+            last = point
+            guard followsTap else { return [] }
+            dragging = true
+            return [.dragBegan]
+        }
+        let action = Action.move(dx: point.x - last.x, dy: point.y - last.y)
+        last = point
+        return [action]
+    }
+
+    public mutating func ended(time: TimeInterval) -> [Action] {
+        if dragging {
+            dragging = false
+            lastTap = nil
+            return [.dragEnded]
+        }
+        guard !moved, time - startTime <= tapTime else {
+            lastTap = nil
+            return []
+        }
+        let count = followsTap ? min((lastTap?.count ?? 0) + 1, 3) : 1
+        lastTap = (time, count)
+        return [.click(count: count)]
+    }
+
+    /// The touch was taken away (a second finger, a system gesture): nothing may stay pressed.
+    public mutating func cancelled() -> [Action] {
+        lastTap = nil
+        moved = true
+        guard dragging else { return [] }
+        dragging = false
+        return [.dragEnded]
+    }
+}
+
+/// How far the picture is zoomed and shifted. The view is scaled about its centre, then moved by
+/// `offset`; the offset is kept small enough that the picture's edge never comes into view.
+public struct ZoomViewport: Equatable, Sendable {
+    public static let maxScale: CGFloat = 4
+
+    public private(set) var scale: CGFloat = 1
+    public private(set) var offset = CGSize.zero
+
+    public init() {}
+
+    public mutating func setScale(_ newScale: CGFloat, viewSize: CGSize) {
+        scale = min(max(newScale, 1), Self.maxScale)
+        clamp(viewSize)
+    }
+
+    /// Shifts the picture so `point` (in unzoomed view coordinates) is on screen, `margin` in from the edges.
+    public mutating func keepVisible(_ point: CGPoint, viewSize: CGSize, margin: CGFloat = 60) {
+        guard scale > 1 else { return }
+        let inset = CGSize(width: min(margin, viewSize.width / 4), height: min(margin, viewSize.height / 4))
+        let screenX = viewSize.width / 2 + scale * (point.x - viewSize.width / 2) + offset.width
+        let screenY = viewSize.height / 2 + scale * (point.y - viewSize.height / 2) + offset.height
+        if screenX < inset.width { offset.width += inset.width - screenX }
+        if screenX > viewSize.width - inset.width { offset.width -= screenX - (viewSize.width - inset.width) }
+        if screenY < inset.height { offset.height += inset.height - screenY }
+        if screenY > viewSize.height - inset.height { offset.height -= screenY - (viewSize.height - inset.height) }
+        clamp(viewSize)
+    }
+
+    private mutating func clamp(_ viewSize: CGSize) {
+        let limitX = (scale - 1) * viewSize.width / 2, limitY = (scale - 1) * viewSize.height / 2
+        offset.width = min(max(offset.width, -limitX), limitX)
+        offset.height = min(max(offset.height, -limitY), limitY)
+    }
+}

@@ -1,0 +1,167 @@
+import CoreGraphics
+import Testing
+import RemoteKit
+@testable import RemoteClientCore
+
+@Suite struct TrackpadPointerTests {
+    private let picture = CGSize(width: 400, height: 200)
+
+    @Test func startsInTheMiddleOfThePicture() {
+        let pointer = TrackpadPointer()
+        #expect(pointer.normalized.x == 32768 && pointer.normalized.y == 32768)
+    }
+
+    @Test func aSlowMoveCoversTheSameShareOfThePictureAsTheFinger() {
+        var pointer = TrackpadPointer()
+        // One point at a time is too slow for any acceleration: 40 points of 400 is a tenth.
+        for _ in 0..<40 { _ = pointer.move(dx: 1, dy: 0, pictureSize: picture, zoom: 1) }
+        #expect(abs(pointer.x - 0.6) < 0.001)
+        #expect(pointer.y == 0.5)
+    }
+
+    @Test func aFastMoveGoesFurtherThanTheSameDistanceMovedSlowly() {
+        var slow = TrackpadPointer(), fast = TrackpadPointer()
+        for _ in 0..<30 { _ = slow.move(dx: 1, dy: 0, pictureSize: picture, zoom: 1) }
+        _ = fast.move(dx: 30, dy: 0, pictureSize: picture, zoom: 1)
+        #expect(fast.x > slow.x)
+    }
+
+    @Test func zoomingInMakesTheSameFingerMoveFiner() {
+        var plain = TrackpadPointer(), zoomed = TrackpadPointer()
+        _ = plain.move(dx: 1, dy: 1, pictureSize: picture, zoom: 1)
+        _ = zoomed.move(dx: 1, dy: 1, pictureSize: picture, zoom: 2)
+        #expect(abs((zoomed.x - 0.5) * 2 - (plain.x - 0.5)) < 0.0001)
+    }
+
+    @Test func thePointerStopsAtTheEdges() {
+        var pointer = TrackpadPointer()
+        let n = pointer.move(dx: -5000, dy: 5000, pictureSize: picture, zoom: 1)
+        #expect(n.x == 0 && n.y == 65535)
+    }
+
+    @Test func placingItFollowsADirectTouch() {
+        var pointer = TrackpadPointer()
+        pointer.place(x: 0, y: 65535)
+        #expect(pointer.x == 0 && pointer.y == 1)
+    }
+}
+
+@Suite struct TrackpadGestureTests {
+    private let origin = CGPoint(x: 100, y: 100)
+
+    @Test func aQuickTouchWithoutMovingIsAClick() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        #expect(gesture.ended(time: 0.1) == [.click(count: 1)])
+    }
+
+    @Test func aLongStillTouchIsNotAClick() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        #expect(gesture.ended(time: 0.8).isEmpty)
+    }
+
+    @Test func draggingAFingerMovesThePointerWithoutClicking() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        // The first few points are slack so a tap that wobbles is still a tap.
+        #expect(gesture.moved(to: CGPoint(x: 103, y: 100), time: 0.02).isEmpty)
+        #expect(gesture.moved(to: CGPoint(x: 120, y: 100), time: 0.04).isEmpty)
+        #expect(gesture.moved(to: CGPoint(x: 130, y: 95), time: 0.06) == [.move(dx: 10, dy: -5)])
+        #expect(gesture.ended(time: 0.1).isEmpty)
+    }
+
+    @Test func twoQuickTapsAreADoubleClick() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        #expect(gesture.ended(time: 0.05) == [.click(count: 1)])
+        gesture.began(at: origin, time: 0.2)
+        #expect(gesture.ended(time: 0.25) == [.click(count: 2)])
+    }
+
+    @Test func tapsFarApartInTimeAreSeparateClicks() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        _ = gesture.ended(time: 0.05)
+        gesture.began(at: origin, time: 1)
+        #expect(gesture.ended(time: 1.05) == [.click(count: 1)])
+    }
+
+    @Test func aTapFollowedAtOnceByADragHoldsTheButtonDown() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        _ = gesture.ended(time: 0.05)
+        gesture.began(at: origin, time: 0.2)
+        #expect(gesture.moved(to: CGPoint(x: 120, y: 100), time: 0.25) == [.dragBegan])
+        #expect(gesture.moved(to: CGPoint(x: 125, y: 100), time: 0.3) == [.move(dx: 5, dy: 0)])
+        #expect(gesture.ended(time: 0.6) == [.dragEnded])
+        // The drag does not count as a tap for what follows.
+        gesture.began(at: origin, time: 0.7)
+        #expect(gesture.ended(time: 0.75) == [.click(count: 1)])
+    }
+
+    @Test func aCancelledDragLetsGoOfTheButton() {
+        var gesture = TrackpadGesture()
+        gesture.began(at: origin, time: 0)
+        _ = gesture.ended(time: 0.05)
+        gesture.began(at: origin, time: 0.2)
+        _ = gesture.moved(to: CGPoint(x: 120, y: 100), time: 0.25)
+        #expect(gesture.cancelled() == [.dragEnded])
+        #expect(gesture.cancelled().isEmpty)
+    }
+}
+
+@Suite struct ZoomViewportTests {
+    private let view = CGSize(width: 800, height: 400)
+
+    @Test func startsUnzoomed() {
+        let viewport = ZoomViewport()
+        #expect(viewport.scale == 1 && viewport.offset == .zero)
+    }
+
+    @Test func scaleStaysBetweenOneAndFour() {
+        var viewport = ZoomViewport()
+        viewport.setScale(9, viewSize: view)
+        #expect(viewport.scale == 4)
+        viewport.setScale(0.2, viewSize: view)
+        #expect(viewport.scale == 1 && viewport.offset == .zero)
+    }
+
+    @Test func aPointNearTheEdgeIsBroughtIntoView() {
+        var viewport = ZoomViewport()
+        viewport.setScale(2, viewSize: view)
+        // At 2x about the centre, x = 650 would sit at 900: off screen.
+        viewport.keepVisible(CGPoint(x: 650, y: 200), viewSize: view, margin: 60)
+        let screenX = 400 + 2 * (650 - 400) + viewport.offset.width
+        #expect(screenX == 740)
+        #expect(viewport.offset.height == 0)
+    }
+
+    @Test func thePictureNeverSlidesPastItsOwnEdge() {
+        var viewport = ZoomViewport()
+        viewport.setScale(2, viewSize: view)
+        viewport.keepVisible(CGPoint(x: 800, y: 400), viewSize: view, margin: 60)
+        // At 2x the picture can shift by at most half the view each way.
+        #expect(viewport.offset.width == -400 && viewport.offset.height == -200)
+    }
+
+    @Test func aPointAlreadyInViewMovesNothing() {
+        var viewport = ZoomViewport()
+        viewport.setScale(2, viewSize: view)
+        viewport.keepVisible(CGPoint(x: 400, y: 200), viewSize: view, margin: 60)
+        #expect(viewport.offset == .zero)
+    }
+
+    @Test func zoomingOutPullsTheOffsetBackInsideItsLimits() {
+        var viewport = ZoomViewport()
+        viewport.setScale(4, viewSize: view)
+        viewport.keepVisible(CGPoint(x: 800, y: 400), viewSize: view, margin: 60)
+        viewport.setScale(2, viewSize: view)
+        #expect(abs(viewport.offset.width) <= 400 && abs(viewport.offset.height) <= 200)
+    }
+
+    @Test func thePictureRectIsTheAspectFitArea() {
+        let rect = InputCapture.pictureRect(viewSize: CGSize(width: 800, height: 600), pictureSize: PixelSize(width: 1600, height: 800))
+        #expect(rect == CGRect(x: 0, y: 100, width: 800, height: 400))
+    }
+}
