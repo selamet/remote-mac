@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -9,10 +10,13 @@ public protocol InputSink: AnyObject {
     func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8)
     /// Types the text as it is, independent of the keyboard layout.
     func text(_ string: String)
+    /// Opens the Mac's Apps view.
+    func openApps()
 }
 
 public extension InputSink {
     func text(_ string: String) {}
+    func openApps() {}
 }
 
 public enum PointerMapper {
@@ -53,6 +57,8 @@ public final class TrackingInputSink: InputSink, @unchecked Sendable {
     private var tracker = PressedKeyTracker()
 
     public init(wrapping inner: InputSink) { self.inner = inner }
+
+    public func openApps() { inner.openApps() }
 
     public func key(code: UInt16, down: Bool, flags: UInt32) {
         lock.lock(); tracker.key(code: code, down: down); lock.unlock()
@@ -103,6 +109,12 @@ public final class CGEventInputSink: InputSink, @unchecked Sendable {
     private var heldButtons: Set<UInt8> = []
 
     public init() {}
+
+    public func openApps() {
+        let paths = ["/System/Applications/Apps.app", "/System/Applications/Launchpad.app"]
+        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }) else { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: path))
+    }
 
     public func key(code: UInt16, down: Bool, flags: UInt32) {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down) else { return }

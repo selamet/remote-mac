@@ -40,6 +40,8 @@ public enum ControlMessage: Equatable, Sendable {
     case key(code: UInt16, down: Bool, flags: UInt32)
     /// Text to type as it is, whatever keyboard layout the Mac uses.
     case text(String)
+    /// A trackpad gesture's effect, asked for by name.
+    case systemAction(SystemAction)
     /// Sent by the Mac after a click: whether keyboard focus is now on a place to type.
     case textFocus(Bool)
     /// Pointer position is normalized 0…65535 across the streamed picture.
@@ -96,6 +98,8 @@ public enum ControlMessage: Equatable, Sendable {
             w.u8(0x22); w.bytes(Data(text.utf8.prefix(ControlMessage.maxTextBytes)))
         case let .textFocus(onText):
             w.u8(0x23); w.u8(onText ? 1 : 0)
+        case let .systemAction(action):
+            w.u8(0x24); w.u8(action.rawValue)
         case let .button(index, down, x, y, clicks):
             w.u8(0x21); w.u8(index); w.u8(down ? 1 : 0); w.u16(x); w.u16(y); w.u8(clicks)
         case let .clipboard(text):
@@ -153,6 +157,9 @@ public enum ControlMessage: Equatable, Sendable {
         case 0x16: self = .selectDisplay(try r.u32())
         case 0x17: self = .curtain(enabled: try r.u8() != 0)
         case 0x23: self = .textFocus(try r.u8() != 0)
+        case 0x24:
+            guard let action = SystemAction(rawValue: try r.u8()) else { throw WireError.invalid("action") }
+            self = .systemAction(action)
         case 0x32: self = .hostStatus(HostStatus(cpu: try r.u8(), memory: try r.u8(), thermal: try r.u8()))
         case 0x33: self = .workFinished(seconds: try r.u32())
         case 0x40:

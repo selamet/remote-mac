@@ -271,6 +271,23 @@ public actor HostSession {
         Task { await self.announceDisplays(selected: nil) }
     }
 
+    private func perform(_ action: SystemAction) {
+        switch action {
+        case .apps:
+            sink.openApps()
+        case .showDesktop:
+            // F11, the system's Show Desktop key.
+            sink.key(code: 103, down: true, flags: 0)
+            sink.key(code: 103, down: false, flags: 0)
+        case .notificationCenter:
+            // There is no key for it; the clock at the end of the menu bar opens and closes it.
+            let clock = CGPoint(x: displayBounds.maxX - 36, y: displayBounds.minY + 12)
+            sink.button(index: 0, down: true, at: clock, clicks: 1)
+            sink.button(index: 0, down: false, at: clock, clicks: 1)
+            sink.pointer(to: lastPoint)
+        }
+    }
+
     /// Tells the client which displays there are; with one display there is nothing to choose.
     private func announceDisplays(selected: UInt32?) async {
         let list = await frameSource.displays()
@@ -457,6 +474,8 @@ public actor HostSession {
             clipboard?.receive(text)
         case let .text(text):
             sink.text(text)
+        case let .systemAction(action):
+            perform(action)
         case let .key(code, down, flags):
             sink.key(code: code, down: down, flags: flags)
         case let .button(index, down, x, y, clicks):

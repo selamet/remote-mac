@@ -6,7 +6,7 @@ import Testing
 /// Records every call so tests can assert on what reached the sink.
 final class RecordingSink: InputSink, @unchecked Sendable {
     enum Call: Equatable {
-        case key(UInt16, Bool, UInt32), button(UInt8, Bool, CGPoint, UInt8), pointer(CGPoint), scroll(Int16, Int16, UInt8, UInt8), text(String)
+        case key(UInt16, Bool, UInt32), button(UInt8, Bool, CGPoint, UInt8), pointer(CGPoint), scroll(Int16, Int16, UInt8, UInt8), text(String), apps
     }
     private let lock = NSLock(); private var recorded: [Call] = []
     var calls: [Call] { lock.lock(); defer { lock.unlock() }; return recorded }
@@ -15,6 +15,7 @@ final class RecordingSink: InputSink, @unchecked Sendable {
     func button(index: UInt8, down: Bool, at point: CGPoint, clicks: UInt8) { add(.button(index, down, point, clicks)) }
     func pointer(to point: CGPoint) { add(.pointer(point)) }
     func text(_ string: String) { add(.text(string)) }
+    func openApps() { add(.apps) }
     func scroll(dx: Int16, dy: Int16, phase: UInt8, momentum: UInt8) { add(.scroll(dx, dy, phase, momentum)) }
 }
 

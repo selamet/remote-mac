@@ -183,3 +183,34 @@ public enum TrackpadSwipe {
         return KeyComposer().shortcut([.control], key)
     }
 }
+
+/// Four fingers closing in or moving apart, as on the Mac's trackpad. Feed it every finger's
+/// position; it answers once per gesture.
+public struct FingerPinch: Sendable {
+    public enum Result: Equatable, Sendable { case pinchedIn, spread }
+
+    private var startSpread: CGFloat?
+    private var reported = false
+
+    public init() {}
+
+    public mutating func began(_ points: [CGPoint]) {
+        startSpread = points.count >= 4 ? Self.spread(of: points) : nil
+        reported = false
+    }
+
+    public mutating func moved(_ points: [CGPoint]) -> Result? {
+        guard !reported, let startSpread, startSpread > 0, points.count >= 4 else { return nil }
+        let ratio = Self.spread(of: points) / startSpread
+        guard ratio < 0.7 || ratio > 1.4 else { return nil }
+        reported = true
+        return ratio < 1 ? .pinchedIn : .spread
+    }
+
+    /// Mean distance of the fingers from their centre: unchanged when the hand merely slides.
+    private static func spread(of points: [CGPoint]) -> CGFloat {
+        let count = CGFloat(points.count)
+        let centre = CGPoint(x: points.reduce(0) { $0 + $1.x } / count, y: points.reduce(0) { $0 + $1.y } / count)
+        return points.reduce(0) { $0 + hypot($1.x - centre.x, $1.y - centre.y) } / count
+    }
+}

@@ -44,3 +44,11 @@ public struct DisplayInfo: Equatable, Sendable {
         self.isMain = isMain
     }
 }
+
+/// Things the Mac's trackpad gestures do that no key press can ask for.
+public enum SystemAction: UInt8, CaseIterable, Sendable {
+    /// The Apps view (Launchpad on older systems).
+    case apps = 1
+    case showDesktop = 2
+    case notificationCenter = 3
+}

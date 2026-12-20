@@ -198,3 +198,44 @@ import RemoteKit
         #expect(keys(.left, fingers: 4).isEmpty)
     }
 }
+
+@Suite struct FingerPinchTests {
+    /// Four fingers on a circle of the given radius around (200, 200).
+    private func fingers(_ radius: CGFloat) -> [CGPoint] {
+        [CGPoint(x: 200 - radius, y: 200), CGPoint(x: 200 + radius, y: 200), CGPoint(x: 200, y: 200 - radius), CGPoint(x: 200, y: 200 + radius)]
+    }
+
+    @Test func fingersClosingInIsAPinch() {
+        var pinch = FingerPinch()
+        pinch.began(fingers(100))
+        #expect(pinch.moved(fingers(90)) == nil)
+        #expect(pinch.moved(fingers(60)) == .pinchedIn)
+    }
+
+    @Test func fingersMovingApartIsASpread() {
+        var pinch = FingerPinch()
+        pinch.began(fingers(60))
+        #expect(pinch.moved(fingers(95)) == .spread)
+    }
+
+    @Test func oneGestureReportsOnce() {
+        var pinch = FingerPinch()
+        pinch.began(fingers(100))
+        #expect(pinch.moved(fingers(50)) == .pinchedIn)
+        #expect(pinch.moved(fingers(30)) == nil)
+        #expect(pinch.moved(fingers(200)) == nil)
+    }
+
+    @Test func fingersSlidingTogetherAcrossTheScreenAreNeither() {
+        var pinch = FingerPinch()
+        pinch.began(fingers(80))
+        let slid = fingers(80).map { CGPoint(x: $0.x + 150, y: $0.y) }
+        #expect(pinch.moved(slid) == nil)
+    }
+
+    @Test func fewerThanFourFingersAreIgnored() {
+        var pinch = FingerPinch()
+        pinch.began(Array(fingers(100).prefix(3)))
+        #expect(pinch.moved(Array(fingers(40).prefix(3))) == nil)
+    }
+}
