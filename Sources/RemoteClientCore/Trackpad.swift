@@ -232,3 +232,88 @@ public struct FingerPinch: Sendable {
         return points.reduce(0) { $0 + hypot($1.x - centre.x, $1.y - centre.y) } / count
     }
 }
+
+/// A finger on the picture in direct-touch mode. The press is held back for a moment: if a
+/// second finger follows, it was the start of a scroll or a swipe and nothing is clicked.
+public struct DirectPress: Sendable {
+    public enum Action: Equatable, Sendable {
+        case down(CGPoint)
+        case move(CGPoint)
+        case up(CGPoint)
+    }
+
+    /// How long a still finger waits before it counts as a press.
+    public static let wait: TimeInterval = 0.12
+    static let slop: CGFloat = 8
+
+    private enum State { case idle, pending(CGPoint, TimeInterval), down(CGPoint) }
+    private var state = State.idle
+
+    public init() {}
+
+    public var isActive: Bool { if case .idle = state { return false } else { return true } }
+
+    public mutating func began(at point: CGPoint, time: TimeInterval) -> [Action] {
+        state = .pending(point, time)
+        return []
+    }
+
+    public mutating func moved(to point: CGPoint, time: TimeInterval) -> [Action] {
+        switch state {
+        case .idle:
+            return []
+        case let .pending(start, began):
+            guard hypot(point.x - start.x, point.y - start.y) > Self.slop || time - began >= Self.wait else { return [] }
+            state = .down(point)
+            return [.down(start), .move(point)]
+        case .down:
+            state = .down(point)
+            return [.move(point)]
+        }
+    }
+
+    /// Call a little after `began`: a finger that stayed put is now pressing.
+    public mutating func held(time: TimeInterval) -> [Action] {
+        guard case let .pending(start, began) = state, time - began >= Self.wait else { return [] }
+        state = .down(start)
+        return [.down(start)]
+    }
+
+    public mutating func ended(at point: CGPoint, time: TimeInterval) -> [Action] {
+        defer { state = .idle }
+        switch state {
+        case .idle: return []
+        case .pending: return [.down(point), .up(point)]
+        case .down: return [.up(point)]
+        }
+    }
+
+    /// Another finger or a gesture took over.
+    public mutating func cancelled() -> [Action] {
+        defer { state = .idle }
+        if case let .down(point) = state { return [.up(point)] }
+        return []
+    }
+}
+
+/// Whether two fingers are scrolling or zooming. Decided once per gesture, so a scroll never
+/// wobbles the zoom and a zoom never scrolls the page.
+public struct TwoFingerIntent: Sendable {
+    public enum Kind: Equatable, Sendable { case undecided, scroll, zoom }
+
+    private let zoomAllowed: Bool
+    public private(set) var kind = Kind.undecided
+
+    public init(zoomAllowed: Bool = true) { self.zoomAllowed = zoomAllowed }
+
+    /// `travelled`: how far the fingers' centre has moved; `scale`: their distance against the start.
+    public mutating func update(travelled: CGFloat, scale: CGFloat) -> Kind {
+        guard kind == .undecided else { return kind }
+        if !zoomAllowed { kind = .scroll }
+        else if abs(scale - 1) >= 0.15 { kind = .zoom }
+        else if travelled >= 12 { kind = .scroll }
+        return kind
+    }
+
+    public mutating func reset() { kind = .undecided }
+}

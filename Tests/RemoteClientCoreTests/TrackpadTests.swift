@@ -286,3 +286,74 @@ import RemoteKit
         #expect(viewport.offset.height == -300)
     }
 }
+
+@Suite struct DirectPressTests {
+    private let p = CGPoint(x: 100, y: 100)
+
+    @Test func aTapIsOneClickWhereItLanded() {
+        var press = DirectPress()
+        #expect(press.began(at: p, time: 0).isEmpty)
+        #expect(press.ended(at: p, time: 0.05) == [.down(p), .up(p)])
+    }
+
+    @Test func aSecondFingerMeansThereWasNoClickAtAll() {
+        var press = DirectPress()
+        _ = press.began(at: p, time: 0)
+        #expect(press.cancelled().isEmpty)
+        #expect(press.ended(at: p, time: 0.2).isEmpty)
+    }
+
+    @Test func movingAwayStartsADragFromWhereTheFingerLanded() {
+        var press = DirectPress()
+        _ = press.began(at: p, time: 0)
+        #expect(press.moved(to: CGPoint(x: 103, y: 100), time: 0.02).isEmpty)
+        let far = CGPoint(x: 130, y: 100)
+        #expect(press.moved(to: far, time: 0.04) == [.down(p), .move(far)])
+        #expect(press.moved(to: CGPoint(x: 140, y: 100), time: 0.06) == [.move(CGPoint(x: 140, y: 100))])
+        #expect(press.ended(at: CGPoint(x: 140, y: 100), time: 0.1) == [.up(CGPoint(x: 140, y: 100))])
+    }
+
+    @Test func holdingStillPressesAfterAShortWait() {
+        var press = DirectPress()
+        _ = press.began(at: p, time: 0)
+        #expect(press.held(time: 0.05).isEmpty)
+        #expect(press.held(time: 0.13) == [.down(p)])
+        #expect(press.held(time: 0.3).isEmpty)
+        #expect(press.ended(at: p, time: 1) == [.up(p)])
+    }
+
+    @Test func aGestureThatTakesOverAfterThePressLetsGo() {
+        var press = DirectPress()
+        _ = press.began(at: p, time: 0)
+        _ = press.held(time: 0.2)
+        #expect(press.cancelled() == [.up(p)])
+    }
+}
+
+@Suite struct TwoFingerIntentTests {
+    @Test func fingersMovingTogetherScroll() {
+        var intent = TwoFingerIntent()
+        #expect(intent.update(travelled: 5, scale: 1.02) == .undecided)
+        #expect(intent.update(travelled: 14, scale: 1.03) == .scroll)
+        // A little spread later does not turn the scroll into a zoom.
+        #expect(intent.update(travelled: 40, scale: 1.5) == .scroll)
+    }
+
+    @Test func fingersMovingApartZoom() {
+        var intent = TwoFingerIntent()
+        #expect(intent.update(travelled: 4, scale: 1.2) == .zoom)
+        #expect(intent.update(travelled: 200, scale: 1.2) == .zoom)
+    }
+
+    @Test func withoutZoomEverythingIsAScroll() {
+        var intent = TwoFingerIntent(zoomAllowed: false)
+        #expect(intent.update(travelled: 1, scale: 2) == .scroll)
+    }
+
+    @Test func theNextGestureDecidesAfresh() {
+        var intent = TwoFingerIntent()
+        _ = intent.update(travelled: 30, scale: 1)
+        intent.reset()
+        #expect(intent.update(travelled: 0, scale: 0.7) == .zoom)
+    }
+}
