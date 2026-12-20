@@ -205,9 +205,20 @@ struct SessionView: View {
                 if barShown {
                     HStack(spacing: 8) {
                         StatusPill(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "Bağlı", active: true)
-                        Chip(String(model.framesPerSecond) + " kare/sn")
-                            .background(Color.white.opacity(0.85), in: Capsule())
-                        Spacer()
+                        // The extras show only where there is room for them; held upright there is not.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) {
+                                Chip(String(model.framesPerSecond) + " kare/sn")
+                                    .background(Color.white.opacity(0.85), in: Capsule())
+                                if let status = model.hostStatus { HostStatusChip(status) }
+                                Spacer(minLength: 0)
+                            }
+                            HStack(spacing: 8) {
+                                if let status = model.hostStatus { HostStatusChip(status, compact: true) }
+                                Spacer(minLength: 0)
+                            }
+                            Spacer(minLength: 0)
+                        }
                         modeButton
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
                         Button { barShown = false } label: {
@@ -217,6 +228,7 @@ struct SessionView: View {
                         .background(Color.white.opacity(0.85), in: Circle())
                         .accessibilityLabel("Çubuğu gizle")
                         Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
+                            .layoutPriority(1)
                     }
                     .padding(.horizontal, 12).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))

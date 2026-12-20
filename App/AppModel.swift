@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var framesPerSecond = 0
     @Published private(set) var latencyMs: Double?
     @Published private(set) var pictureSize: PixelSize?
+    /// How busy the Mac is, as it last reported.
+    @Published private(set) var hostStatus: HostStatus?
     /// Modifier keys tapped on the bar, waiting for the next key.
     @Published private(set) var composer = KeyComposer()
     /// The system keyboard is up.
@@ -163,6 +165,12 @@ final class AppModel: ObservableObject {
         // Text copied on the Mac is ready to paste on the phone.
         transport.onClipboard = { text in
             DispatchQueue.main.async { UIPasteboard.general.string = text }
+        }
+        transport.onHostStatus = { [weak self, weak transport] status in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.hostStatus = status
+            }
         }
         transport.onTextFocus = { [weak self, weak transport] onText in
             Task { @MainActor in
@@ -322,6 +330,7 @@ final class AppModel: ObservableObject {
         statsTimer = nil
         framesPerSecond = 0
         latencyMs = nil
+        hostStatus = nil
         pictureSize = nil
         video.flush()
         UIApplication.shared.isIdleTimerDisabled = false
