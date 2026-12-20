@@ -50,6 +50,20 @@ final class AppModel: ObservableObject {
     @Published var curtainOn = false {
         didSet { if curtainOn != oldValue { transport?.send(.curtain(enabled: curtainOn)) } }
     }
+    /// The Mac's open apps, while the app strip is up.
+    @Published private(set) var apps: [AppInfo] = []
+    @Published private(set) var appsShown = false
+
+    func toggleApps() {
+        appsShown.toggle()
+        if appsShown { transport?.send(.requestApps) }
+    }
+
+    func open(app: AppInfo) {
+        transport?.send(.activateApp(pid: app.pid))
+        appsShown = false
+    }
+
     /// Whether the Mac's sound plays here; remembered between sessions.
     @Published var soundOn: Bool = (UserDefaults.standard.object(forKey: "audio.enabled") as? Bool) ?? true {
         didSet {
@@ -203,6 +217,12 @@ final class AppModel: ObservableObject {
                 guard let self, let transport, self.transport === transport else { return }
                 self.displays = list
                 self.shownDisplay = selected
+            }
+        }
+        transport.onApps = { [weak self, weak transport] list in
+            Task { @MainActor in
+                guard let self, let transport, self.transport === transport else { return }
+                self.apps = list
             }
         }
         transport.onWorkFinished = { WorkNotice.shared.post(seconds: $0) }
@@ -376,6 +396,8 @@ final class AppModel: ObservableObject {
         framesPerSecond = 0
         latencyMs = nil
         hostStatus = nil
+        apps = []
+        appsShown = false
         curtainOn = false
         displays = []
         pictureSize = nil

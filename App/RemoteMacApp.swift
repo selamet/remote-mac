@@ -220,6 +220,12 @@ struct SessionView: View {
                             }
                             Spacer(minLength: 0)
                         }
+                        Button { withAnimation(.easeInOut(duration: 0.2)) { model.toggleApps() } } label: {
+                            Image(systemName: "square.grid.2x2").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 38, height: 38)
+                                .background(model.appsShown ? Theme.lemon : Color.white.opacity(0.85), in: Circle())
+                        }
+                        .accessibilityLabel("Mac'teki uygulamalar")
                         optionsMenu
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
                         Button { barShown = false } label: {
@@ -228,8 +234,12 @@ struct SessionView: View {
                         }
                         .background(Color.white.opacity(0.85), in: Circle())
                         .accessibilityLabel("Çubuğu gizle")
-                        Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
-                            .layoutPriority(1)
+                        Button { model.disconnect() } label: {
+                            Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(Theme.ink, in: Circle())
+                        }
+                        .accessibilityLabel("Bağlantıyı kes")
                     }
                     .padding(.horizontal, 12).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -244,6 +254,11 @@ struct SessionView: View {
                         .accessibilityLabel("Çubuğu göster")
                     }
                     .padding(.horizontal, 12).padding(.top, 8)
+                }
+                if model.appsShown {
+                    AppStrip(apps: model.apps) { model.open(app: $0) }
+                        .padding(.horizontal, 12).padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 Spacer(minLength: 0)
                 if model.keysShown {
