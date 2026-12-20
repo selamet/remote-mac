@@ -368,8 +368,8 @@ final class VideoView: UIView {
     private func updateCover(animated: Bool) {
         viewport.setCover(keyboardOverlap + barHeight, viewSize: bounds.size)
         let picture = InputCapture.pictureRect(viewSize: bounds.size, pictureSize: pictureSize)
-        // Held upright the picture is a band with room to spare: all of it goes above the keyboard.
-        if !viewport.centreAboveCover(pictureHeight: picture.height, viewSize: bounds.size) {
+        // Held upright the picture is a band with room to spare: it is lifted just clear of the keyboard.
+        if !viewport.seatAboveCover(pictureHeight: picture.height, viewSize: bounds.size) {
             let spot = CGPoint(x: picture.minX + pointer.x * picture.width, y: picture.minY + pointer.y * picture.height)
             viewport.keepVisible(spot, viewSize: bounds.size)
         }
