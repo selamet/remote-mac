@@ -32,7 +32,7 @@ struct HomeView: View {
             }
             .riseIn(delay: 0.06)
             Spacer(minLength: 18)
-            macCard(side: 150).riseIn(delay: 0.14)
+            macCard.riseIn(delay: 0.14)
             Spacer(minLength: 18)
             actions.riseIn(delay: 0.22)
             PoweredBy().frame(maxWidth: .infinity).padding(.top, 16)
@@ -50,7 +50,7 @@ struct HomeView: View {
                 HStack(alignment: .center, spacing: 48) {
                     pitch(headline: 60).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(spacing: 18) {
-                        macCard(side: 200).riseIn(delay: 0.14)
+                        macCard.riseIn(delay: 0.14)
                         HStack(alignment: .top, spacing: 18) {
                             steps.riseIn(delay: 0.2)
                             gestures.riseIn(delay: 0.26)
@@ -62,7 +62,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     HStack(alignment: .center, spacing: 32) {
                         pitch(headline: 52).frame(maxWidth: .infinity, alignment: .leading)
-                        macCard(side: 170).frame(maxWidth: 340).riseIn(delay: 0.14)
+                        macCard.frame(maxWidth: 340).riseIn(delay: 0.14)
                     }
                     HStack(alignment: .top, spacing: 18) {
                         steps.riseIn(delay: 0.2)
@@ -101,36 +101,62 @@ struct HomeView: View {
     }
 
     /// The Mac this device already knows, ready to go; or what it takes to get one.
-    private func macCard(side: CGFloat) -> some View {
-        HeroCard(padding: 20) {
-            VStack(spacing: 16) {
-                HStack(spacing: 8) {
-                    LogoMark(ticks: Theme.lemon, pill: .white).frame(width: 22, height: 22)
-                    Text(model.saved == nil ? "MAC BEKLENİYOR" : "KAYITLI MAC").font(Theme.display(10, .semibold)).tracking(1.8)
-                        .foregroundStyle(.white.opacity(0.75)).lineLimit(1).fixedSize()
-                    Spacer(minLength: 8)
-                }
-                TickGauge(progress: model.saved == nil ? 0.25 : 1, thickness: side * 0.085, track: .white.opacity(0.12)) {
+    private var macCard: some View {
+        SoftCard(padding: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
                     Image(systemName: model.saved == nil ? "qrcode.viewfinder" : "desktopcomputer")
-                        .font(.system(size: side * 0.24)).foregroundStyle(Theme.lemon)
-                }
-                .frame(width: side, height: side * 0.62)
-                if let saved = model.saved {
-                    VStack(spacing: 4) {
-                        Text(saved.name).font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(.white)
+                        .font(.system(size: 21, weight: .medium)).foregroundStyle(Theme.ink)
+                        .frame(width: 52, height: 52).background(Color.white, in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(model.saved?.name ?? "Henüz bir Mac yok").font(Theme.font(17, .semibold)).foregroundStyle(Theme.ink)
                             .lineLimit(1).truncationMode(.middle)
-                        Text("Evde doğrudan, dışarıda internetten").font(Theme.font(13)).foregroundStyle(.white.opacity(0.6))
+                        HStack(spacing: 6) {
+                            tag(model.saved == nil ? "Kod bekleniyor" : "Kayıtlı")
+                            if model.saved != nil { tag("Şifreli") }
+                        }
                     }
-                } else {
-                    VStack(spacing: 4) {
-                        Text("Henüz bir Mac yok").font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(.white)
-                        Text("Mac'te Remote Mac'i aç, kodu tara").font(Theme.font(13)).foregroundStyle(.white.opacity(0.6))
+                    Spacer(minLength: 8)
+                    if let saved = model.saved {
+                        Button { model.connectToSaved() } label: {
+                            Image(systemName: "arrow.up.right").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(Color.white.opacity(0.35), in: Circle())
+                                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(saved.name) ile bağlan")
                     }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    fact("Evde ", "doğrudan", " bağlanır")
+                    fact("Dışarıda ", "internet üzerinden", "")
+                    fact("Yeni cihaza ", "Mac'te onay", " gerekir")
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func tag(_ text: String) -> some View {
+        Text(text).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12).frame(height: 26)
+            .background(Theme.ink.opacity(0.07), in: Capsule()).fixedSize()
+    }
+
+    /// One line of the card: a ringed mark, ticked once a Mac is saved.
+    private func fact(_ before: String, _ strong: String, _ after: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(model.saved == nil ? Color.clear : Theme.teal)
+                .frame(width: 30, height: 30)
+                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
+                .accessibilityHidden(true)
+            (Text(before) + Text(strong).fontWeight(.bold) + Text(after))
+                .font(Theme.font(15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var actions: some View {
