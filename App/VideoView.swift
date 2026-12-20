@@ -546,8 +546,33 @@ extension VideoView: UIKeyInput {
     func deleteBackward() { onDelete?() }
 }
 
+/// SwiftUI owns the geometry of the view it is handed and puts its transform back whenever it lays
+/// out again, which the keyboard coming up always causes. The picture therefore lives one level
+/// down, where its zoom and slide are its own.
+final class VideoHolder: UIView {
+    private let video: VideoView
+
+    init(video: VideoView) {
+        self.video = video
+        super.init(frame: .zero)
+        backgroundColor = .black
+        clipsToBounds = true
+        addSubview(video)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // Bounds and centre, never frame: the picture may be scaled and shifted.
+        video.bounds = CGRect(origin: .zero, size: bounds.size)
+        video.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    }
+}
+
 struct VideoSurface: UIViewRepresentable {
     let view: VideoView
-    func makeUIView(context: Context) -> VideoView { view }
-    func updateUIView(_ uiView: VideoView, context: Context) {}
+    func makeUIView(context: Context) -> VideoHolder { VideoHolder(video: view) }
+    func updateUIView(_ uiView: VideoHolder, context: Context) {}
 }
