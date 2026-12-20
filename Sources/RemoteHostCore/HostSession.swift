@@ -1,0 +1,274 @@
+import CoreGraphics
+import CoreVideo
+import Foundation
+import RemoteKit
+
+/// The two connections of one client, as seen by the session. Payloads are already sealed where
+/// the protocol calls for it; the channel only frames and sends.
+public protocol SessionChannel: AnyObject, Sendable {
+    /// Sends one control message payload.
+    func sendControl(_ payload: Data)
+    /// Sends one media datagram.
+    func sendMedia(_ datagram: Data)
+    func close()
+}
+
+/// Largest plaintext video payload that keeps a sealed datagram within 1200 bytes.
+let maxVideoPayload = 1200 - sealOverhead - 1 - VideoPacket.headerSize
+
+/// Seals and sends frames straight from the encoder's callback, without hopping threads.
+final class MediaSender: @unchecked Sendable {
+    private let lock = NSLock()
+    private let channel: SessionChannel
+    private var sealer: PacketSealer?
+    private var encoder: VideoEncoder?
+    private var nextNumber: UInt32 = 1
+
+    init(channel: SessionChannel) { self.channel = channel }
+
+    func activate(_ sealer: PacketSealer) { lock.lock(); self.sealer = sealer; lock.unlock() }
+
+    /// Swaps the encoder and returns the previous one.
+    func setEncoder(_ new: VideoEncoder?) -> VideoEncoder? {
+        lock.lock(); defer { lock.unlock() }
+        let old = encoder
+        encoder = new
+        return old
+    }
+
+    func encode(_ buffer: CVPixelBuffer, captureTime: UInt64) {
+        lock.lock(); let e = encoder; lock.unlock()
+        e?.encode(buffer, captureTime: captureTime)
+    }
+
+    func requestKeyframe() {
+        lock.lock(); let e = encoder; lock.unlock()
+        e?.requestKeyframe()
+    }
+
+    /// Frame numbers are assigned here so they keep rising when the encoder is replaced.
+    func send(_ frame: EncodedFrame) {
+        lock.lock()
+        guard var s = sealer else { lock.unlock(); return }
+        var numbered = frame
+        numbered.number = nextNumber
+        nextNumber &+= 1
+        let datagrams = Packetizer.packets(for: numbered, maxPayload: maxVideoPayload)
+            .map { s.seal(MediaPacket.wrap(.video, $0.encoded())) }
+        sealer = s
+        lock.unlock()
+        for d in datagrams { channel.sendMedia(d) }
+    }
+}
+
+/// One client's session: handshake, stream control and input, from first byte to teardown.
+public actor HostSession {
+    public typealias EncoderFactory = @Sendable (EncoderSettings, @escaping @Sendable (EncodedFrame) -> Void) throws -> VideoEncoder
+
+    private enum State { case awaitingHello, awaitingProof, ready, ended }
+
+    private let shared: SharedKey
+    private let frameSource: FrameSource
+    private let sink: TrackingInputSink
+    private let displayBounds: CGRect
+    private let makeEncoder: EncoderFactory
+    private let channel: SessionChannel
+    private let clock: @Sendable () -> UInt64
+    private let reconfigureDebounce: Duration
+    private let onAuthenticated: (@Sendable () -> Void)?
+    private let onEnded: (@Sendable () -> Void)?
+    private let sender: MediaSender
+
+    private var state = State.awaitingHello
+    private var keys: SessionKeys?
+    private var controlSealer: PacketSealer?
+    private var controlOpener: PacketOpener?
+    private var mediaOpener: PacketOpener?
+    private var current: (size: PixelSize, fps: Int)?
+    private var pending: (requested: PixelSize, fps: Int)?
+    private var debounceTask: Task<Void, Never>?
+    private var lastPoint: CGPoint
+
+    public init(shared: SharedKey, frameSource: FrameSource, inputSink: InputSink, displayBounds: CGRect,
+                makeEncoder: @escaping EncoderFactory, channel: SessionChannel, clock: @escaping @Sendable () -> UInt64,
+                reconfigureDebounce: Duration = .milliseconds(200),
+                onAuthenticated: (@Sendable () -> Void)? = nil, onEnded: (@Sendable () -> Void)? = nil) {
+        self.shared = shared
+        self.frameSource = frameSource
+        self.sink = TrackingInputSink(wrapping: inputSink)
+        self.displayBounds = displayBounds
+        self.makeEncoder = makeEncoder
+        self.channel = channel
+        self.clock = clock
+        self.reconfigureDebounce = reconfigureDebounce
+        self.onAuthenticated = onAuthenticated
+        self.onEnded = onEnded
+        self.sender = MediaSender(channel: channel)
+        self.lastPoint = CGPoint(x: displayBounds.midX, y: displayBounds.midY)
+    }
+
+    public var isAuthenticated: Bool { state == .ready }
+
+    /// One control payload: plaintext until the handshake completes, sealed afterwards.
+    public func receiveControl(_ payload: Data) async {
+        switch state {
+        case .awaitingHello:
+            guard case let .hello(version, clientNonce)? = try? ControlMessage(decoding: payload),
+                  version == protocolVersion, clientNonce.count == 32 else {
+                return await end(plaintextBye: .protocolError)
+            }
+            var generator = SystemRandomNumberGenerator()
+            let hostNonce = Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+            let keys = SessionKeys(shared: shared, clientNonce: clientNonce, hostNonce: hostNonce)
+            self.keys = keys
+            state = .awaitingProof
+            channel.sendControl(ControlMessage.helloAck(hostNonce: hostNonce, proof: keys.hostProof()).encoded())
+        case .awaitingProof:
+            guard let keys, case let .clientProof(proof)? = try? ControlMessage(decoding: payload) else {
+                return await end(plaintextBye: .protocolError)
+            }
+            guard Self.constantTimeEqual(proof, keys.clientProof()) else { return await end(plaintextBye: .authFailed) }
+            controlSealer = keys.sealer(.hostToClient, control: true)
+            controlOpener = keys.opener(.clientToHost, control: true)
+            mediaOpener = keys.opener(.clientToHost)
+            sender.activate(keys.sealer(.hostToClient))
+            state = .ready
+            onAuthenticated?()
+        case .ready:
+            guard let plain = try? controlOpener?.open(payload), let message = try? ControlMessage(decoding: plain) else {
+                return await end(bye: .protocolError)
+            }
+            await handle(message)
+        case .ended:
+            return
+        }
+    }
+
+    /// One datagram from the media port. Returns true when it was authentic and fresh.
+    @discardableResult
+    public func receiveMedia(_ datagram: Data) async -> Bool {
+        guard state == .ready, let plain = try? mediaOpener?.open(datagram) else { return false }
+        guard let (kind, body) = try? MediaPacket.unwrap(plain), kind == .input, let event = try? InputEvent(decoding: body) else {
+            return true
+        }
+        switch event {
+        case let .pointer(x, y):
+            lastPoint = PointerMapper.point(x: x, y: y, displayBounds: displayBounds)
+            sink.pointer(to: lastPoint)
+        case let .scroll(dx, dy, phase, momentum):
+            sink.scroll(dx: dx, dy: dy, phase: phase, momentum: momentum)
+        }
+        return true
+    }
+
+    /// The control connection went away without a goodbye.
+    public func connectionClosed() async {
+        await end(bye: nil)
+    }
+
+    private func handle(_ message: ControlMessage) async {
+        switch message {
+        case let .configure(width, height, fps):
+            let request = (requested: PixelSize(width: Int(width), height: Int(height)), fps: min(max(Int(fps), 1), 60))
+            if current == nil {
+                await apply(request)
+            } else {
+                // A window being dragged sends many sizes; only the last one is worth a restart.
+                pending = request
+                debounceTask?.cancel()
+                debounceTask = Task { [reconfigureDebounce] in
+                    try? await Task.sleep(for: reconfigureDebounce)
+                    guard !Task.isCancelled else { return }
+                    await self.applyPending()
+                }
+            }
+        case .requestKeyframe:
+            sender.requestKeyframe()
+        case let .key(code, down, flags):
+            sink.key(code: code, down: down, flags: flags)
+        case let .button(index, down, x, y, clicks):
+            lastPoint = PointerMapper.point(x: x, y: y, displayBounds: displayBounds)
+            sink.button(index: index, down: down, at: lastPoint, clicks: clicks)
+        case let .ping(clientTime):
+            sendSealed(.pong(clientTime: clientTime, hostTime: clock()))
+        case .bye:
+            await end(bye: nil)
+        case .hello, .helloAck, .clientProof, .streamInfo, .pong:
+            await end(bye: .protocolError)
+        }
+    }
+
+    private func applyPending() async {
+        guard state == .ready, let request = pending else { return }
+        pending = nil
+        await apply(request)
+    }
+
+    private func apply(_ request: (requested: PixelSize, fps: Int)) async {
+        do {
+            let display = try await frameSource.displaySize
+            let size = StreamGeometry.fit(display: display, into: request.requested)
+            if let current, current.size == size, current.fps == request.fps { return }
+            let sender = self.sender
+            let encoder = try makeEncoder(EncoderSettings.make(size: size, fps: request.fps)) { sender.send($0) }
+            if current == nil {
+                sender.setEncoder(encoder)?.invalidate()
+                try await frameSource.start(size: size, fps: request.fps) { [weak self] event in
+                    switch event {
+                    case let .frame(buffer, captureTime): sender.encode(buffer, captureTime: captureTime)
+                    case let .stopped(reason): Task { await self?.captureStopped(reason) }
+                    }
+                }
+            } else {
+                try await frameSource.reconfigure(size: size, fps: request.fps)
+                sender.setEncoder(encoder)?.invalidate()
+            }
+            guard state == .ready else {
+                sender.setEncoder(nil)?.invalidate()
+                await frameSource.stop()
+                return
+            }
+            current = (size, request.fps)
+            sendSealed(.streamInfo(width: UInt16(clamping: size.width), height: UInt16(clamping: size.height),
+                                   displayWidth: UInt16(clamping: display.width), displayHeight: UInt16(clamping: display.height)))
+        } catch {
+            await end(bye: .captureStopped)
+        }
+    }
+
+    private func captureStopped(_ reason: String) async {
+        await end(bye: .captureStopped)
+    }
+
+    private func sendSealed(_ message: ControlMessage) {
+        guard var sealer = controlSealer else { return }
+        channel.sendControl(sealer.seal(message.encoded()))
+        controlSealer = sealer
+    }
+
+    private func end(plaintextBye reason: ByeReason) async {
+        guard state != .ended else { return }
+        channel.sendControl(ControlMessage.bye(reason).encoded())
+        await end(bye: nil)
+    }
+
+    private func end(bye reason: ByeReason?) async {
+        guard state != .ended else { return }
+        if let reason { sendSealed(.bye(reason)) }
+        let wasStreaming = current != nil
+        state = .ended
+        debounceTask?.cancel()
+        channel.close()
+        // Nothing may stay pressed on the Mac after the client is gone.
+        sink.releaseAll(at: lastPoint)
+        sender.setEncoder(nil)?.invalidate()
+        if wasStreaming { await frameSource.stop() }
+        current = nil
+        onEnded?()
+    }
+
+    private static func constantTimeEqual(_ a: Data, _ b: Data) -> Bool {
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+}

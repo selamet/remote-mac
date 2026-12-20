@@ -1,0 +1,218 @@
+import CoreGraphics
+import Foundation
+import Network
+import RemoteKit
+
+public enum HostServerError: Error { case listenerFailed(String) }
+
+/// A client's TCP control connection and, once known, its UDP flow.
+final class ConnectionChannel: SessionChannel, @unchecked Sendable {
+    private let control: NWConnection
+    private let lock = NSLock()
+    private var media: NWConnection?
+
+    init(control: NWConnection) { self.control = control }
+
+    func setMedia(_ connection: NWConnection) {
+        lock.lock(); defer { lock.unlock() }
+        if media !== connection { media = connection }
+    }
+
+    func isMedia(_ connection: NWConnection) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return media === connection
+    }
+
+    func sendControl(_ payload: Data) {
+        control.send(content: MessageFramer.frame(payload), completion: .contentProcessed { _ in })
+    }
+
+    func sendMedia(_ datagram: Data) {
+        lock.lock(); let m = media; lock.unlock()
+        m?.send(content: datagram, completion: .idempotent)
+    }
+
+    /// Lets queued data (such as a goodbye) go out, then closes.
+    func close() {
+        let control = self.control
+        control.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                     completion: .contentProcessed { _ in control.cancel() })
+        lock.lock(); let m = media; media = nil; lock.unlock()
+        m?.cancel()
+    }
+}
+
+/// Listens for one client at a time on the control (TCP) and media (UDP) ports.
+public final class HostServer: @unchecked Sendable {
+    private let shared: SharedKey
+    private let controlPort: UInt16
+    private let mediaPort: UInt16
+    private let makeFrameSource: @Sendable () -> FrameSource
+    private let inputSink: InputSink
+    private let displayBounds: @Sendable () -> CGRect
+    private let handshakeTimeout: Duration
+    private let queue = DispatchQueue(label: "remotemac.server", qos: .userInteractive)
+    private let power = PowerGuard()
+
+    private var controlListener: NWListener?
+    private var mediaListener: NWListener?
+    private var active: (session: HostSession, channel: ConnectionChannel, id: UUID)?
+
+    /// Called with true once a client has authenticated and false when its session ends.
+    public var onStateChange: (@Sendable (Bool) -> Void)?
+
+    public init(shared: SharedKey, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801,
+                frameSource: @escaping @Sendable () -> FrameSource = { ScreenFrameSource() },
+                inputSink: InputSink = CGEventInputSink(),
+                displayBounds: @escaping @Sendable () -> CGRect = { CGDisplayBounds(CGMainDisplayID()) },
+                handshakeTimeout: Duration = .seconds(5)) {
+        self.shared = shared
+        self.controlPort = controlPort
+        self.mediaPort = mediaPort
+        self.makeFrameSource = frameSource
+        self.inputSink = inputSink
+        self.displayBounds = displayBounds
+        self.handshakeTimeout = handshakeTimeout
+    }
+
+    /// Returns once both ports are listening, or throws (for example when a port is taken).
+    public func start() throws {
+        let tcp = NWParameters.tcp
+        (tcp.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.noDelay = true
+        tcp.allowLocalEndpointReuse = true
+        let udp = NWParameters.udp
+        udp.allowLocalEndpointReuse = true
+        guard let cPort = NWEndpoint.Port(rawValue: controlPort), let mPort = NWEndpoint.Port(rawValue: mediaPort) else {
+            throw HostServerError.listenerFailed("bad port")
+        }
+        let control = try NWListener(using: tcp, on: cPort)
+        let media = try NWListener(using: udp, on: mPort)
+        control.newConnectionHandler = { [weak self] in self?.acceptControl($0) }
+        media.newConnectionHandler = { [weak self] in self?.acceptMedia($0) }
+
+        let ready = DispatchSemaphore(value: 0)
+        let failure = FailureBox()
+        for listener in [control, media] {
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready: ready.signal()
+                case let .failed(error): failure.set("\(error)"); ready.signal()
+                default: break
+                }
+            }
+            listener.start(queue: queue)
+        }
+        for _ in 0..<2 where ready.wait(timeout: .now() + 3) == .timedOut { failure.set("timed out") }
+        if let message = failure.value {
+            control.cancel(); media.cancel()
+            throw HostServerError.listenerFailed(message)
+        }
+        queue.sync { controlListener = control; mediaListener = media }
+    }
+
+    public func stop() {
+        let current: (session: HostSession, channel: ConnectionChannel, id: UUID)? = queue.sync {
+            controlListener?.cancel(); mediaListener?.cancel()
+            controlListener = nil; mediaListener = nil
+            return active
+        }
+        if let current { Task { await current.session.connectionClosed() } }
+    }
+
+    private func acceptControl(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        if active != nil {
+            // One client at a time; the newcomer is told why and dropped.
+            connection.send(content: MessageFramer.frame(ControlMessage.bye(.busy).encoded()), completion: .contentProcessed { _ in })
+            connection.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                            completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+        let id = UUID()
+        let channel = ConnectionChannel(control: connection)
+        let power = self.power
+        let session = HostSession(
+            shared: shared, frameSource: makeFrameSource(), inputSink: inputSink, displayBounds: displayBounds(),
+            makeEncoder: { try VideoEncoder(settings: $0, output: $1) }, channel: channel,
+            clock: { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) },
+            onAuthenticated: { [weak self] in
+                power.hold()
+                self?.onStateChange?(true)
+            },
+            onEnded: { [weak self] in self?.sessionEnded(id) })
+        active = (session, channel, id)
+
+        let (chunks, feed) = AsyncStream<Data?>.makeStream()
+        Task {
+            var framer = MessageFramer()
+            for await chunk in chunks {
+                guard let chunk, let payloads = try? framer.append(chunk) else {
+                    // Closed, or a length no honest client would send.
+                    await session.connectionClosed()
+                    break
+                }
+                for payload in payloads { await session.receiveControl(payload) }
+            }
+        }
+        receiveControl(connection, feed)
+
+        // An unauthenticated connection may not hold the only slot for long.
+        queue.asyncAfter(deadline: .now() + .nanoseconds(Int(handshakeTimeout.components.seconds) * 1_000_000_000
+                                                           + Int(handshakeTimeout.components.attoseconds / 1_000_000_000))) {
+            Task { if await !session.isAuthenticated { await session.connectionClosed() } }
+        }
+    }
+
+    private func receiveControl(_ connection: NWConnection, _ feed: AsyncStream<Data?>.Continuation) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, complete, error in
+            if let data, !data.isEmpty { feed.yield(data) }
+            if complete || error != nil {
+                feed.yield(nil)
+                feed.finish()
+                return
+            }
+            self?.receiveControl(connection, feed)
+        }
+    }
+
+    private func sessionEnded(_ id: UUID) {
+        queue.async { [weak self] in
+            guard let self, let active = self.active, active.id == id else { return }
+            self.active = nil
+            self.power.release()
+            self.onStateChange?(false)
+        }
+    }
+
+    private func acceptMedia(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        let (datagrams, feed) = AsyncStream<Data>.makeStream()
+        Task { [weak self] in
+            for await datagram in datagrams {
+                guard let self, let current = self.queue.sync(execute: { self.active }) else { connection.cancel(); break }
+                if await current.session.receiveMedia(datagram) {
+                    // The first authentic datagram tells us where to send video.
+                    current.channel.setMedia(connection)
+                } else if !current.channel.isMedia(connection) {
+                    connection.cancel()
+                    break
+                }
+            }
+        }
+        receiveMedia(connection, feed)
+    }
+
+    private func receiveMedia(_ connection: NWConnection, _ feed: AsyncStream<Data>.Continuation) {
+        connection.receiveMessage { [weak self] data, _, _, error in
+            if let data, !data.isEmpty { feed.yield(data) }
+            if error != nil { feed.finish(); return }
+            self?.receiveMedia(connection, feed)
+        }
+    }
+}
+
+private final class FailureBox: @unchecked Sendable {
+    private let lock = NSLock(); private var message: String?
+    func set(_ m: String) { lock.lock(); if message == nil { message = m }; lock.unlock() }
+    var value: String? { lock.lock(); defer { lock.unlock() }; return message }
+}
