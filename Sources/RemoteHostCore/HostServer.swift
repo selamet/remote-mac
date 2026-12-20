@@ -77,6 +77,15 @@ public final class HostServer: @unchecked Sendable {
     private static let maxSessions = 8
     private var waiting: [UUID: (device: DeviceInfo, answer: CheckedContinuation<Bool, Never>)] = [:]
 
+    /// Where this Mac waits for devices that are not on its network, when it does.
+    private var relay: RelayRoute?
+    private var relayWaiting: NWConnection?
+    private var relayFailures = 0
+    private var relayHeard = DispatchTime.now()
+    private var relayWatch: DispatchSourceTimer?
+    /// Keeps each relayed session's address known to the relay.
+    private var relayBeats: [UUID: DispatchSourceTimer] = [:]
+
     /// Called with true once a client has authenticated and false when its session ends.
     public var onStateChange: (@Sendable (Bool) -> Void)?
     /// The device that was just let in, or nil when its session ended.
@@ -174,6 +183,9 @@ public final class HostServer: @unchecked Sendable {
                 onApprovalClosed?(id)
             }
             waiting.removeAll()
+            relay = nil
+            relayWatch?.cancel(); relayWatch = nil
+            relayWaiting?.cancel(); relayWaiting = nil
             return (listeners, sessions.values.map(\.session))
         }
         Self.close(listeners)
@@ -188,6 +200,12 @@ public final class HostServer: @unchecked Sendable {
 
     private func acceptControl(_ connection: NWConnection) {
         connection.start(queue: queue)
+        adopt(connection, initial: Data(), relayToken: nil)
+    }
+
+    /// Takes a control connection, however it got here, and runs a session on it. `initial` is
+    /// what was already read from it; a relayed connection also gets its media path set up.
+    private func adopt(_ connection: NWConnection, initial: Data, relayToken: Data?) {
         // Anyone may knock, but strangers never hold the client slot, and when too many are
         // waiting the oldest one makes room: a real client finishes its handshake in milliseconds.
         if order.count >= Self.maxSessions, let oldest = order.first(where: { $0 != active?.id }), let entry = sessions[oldest] {
@@ -214,6 +232,7 @@ public final class HostServer: @unchecked Sendable {
             approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe, statusSource: statusSource, appLister: appLister)
         sessions[id] = (session, channel)
         order.append(id)
+        if let relayToken, let relay { openRelayMedia(id, session, channel, token: relayToken, route: relay) }
 
         let (chunks, feed) = AsyncStream<Data?>.makeStream()
         Task {
@@ -227,6 +246,7 @@ public final class HostServer: @unchecked Sendable {
                 for payload in payloads { await session.receiveControl(payload) }
             }
         }
+        if !initial.isEmpty { feed.yield(initial) }
         receiveControl(connection, feed)
 
         let timeout = handshakeTimeout.components
@@ -265,6 +285,7 @@ public final class HostServer: @unchecked Sendable {
     }
 
     private func forget(_ id: UUID) {
+        relayBeats.removeValue(forKey: id)?.cancel()
         sessions[id] = nil
         order.removeAll { $0 == id }
     }
@@ -297,6 +318,113 @@ public final class HostServer: @unchecked Sendable {
         }
     }
 
+    // MARK: - Relay
+
+    /// Starts waiting at the relay, so a device anywhere can reach this Mac. Call after `start()`.
+    /// The wait is kept up for as long as the server runs: after each session, and after any loss.
+    public func attachRelay(_ route: RelayRoute) {
+        queue.async { [weak self] in
+            guard let self, self.controlListener != nil else { return }
+            self.relay = route
+            self.relayHeard = .now()
+            let watch = DispatchSource.makeTimerSource(queue: self.queue)
+            watch.schedule(deadline: .now() + 30, repeating: 30)
+            watch.setEventHandler { [weak self] in
+                // The relay pings a waiting Mac every 20 seconds; silence means the path died quietly.
+                guard let self, let waiting = self.relayWaiting else { return }
+                if Double(DispatchTime.now().uptimeNanoseconds - self.relayHeard.uptimeNanoseconds) / 1e9 > 75 { self.relayLost(waiting) }
+            }
+            watch.resume()
+            self.relayWatch?.cancel()
+            self.relayWatch = watch
+            self.openRelay()
+        }
+    }
+
+    private func openRelay() {
+        guard let relay, relayWaiting == nil, let port = NWEndpoint.Port(rawValue: relay.tcpPort) else { return }
+        let tcp = NWParameters.tcp
+        if let options = tcp.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options {
+            options.noDelay = true
+            options.enableKeepalive = true
+            options.keepaliveIdle = 30
+            options.keepaliveInterval = 10
+            options.keepaliveCount = 3
+        }
+        let connection = NWConnection(host: NWEndpoint.Host(relay.host), port: port, using: tcp)
+        relayWaiting = connection
+        relayHeard = .now()
+        let greeting = GreetingBox()
+        connection.stateUpdateHandler = { [weak self] state in
+            guard let self, self.relayWaiting === connection else { return }
+            switch state {
+            case .ready:
+                connection.send(content: RelayWire.preamble(role: .host, id: RelayWire.id(for: self.shared)), completion: .contentProcessed { _ in })
+                self.readRelayGreeting(connection, greeting)
+            case .failed, .waiting:
+                self.relayLost(connection)
+            default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+
+    private func readRelayGreeting(_ connection: NWConnection, _ greeting: GreetingBox) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, complete, error in
+            guard let self, self.relayWaiting === connection else { return }
+            if let data, !data.isEmpty {
+                self.relayHeard = .now()
+                switch greeting.value.append(data) {
+                case let .paired(token, rest):
+                    // This connection is a client's now; another one takes its place in the wait.
+                    self.relayWaiting = nil
+                    self.relayFailures = 0
+                    connection.stateUpdateHandler = nil
+                    self.adopt(connection, initial: rest, relayToken: token)
+                    self.openRelay()
+                    return
+                case .offline, .invalid:
+                    return self.relayLost(connection)
+                case nil:
+                    self.relayFailures = 0
+                }
+            }
+            if complete || error != nil { return self.relayLost(connection) }
+            self.readRelayGreeting(connection, greeting)
+        }
+    }
+
+    /// Tries again, a little later each time, for as long as the server runs.
+    private func relayLost(_ connection: NWConnection) {
+        guard relayWaiting === connection else { return }
+        connection.stateUpdateHandler = nil
+        connection.cancel()
+        relayWaiting = nil
+        relayFailures += 1
+        let delay = min(30.0, pow(2.0, Double(min(relayFailures, 5))))
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in self?.openRelay() }
+    }
+
+    private func openRelayMedia(_ id: UUID, _ session: HostSession, _ channel: ConnectionChannel, token: Data, route: RelayRoute) {
+        guard let port = NWEndpoint.Port(rawValue: route.udpPort) else { return }
+        let connection = NWConnection(host: NWEndpoint.Host(route.host), port: port, using: .udp)
+        connection.start(queue: queue)
+        // The path is the relay's and nobody else's, so it is used from the start.
+        channel.setMedia(connection)
+        let registration = RelayWire.registration(role: .host, token: token)
+        connection.send(content: registration, completion: .idempotent)
+        let beat = DispatchSource.makeTimerSource(queue: queue)
+        beat.schedule(deadline: .now() + .milliseconds(300), repeating: 2)
+        beat.setEventHandler { connection.send(content: registration, completion: .idempotent) }
+        beat.resume()
+        relayBeats[id] = beat
+
+        let (datagrams, feed) = AsyncStream<Data>.makeStream()
+        Task { for await datagram in datagrams { _ = await session.receiveMedia(datagram) } }
+        receiveMedia(connection, feed)
+    }
+
     private func acceptMedia(_ connection: NWConnection) {
         connection.start(queue: queue)
         let (datagrams, feed) = AsyncStream<Data>.makeStream()
@@ -323,6 +451,8 @@ public final class HostServer: @unchecked Sendable {
         }
     }
 }
+
+private final class GreetingBox: @unchecked Sendable { var value = RelayGreeting() }
 
 private final class FailureBox: @unchecked Sendable {
     private let lock = NSLock(); private var message: String?

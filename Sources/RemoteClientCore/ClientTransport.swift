@@ -19,6 +19,8 @@ public enum ClientState: Equatable, Sendable {
 public final class ClientTransport: @unchecked Sendable {
     public static let unreachableMessage = "Mac'e ulaşılamıyor"
     public static let lostMessage = "Bağlantı kesildi"
+    /// Said by the relay: the Mac is not waiting there (off, asleep, or Remote Mac is not running).
+    public static let offlineMessage = "Mac şu an çevrimdışı"
 
     public static func message(for reason: ByeReason) -> String {
         switch reason {
@@ -59,6 +61,10 @@ public final class ClientTransport: @unchecked Sendable {
     private let mediaPort: UInt16
     private let connectTimeout: TimeInterval
     private let idleTimeout: TimeInterval
+    /// Set when the Mac is reached through the relay instead of directly.
+    private let relay: RelayRoute?
+    private var relayGreeting: RelayGreeting?
+    private var relayToken: Data?
     private let queue = DispatchQueue(label: "remotemac.client", qos: .userInteractive)
 
     private var phase = Phase.idle
@@ -92,7 +98,8 @@ public final class ClientTransport: @unchecked Sendable {
     private var meter = LatencyMeter()
 
     public init(host: String, shared: SharedKey, device: DeviceKey, deviceName: String, controlPort: UInt16 = 47800, mediaPort: UInt16 = 47801, connectTimeout: TimeInterval = 5,
-                idleTimeout: TimeInterval = 5) {
+                idleTimeout: TimeInterval = 5, relay: RelayRoute? = nil) {
+        self.relay = relay
         self.host = host
         self.shared = shared
         self.device = device
@@ -145,12 +152,12 @@ public final class ClientTransport: @unchecked Sendable {
 
     public func connect() {
         queue.async {
-            guard self.phase == .idle, let port = NWEndpoint.Port(rawValue: self.controlPort) else { return }
+            guard self.phase == .idle, let port = NWEndpoint.Port(rawValue: self.relay?.tcpPort ?? self.controlPort) else { return }
             self.phase = .awaitingAck
             self.onState?(.connecting)
             let tcp = NWParameters.tcp
             (tcp.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.noDelay = true
-            let connection = NWConnection(host: NWEndpoint.Host(self.host), port: port, using: tcp)
+            let connection = NWConnection(host: NWEndpoint.Host(self.relay?.host ?? self.host), port: port, using: tcp)
             self.control = connection
             connection.stateUpdateHandler = { [weak self] state in
                 guard let self else { return }
@@ -158,7 +165,13 @@ public final class ClientTransport: @unchecked Sendable {
                 case .ready:
                     var generator = SystemRandomNumberGenerator()
                     self.clientNonce = Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
-                    self.sendPlain(.hello(version: protocolVersion, clientNonce: self.clientNonce))
+                    if self.relay != nil {
+                        // The relay answers first; the hello goes out once it has joined us to the Mac.
+                        self.relayGreeting = RelayGreeting()
+                        connection.send(content: RelayWire.preamble(role: .client, id: RelayWire.id(for: self.shared)), completion: .contentProcessed { _ in })
+                    } else {
+                        self.sendPlain(.hello(version: protocolVersion, clientNonce: self.clientNonce))
+                    }
                     self.receiveControl(connection)
                 case .waiting, .failed:
                     self.finish(self.phase == .ready ? Self.lostMessage : Self.unreachableMessage)
@@ -218,7 +231,24 @@ public final class ClientTransport: @unchecked Sendable {
     private func receiveControl(_ connection: NWConnection) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, complete, error in
             guard let self, self.phase != .ended else { return }
-            if let data, !data.isEmpty {
+            if var data, !data.isEmpty {
+                if var greeting = self.relayGreeting {
+                    let event = greeting.append(data)
+                    self.relayGreeting = greeting
+                    switch event {
+                    case let .paired(token, rest):
+                        self.relayGreeting = nil
+                        self.relayToken = token
+                        self.sendPlain(.hello(version: protocolVersion, clientNonce: self.clientNonce))
+                        data = rest
+                    case .offline:
+                        return self.finish(Self.offlineMessage)
+                    case .invalid:
+                        return self.finish(Self.unreachableMessage)
+                    case nil:
+                        data = Data()
+                    }
+                }
                 guard let payloads = try? self.framer.append(data) else { return self.finish(Self.message(for: .protocolError)) }
                 for payload in payloads where self.phase != .ended { self.handleControl(payload) }
             }
@@ -342,12 +372,19 @@ public final class ClientTransport: @unchecked Sendable {
     // MARK: - Media
 
     private func openMedia() {
-        guard let port = NWEndpoint.Port(rawValue: mediaPort) else { return }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .udp)
+        guard let port = NWEndpoint.Port(rawValue: relay?.udpPort ?? mediaPort) else { return }
+        let connection = NWConnection(host: NWEndpoint.Host(relay?.host ?? host), port: port, using: .udp)
         media = connection
         connection.start(queue: queue)
+        register()
         announce()
         receiveMedia(connection)
+    }
+
+    /// Tells the relay which address this end's datagrams come from. Nothing to do without one.
+    private func register() {
+        guard let relayToken, let media else { return }
+        media.send(content: RelayWire.registration(role: .client, token: relayToken), completion: .idempotent)
     }
 
     /// An empty datagram that tells the host where to send video.
@@ -405,6 +442,7 @@ public final class ClientTransport: @unchecked Sendable {
             if silence > self.idleTimeout { return self.finish(Self.lostMessage) }
             // Until video arrives the announcement may have been lost; after that once a second
             // keeps address translation on the path from forgetting us.
+            if !self.videoSeen || self.ticks % 5 == 0 { self.register() }
             if self.hostConfirmed, !self.videoSeen || self.ticks % 5 == 0 { self.announce() }
             if self.ticks % 5 == 0 { self.sendSealed(.ping(clientTime: Self.now())) }
         }
