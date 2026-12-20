@@ -1,0 +1,20 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "RemoteMac",
+    platforms: [.macOS(.v26)],
+    targets: [
+        .target(name: "RemoteKit"),
+        .target(name: "RemoteHostCore", dependencies: ["RemoteKit"]),
+        .target(name: "RemoteClientCore", dependencies: ["RemoteKit"]),
+        .target(name: "RemoteUI"),
+        .executableTarget(name: "RemoteHost", dependencies: ["RemoteHostCore", "RemoteUI"]),
+        .executableTarget(name: "RemoteClient", dependencies: ["RemoteClientCore", "RemoteUI"]),
+        .testTarget(name: "RemoteKitTests", dependencies: ["RemoteKit"]),
+        .testTarget(name: "RemoteHostCoreTests", dependencies: ["RemoteHostCore"]),
+        .testTarget(name: "RemoteClientCoreTests", dependencies: ["RemoteClientCore"]),
+        .testTarget(name: "EndToEndTests", dependencies: ["RemoteKit", "RemoteHostCore", "RemoteClientCore"]),
+    ],
+    swiftLanguageModes: [.v5]
+)
