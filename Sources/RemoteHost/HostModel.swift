@@ -1,3 +1,4 @@
+import UserNotifications
 import AppKit
 import OSLog
 import ApplicationServices
@@ -58,6 +59,21 @@ final class HostModel: ObservableObject {
         if let runningRecord { historyStore.end(runningRecord) }
         runningRecord = device.map { historyStore.begin(device: $0) }
         connectedDevice = device?.name
+        if let device { announce(device) }
+    }
+
+    /// A system notification, so whoever is at the Mac knows it is being controlled.
+    private func announce(_ device: DeviceInfo) {
+        // Without a bundle (swift run) there is no notification centre to talk to.
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Remote Mac"
+            content.body = "\(device.name) bu Mac'e bağlandı."
+            center.add(UNNotificationRequest(identifier: "client-connected", content: content, trigger: nil))
+        }
     }
 
     private init() {

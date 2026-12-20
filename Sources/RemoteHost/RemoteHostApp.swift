@@ -13,7 +13,8 @@ struct RemoteHostApp: App {
         MenuBarExtra {
             HostPanel(model: model)
         } label: {
-            Image(nsImage: MenuBarIcon.image).accessibilityLabel("Remote Mac")
+            Image(nsImage: model.connected ? MenuBarIcon.connected : MenuBarIcon.image)
+                .accessibilityLabel(model.connected ? "Remote Mac, bir cihaz bağlı" : "Remote Mac")
         }
         .menuBarExtraStyle(.window)
     }
@@ -44,6 +45,23 @@ enum MenuBarIcon {
             path.stroke()
             NSColor.black.setFill()
             NSBezierPath(roundedRect: NSRect(x: 37 * u, y: rect.midY - 7 * u, width: 26 * u, height: 14 * u), xRadius: 7 * u, yRadius: 7 * u).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    /// While a device is connected the mark is filled in, so a glance at the menu bar tells.
+    static let connected: NSImage = {
+        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { rect in
+            let u = rect.width / 100
+            let body = NSRect(x: 8 * u, y: rect.midY - 26 * u, width: 84 * u, height: 52 * u)
+            let path = NSBezierPath(roundedRect: body, xRadius: 26 * u, yRadius: 26 * u)
+            // The centre pill is cut out of the filled shape.
+            path.append(NSBezierPath(roundedRect: NSRect(x: 37 * u, y: rect.midY - 7 * u, width: 26 * u, height: 14 * u), xRadius: 7 * u, yRadius: 7 * u))
+            path.windingRule = .evenOdd
+            NSColor.black.setFill()
+            path.fill()
             return true
         }
         image.isTemplate = true
@@ -231,7 +249,7 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 18) {
                 LogoMark().frame(width: 56, height: 56)
                 Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
-                if model.connected { Headline("Bir cihaz\n", "bağlı", size: 42) } else { Headline("Remote Mac ile\n", "tara, bağlan", size: 42) }
+                if model.connected { Headline((model.connectedDevice ?? "Bir cihaz") + "\n", "bağlı", size: 42) } else { Headline("Remote Mac ile\n", "tara, bağlan", size: 42) }
                 Text("Telefonunda Remote Mac'i açıp kodu tara ya da bağlantıyı kendi cihazına paylaş. Kodu alan herkes bu Mac'i kullanabilir.")
                     .font(Theme.font(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 if let problem = model.problem {
