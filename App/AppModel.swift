@@ -29,7 +29,8 @@ final class AppModel: ObservableObject {
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
-    private static let autoKeyboardKey = "keyboard.auto"
+    /// A new name on purpose: it used to start on, and whoever has the old value never chose it.
+    private static let autoKeyboardKey = "keyboard.auto.chosen"
     private static let trackpadKey = "pointer.trackpad"
 
     @Published private(set) var screen = Screen.welcome
@@ -94,7 +95,7 @@ final class AppModel: ObservableObject {
         didSet { video.barHeight = keysShown ? 56 : 0 }
     }
     /// Open the keyboard by itself when a text field is tapped on the Mac.
-    @Published var autoKeyboard: Bool = UserDefaults.standard.object(forKey: AppModel.autoKeyboardKey) as? Bool ?? true {
+    @Published var autoKeyboard: Bool = UserDefaults.standard.object(forKey: AppModel.autoKeyboardKey) as? Bool ?? false {
         didSet {
             UserDefaults.standard.set(autoKeyboard, forKey: Self.autoKeyboardKey)
             keyboardRule.enabled = autoKeyboard

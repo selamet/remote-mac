@@ -286,6 +286,7 @@ struct SessionView: View {
             Toggle(isOn: $model.soundOn) { Label("Mac'in sesi", systemImage: "speaker.wave.2") }
             Toggle(isOn: $model.curtainOn) { Label("Mac'in ekranını karart", systemImage: "eye.slash") }
             Toggle(isOn: $model.trackpadMode) { Label("İzleme dörtgeni kipi", systemImage: "cursorarrow.motionlines") }
+            Toggle(isOn: $model.autoKeyboard) { Label("Oto klavye", systemImage: "keyboard.badge.ellipsis") }
             Picker("Görüntü kalitesi", selection: $model.quality) {
                 ForEach(StreamQuality.allCases, id: \.self) { option in
                     Text("\(option.title) · \(option.detail)").tag(option)
