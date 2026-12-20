@@ -154,6 +154,19 @@ public struct ZoomViewport: Equatable, Sendable {
         clamp(viewSize)
     }
 
+    /// Whether the whole picture can be seen above what covers the view, without zoom.
+    public func fits(pictureHeight: CGFloat, viewSize: CGSize) -> Bool {
+        scale == 1 && cover > 0 && pictureHeight > 0 && pictureHeight <= viewSize.height - cover
+    }
+
+    /// Puts a picture that fits in the middle of the part left open. False when it does not fit.
+    @discardableResult
+    public mutating func centreAboveCover(pictureHeight: CGFloat, viewSize: CGSize) -> Bool {
+        guard fits(pictureHeight: pictureHeight, viewSize: viewSize) else { return false }
+        offset = CGSize(width: 0, height: -cover / 2)
+        return true
+    }
+
     /// Moves the picture by hand, as far as zoom and cover allow.
     public mutating func slide(dx: CGFloat = 0, dy: CGFloat, viewSize: CGSize) {
         offset.width += dx
