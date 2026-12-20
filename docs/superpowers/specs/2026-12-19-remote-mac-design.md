@@ -1,4 +1,4 @@
-# Uzak Mac — Tasarım
+# Remote Mac — Tasarım
 
 Tarih: 19 Aralık 2026
 Durum: onaylandı (20 Aralık 2026). İlk sürümün kapsamı: Mac'ten Mac'e.

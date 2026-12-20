@@ -22,7 +22,8 @@
 - Portlar: kontrol TCP 47800, medya UDP 47801. UDP yükü en fazla 1200 bayt (şifreleme ek yükü dahil).
 - Paket kimlikleri: `com.selametsamli.remotemac.host`, `com.selametsamli.remotemac.client`.
 - Bütçeler (mini'de, sistem geneli fark): yayın sırasında en fazla 250 MB ve tek çekirdeğin %25'i; bağlı değilken en fazla 30 MB. Gecikme (yakalamadan ekrana, ağ hariç): boşta %95'te 35 ms, tam yükte %95'te 60 ms.
-- Commit biçimi: `RM-<görev no>-<tip>: <açıklama>`, AI atfı yok. Dal adı: `RM-2`.
+- Uygulamanın adı **Remote Mac** (20 Aralık 2026). Logo: tuvaldeki A önerisi (çentikli oval, ortasında mini); menü çubuğunda düz halka hali.
+- Her görev bir GitHub issue'sudur (`selamet/remote-mac`, issue numarası = görev numarası). Commit biçimi: `RM-<issue no>-<tip>: <açıklama>`, AI atfı yok. Her görev kendi `RM-<issue no>` dalında yapılır, testleri geçince `main`'e ileri sarılarak alınır ve itilir; issue commit'e bağlanarak kapatılır.
 
 ## İnceleme odağı
 
@@ -77,7 +78,7 @@ scripts/bundle.sh         builds and signs the two .app bundles
 
 ---
 
-### Görev 1: Paket iskeleti ve bayt okuma/yazma
+### Task 1: Paket iskeleti ve bayt okuma/yazma
 
 **Dosyalar:** Oluştur: `Package.swift`, `.gitignore`, `Sources/RemoteKit/Wire.swift`, `Tests/RemoteKitTests/WireTests.swift`; diğer hedefler için boş birer yer tutucu kaynak dosya.
 
@@ -121,7 +122,7 @@ Bütün tamsayılar big-endian.
 - [ ] **Adım 5:** `swift test --filter WireTests` — 3 test geçer.
 - [ ] **Adım 6:** Commit: `RM-1-core: add package scaffold and byte reader/writer`
 
-### Görev 2: Kontrol mesajları, girdi olayları ve çerçeveleme
+### Task 2: Kontrol mesajları, girdi olayları ve çerçeveleme
 
 **Dosyalar:** Oluştur: `Sources/RemoteKit/ControlMessage.swift`, `MessageFramer.swift`, `InputEvent.swift`; test: `Tests/RemoteKitTests/ControlMessageTests.swift`, `MessageFramerTests.swift`.
 
@@ -174,7 +175,7 @@ public struct MessageFramer { public static let maxLength = 1 << 20
 - [ ] **Adım 4:** `swift test --filter RemoteKitTests` — geçer.
 - [ ] **Adım 5:** Commit: `RM-2-core: add control messages, input events and framing`
 
-### Görev 3: Video paketleme ve birleştirme
+### Task 3: Video paketleme ve birleştirme
 
 **Dosyalar:** Oluştur: `Sources/RemoteKit/VideoPacket.swift`; test: `Tests/RemoteKitTests/VideoPacketTests.swift`.
 
@@ -225,7 +226,7 @@ func frame(_ n: UInt32, key: Bool, size: Int = 3000) -> EncodedFrame {
 - [ ] **Adım 4:** `swift test --filter VideoPacketTests` — 5 test geçer.
 - [ ] **Adım 5:** Commit: `RM-3-core: add video packetizer and reassembler`
 
-### Görev 4: Oturum şifrelemesi
+### Task 4: Oturum şifrelemesi
 
 **Dosyalar:** Oluştur: `Sources/RemoteKit/SessionCrypto.swift`, `MediaPacket.swift`; test: `Tests/RemoteKitTests/SessionCryptoTests.swift`.
 
@@ -254,7 +255,7 @@ Türetme: HKDF-SHA256, girdi anahtarı ortak anahtar, tuz `clientNonce + hostNon
 - [ ] **Adım 4:** `swift test --filter SessionCryptoTests` — 9 test geçer.
 - [ ] **Adım 5:** Commit: `RM-4-core: add session key derivation and packet sealing`
 
-### Görev 5: Yapay bağlantı ve uçtan uca aktarım testi
+### Task 5: Yapay bağlantı ve uçtan uca aktarım testi
 
 **Dosyalar:** Oluştur: `Sources/RemoteKit/SimulatedLink.swift`; test: `Tests/RemoteKitTests/TransportLoopTests.swift`.
 
@@ -270,7 +271,7 @@ public struct SimulatedLink { public init(lossPercent: Int, reorderWindow: Int, 
 - [ ] **Adım 4:** `swift test --filter TransportLoopTests` — 2 test geçer. Geçmezse hata Görev 3 ya da 4'tedir; orada düzelt.
 - [ ] **Adım 5:** Commit: `RM-5-test: add simulated link and transport loop tests`
 
-### Görev 6: Görüntü geometrisi, kare kaynağı ve sıkıştırıcı
+### Task 6: Görüntü geometrisi, kare kaynağı ve sıkıştırıcı
 
 **Dosyalar:** Oluştur: `Sources/RemoteHostCore/StreamGeometry.swift`, `FrameSource.swift`, `VideoEncoder.swift`; test: `Tests/RemoteHostCoreTests/StreamGeometryTests.swift`, `VideoEncoderTests.swift`.
 
@@ -316,7 +317,7 @@ public final class VideoEncoder { public init(settings: EncoderSettings, output:
 - [ ] **Adım 4:** `swift test --filter RemoteHostCoreTests` — 5 test geçer.
 - [ ] **Adım 5:** Commit: `RM-6-feat: add capture source, encoder and stream geometry`
 
-### Görev 7: Girdi aktarma
+### Task 7: Girdi aktarma
 
 **Dosyalar:** Oluştur: `Sources/RemoteHostCore/InputSink.swift`; test: `Tests/RemoteHostCoreTests/InputSinkTests.swift`.
 
@@ -343,7 +344,7 @@ public final class TrackingInputSink: InputSink {     // wraps another sink and 
 - [ ] **Adım 4:** `swift test --filter InputSinkTests` — 4 test geçer.
 - [ ] **Adım 5:** Commit: `RM-7-feat: add input injection with held-key release`
 
-### Görev 8: Ajan oturumu ve sunucu
+### Task 8: Ajan oturumu ve sunucu
 
 **Dosyalar:** Oluştur: `Sources/RemoteHostCore/HostSession.swift`, `HostServer.swift`, `KeyStore.swift`, `PowerGuard.swift`; test: `Tests/RemoteHostCoreTests/HostSessionTests.swift`.
 
@@ -382,7 +383,7 @@ Oturum akışı: `hello` (sürüm eşleşmezse `bye(.protocolError)`) → `hello
 - [ ] **Adım 4:** `swift test --filter HostSessionTests` — 11 test geçer.
 - [ ] **Adım 5:** Commit: `RM-8-feat: add host session, server, key store and power guard`
 
-### Görev 9: İstemci aktarımı ve video çözme
+### Task 9: İstemci aktarımı ve video çözme
 
 **Dosyalar:** Oluştur: `Sources/RemoteClientCore/ClientTransport.swift`, `HEVCSampleBuilder.swift`, `LatencyMeter.swift`; test: `Tests/RemoteClientCoreTests/HEVCSampleBuilderTests.swift`, `LatencyMeterTests.swift`, `Tests/EndToEndTests/LoopbackSessionTests.swift`.
 
@@ -413,7 +414,7 @@ public struct LatencyMeter { public init()
 - [ ] **Adım 4:** Aynı komut — 7 test geçer. Ardından `swift test` — bütün paket geçer.
 - [ ] **Adım 5:** Commit: `RM-9-feat: add client transport, HEVC sample builder and latency meter`
 
-### Görev 10: Uygulamalar ve paketleme
+### Task 10: Uygulamalar ve paketleme
 
 **Dosyalar:** Oluştur: `Sources/RemoteClientCore/VideoDisplayView.swift`, `InputCapture.swift`, `Sources/RemoteHost/main.swift`, `Sources/RemoteClient/main.swift`, `scripts/bundle.sh`, `scripts/Host-Info.plist`, `scripts/Client-Info.plist`; test: `Tests/RemoteClientCoreTests/InputCaptureTests.swift`.
 
@@ -450,7 +451,7 @@ Ajan (`RemoteHost`): `LSUIElement` menü çubuğu uygulaması. Menü: durum sat�
 - [ ] **Adım 4:** `swift test` — bütün paket geçer. `SIGN_IDENTITY="<kimlik>" scripts/bundle.sh` — `build/RemoteHost.app` ve `build/RemoteClient.app` oluşur; `codesign --verify --strict build/*.app` çıktı vermeden biter.
 - [ ] **Adım 5:** Commit: `RM-10-feat: add host and client apps and bundling script`
 
-### Görev 11: Gerçek makinelerde doğrulama ve ölçüm
+### Task 11: Gerçek makinelerde doğrulama ve ölçüm
 
 **Dosyalar:** Değiştir: `docs/superpowers/specs/2026-12-19-remote-mac-design.md` (sonuç bölümü eklenir).
 
