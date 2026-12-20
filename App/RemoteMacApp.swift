@@ -275,7 +275,8 @@ struct SessionView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.keysShown)
-        .statusBarHidden()
+        // In a window on iPad the system draws its bar regardless; hiding it only loses the inset.
+        .statusBarHidden(UIDevice.current.userInterfaceIdiom != .pad)
         .persistentSystemOverlays(.hidden)
     }
 

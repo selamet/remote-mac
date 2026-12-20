@@ -355,11 +355,15 @@ final class VideoView: UIView {
     private var keyboardOverlap: CGFloat = 0
 
     @objc private func keyboardMoved(_ note: Notification) {
-        guard let window else { return }
+        guard let window, let holder = superview else { return }
         if note.name == UIResponder.keyboardWillHideNotification {
             keyboardOverlap = 0
         } else if let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue {
-            keyboardOverlap = max(0, window.bounds.height - window.convert(frame, from: nil).minY)
+            // The frame is in screen coordinates, and on iPad the app's window need not fill the
+            // screen. Only the part of the keyboard that really lies over the picture counts.
+            let screen = (note.object as? UIScreen ?? window.screen).coordinateSpace
+            let covered = holder.bounds.intersection(holder.convert(frame, from: screen))
+            keyboardOverlap = covered.isNull || covered.height < 1 ? 0 : max(0, holder.bounds.maxY - covered.minY)
         }
         updateCover(animated: true)
     }
