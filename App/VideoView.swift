@@ -22,7 +22,16 @@ final class VideoView: UIView {
     var onKeyboardChange: ((Bool) -> Void)?
 
     private var lastReported = PixelSize(width: 0, height: 0)
+    /// Where the button is held down on the Mac, while it is.
     private var pressed: (x: UInt16, y: UInt16)?
+    private var press = DirectPress()
+    private var pressClicks: UInt8 = 1
+    private var pressSerial = 0
+    private var twoFingerPan: UIPanGestureRecognizer?
+    private var intent = TwoFingerIntent()
+    private var travelled: CGFloat = 0
+    private var scrollSent = false
+    private var zooming = false
     private var lastScrollPoint: CGPoint?
 
     /// Trackpad mode: the finger steers the pointer from where it is instead of jumping to the touch.
@@ -51,11 +60,14 @@ final class VideoView: UIView {
         let pan = UIPanGestureRecognizer(target: self, action: #selector(scroll(_:)))
         pan.minimumNumberOfTouches = 2
         pan.maximumNumberOfTouches = 2
+        pan.delegate = self
+        twoFingerPan = pan
         addGestureRecognizer(pan)
         let secondary = UITapGestureRecognizer(target: self, action: #selector(secondaryTap(_:)))
         secondary.numberOfTouchesRequired = 2
         addGestureRecognizer(secondary)
         pinch.isEnabled = false
+        pinch.delegate = self
         addGestureRecognizer(pinch)
         let fourFingers = FourFingerPinchRecognizer(target: self, action: #selector(fourFingerPinched(_:)))
         fourFingers.delegate = self
@@ -233,11 +245,41 @@ final class VideoView: UIView {
             gesture.began(at: touch.location(in: superview), time: touch.timestamp)
             return
         }
-        guard pressed == nil, event?.allTouches?.count == 1, let n = point(touch, clamp: false) else { return }
-        pressed = n
-        pointer.place(x: n.x, y: n.y)
-        onInput?(.pointer(x: n.x, y: n.y))
-        onControl?(.button(index: 0, down: true, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch.tapCount, 1))))
+        // A second finger: this is a scroll or a swipe, and the first finger never clicked.
+        guard event?.allTouches?.count == 1 else { return apply(press.cancelled()) }
+        guard !press.isActive, point(touch, clamp: false) != nil else { return }
+        pressClicks = UInt8(clamping: max(touch.tapCount, 1))
+        apply(press.began(at: touch.location(in: self), time: touch.timestamp))
+        // A finger that stays put becomes a press without waiting for it to move.
+        pressSerial += 1
+        let serial = pressSerial
+        DispatchQueue.main.asyncAfter(deadline: .now() + DirectPress.wait + 0.01) { [weak self] in
+            guard let self, self.pressSerial == serial else { return }
+            self.apply(self.press.held(time: ProcessInfo.processInfo.systemUptime))
+        }
+    }
+
+    private func apply(_ actions: [DirectPress.Action]) {
+        for action in actions {
+            switch action {
+            case let .down(location):
+                guard let n = InputCapture.clamped(location, viewSize: bounds.size, pictureSize: pictureSize) else { continue }
+                pressed = n
+                pointer.place(x: n.x, y: n.y)
+                onInput?(.pointer(x: n.x, y: n.y))
+                onControl?(.button(index: 0, down: true, x: n.x, y: n.y, clicks: pressClicks))
+            case let .move(location):
+                guard pressed != nil, let n = InputCapture.clamped(location, viewSize: bounds.size, pictureSize: pictureSize) else { continue }
+                pressed = n
+                pointer.place(x: n.x, y: n.y)
+                onInput?(.pointer(x: n.x, y: n.y))
+            case let .up(location):
+                guard let held = pressed else { continue }
+                let n = InputCapture.clamped(location, viewSize: bounds.size, pictureSize: pictureSize) ?? held
+                pressed = nil
+                onControl?(.button(index: 0, down: false, x: n.x, y: n.y, clicks: pressClicks))
+            }
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -248,10 +290,8 @@ final class VideoView: UIView {
             perform(gesture.moved(to: touch.location(in: superview), time: touch.timestamp))
             return
         }
-        guard pressed != nil, let n = point(touch, clamp: true) else { return }
-        pressed = n
-        pointer.place(x: n.x, y: n.y)
-        onInput?(.pointer(x: n.x, y: n.y))
+        guard event?.allTouches?.count == 1 else { return }
+        apply(press.moved(to: touch.location(in: self), time: touch.timestamp))
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -260,21 +300,22 @@ final class VideoView: UIView {
             tracking = false
             perform(gesture.ended(time: touch.timestamp))
         }
-        release(touches.first)
+        if !trackpad, let touch = touches.first {
+            pressSerial += 1
+            apply(press.ended(at: touch.location(in: self), time: touch.timestamp))
+        }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         mouseUp(touches.first)
         cancelTrackpadTouch()
-        release(touches.first)
+        release(nil)
     }
 
-    /// The button always comes back up, wherever the finger left the glass.
+    /// A gesture took over: nothing stays pressed, and a press that had not gone out never does.
     private func release(_ touch: UITouch?) {
-        guard let held = pressed else { return }
-        let n = touch.flatMap { point($0, clamp: true) } ?? held
-        pressed = nil
-        onControl?(.button(index: 0, down: false, x: n.x, y: n.y, clicks: UInt8(clamping: max(touch?.tapCount ?? 1, 1))))
+        pressSerial += 1
+        apply(press.cancelled())
     }
 
     // MARK: Touch as trackpad
@@ -357,17 +398,34 @@ final class VideoView: UIView {
         updateCover(animated: false)
     }
 
+    private func isActive(_ recognizer: UIGestureRecognizer?) -> Bool {
+        recognizer?.state == .began || recognizer?.state == .changed
+    }
+
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
         switch pinch.state {
         case .began:
             cancelTrackpadTouch()
-            pinchStartScale = viewport.scale
+            if !isActive(twoFingerPan) { startTwoFingerGesture() }
         case .changed:
+            guard intent.update(travelled: travelled, scale: pinch.scale) == .zoom else { return }
+            if !zooming {
+                // Start from here, so the picture does not jump by what the fingers did while undecided.
+                zooming = true
+                pinchStartScale = viewport.scale / max(pinch.scale, 0.01)
+            }
             viewport.setScale(pinchStartScale * pinch.scale, viewSize: bounds.size)
             followPointer()
         default:
-            break
+            zooming = false
         }
+    }
+
+    private func startTwoFingerGesture() {
+        intent = TwoFingerIntent(zoomAllowed: trackpad)
+        travelled = 0
+        scrollSent = false
+        zooming = false
     }
 
     /// iOS would otherwise take three-finger swipes for its own undo and redo.
@@ -425,15 +483,25 @@ final class VideoView: UIView {
             return
         }
         pan.setTranslation(.zero, in: superview)
-        let phase: UInt8
-        switch pan.state {
-        case .began: phase = 1
-        case .changed: phase = 4
-        case .ended: phase = 8
-        default: phase = 16
+        let ended = pan.state != .began && pan.state != .changed
+        let dx = Int16(clamping: Int(translation.x.rounded())), dy = Int16(clamping: Int(translation.y.rounded()))
+        // A mouse wheel has no fingers to tell apart.
+        guard pan === twoFingerPan else {
+            let phase: UInt8 = pan.state == .began ? 1 : pan.state == .changed ? 4 : pan.state == .ended ? 8 : 16
+            onInput?(.scroll(dx: dx, dy: dy, phase: phase, momentum: 0))
+            return
         }
-        onInput?(.scroll(dx: Int16(clamping: Int(translation.x.rounded())), dy: Int16(clamping: Int(translation.y.rounded())),
-                         phase: phase, momentum: 0))
+        if pan.state == .began, !isActive(pinch) { startTwoFingerGesture() }
+        travelled += hypot(translation.x, translation.y)
+        let scale = isActive(pinch) ? pinch.scale : 1
+        guard intent.update(travelled: travelled, scale: scale) == .scroll else { return }
+        if ended {
+            if scrollSent { onInput?(.scroll(dx: dx, dy: dy, phase: pan.state == .ended ? 8 : 16, momentum: 0)) }
+            scrollSent = false
+        } else {
+            onInput?(.scroll(dx: dx, dy: dy, phase: scrollSent ? 4 : 1, momentum: 0))
+            scrollSent = true
+        }
     }
 }
 
@@ -444,6 +512,8 @@ extension VideoView: UIGestureRecognizerDelegate {
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gestureRecognizer is UISwipeGestureRecognizer || other is UISwipeGestureRecognizer
             || gestureRecognizer is FourFingerPinchRecognizer || other is FourFingerPinchRecognizer
+            // Scroll and zoom watch the same two fingers; which one it is gets decided as they move.
+            || (gestureRecognizer === pinch && other === twoFingerPan) || (gestureRecognizer === twoFingerPan && other === pinch)
     }
 }
 
