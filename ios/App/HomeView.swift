@@ -352,7 +352,7 @@ struct SettingsSheet: View {
                         Button("Bitti") { dismiss() }.buttonStyle(PillButtonStyle(primary: true))
                     }
 
-                    section("Hesap") { AccountSection(model: model.account) }
+                    section("Hesap") { AccountSection(model: model.account, offersApple: true) }
 
                     section("Kayıtlı Mac'ler") {
                         ForEach(model.hosts.all, id: \.code.key.raw) { host in

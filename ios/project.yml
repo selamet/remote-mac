@@ -21,6 +21,10 @@ targets:
         product: RemoteClientCore
       - package: RemoteMac
         product: RemoteUI
+    entitlements:
+      path: App/RemoteMac.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     info:
       path: App/Info.plist
       properties:

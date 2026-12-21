@@ -244,3 +244,46 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     #expect(service.paths.suffix(2) == ["DELETE /v1/devices/mac", "GET /v1/me"])
     #expect(account.profile?.devices.map(\.id) == ["dev1"])
 }
+
+@MainActor @Test func anAppleTokenSignsInAndIsKept() async {
+    let service = Service()
+    service.answer("POST /v1/auth/apple", 200, credentialBody)
+    service.answer("GET /v1/me", 200, profileBody)
+    let shelf = Shelf()
+    let account = model(service, shelf)
+    await account.signInWithApple(identityToken: "aaa.bbb.ccc")
+    #expect(account.stage == .signedIn)
+    #expect(account.email == "selamet@example.com")
+    #expect(account.profile?.devices.count == 2)
+    #expect(shelf.kept?.token == "T0KEN")
+}
+
+@MainActor @Test func anAppleTokenThatIsTurnedAwayLeavesTheDeviceSignedOutAndSaysSo() async {
+    let service = Service()
+    service.answer("POST /v1/auth/apple", 401, #"{"error": "bad_apple_token"}"#)
+    let account = model(service)
+    await account.signInWithApple(identityToken: "x")
+    #expect(account.stage == .signedOut)
+    #expect(account.message == "Apple ile giriş doğrulanamadı. Yeniden dene ya da e-postayla giriş yap.")
+}
+
+@MainActor @Test func appleSignInFromTheCodeStepLeavesTheCodeStepBehind() async {
+    let service = Service()
+    service.answer("POST /v1/auth/apple", 200, credentialBody)
+    let account = model(service)
+    await account.requestCode(email: "a@example.com")
+    await account.signInWithApple(identityToken: "aaa.bbb.ccc")
+    #expect(account.stage == .signedIn)
+}
+
+@MainActor @Test func theAppleNonceIsBoundToThisDevicesKey() {
+    let account = model(Service())
+    #expect(account.appleNonce == AccountClient.appleNonce(for: Data(repeating: 1, count: 32)))
+}
+
+@MainActor @Test func anAppleSheetThatFailsSaysSo() {
+    let account = model(Service())
+    account.appleFailed()
+    #expect(account.message == "Apple ile giriş tamamlanamadı. Yeniden dene ya da e-postayla giriş yap.")
+    #expect(account.stage == .signedOut)
+}

@@ -1,5 +1,6 @@
 """Tests for the account service, run over real HTTP on localhost: cd accounts && python3 -m unittest test_accounts"""
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -31,6 +32,161 @@ def key(seed):
 
 def device(name="Selamet iPhone", kind="iphone", seed=1):
     return {"name": name, "kind": kind, "key": key(seed)}
+
+
+# A key made for these tests only; it signs nothing outside them.
+APPLE_N = int(
+    "a624e8228cba449098e3b0d58fe38638f6e54969ea7f8b3fbc82ffbd1d6be78e860ad8e13ef5f78c419255e3b4f9e86f12b3fd3834464d6ac3365485665647d55126b1e16e2a36991bd55a747035d0756a34d639e4ab3ba3f8e20139de3eb66dd4d39557448dd6a176d58f095f445291dcd0e259ba3358fd5ad826c138924477064ea105d9563825ce04c14a8547afee8be0bbad12e85b05b97f34df1478717b318be40625415e4b6d1ae82096b38b2c328f2a65fe60a95522fb94ae43d24b7297f942ce668d36aa7458395bfcdfdc84e537d42635a7bc79fa8e115c22b25aef72370550334199b4be87371a66106e3cfec77a2571c304a2c816b4aa34ad5827",
+    16,
+)
+APPLE_D = int(
+    "36d40c2546b2bba8ca43ad9a34a35daa93d3c3dfe7aa928e048c689004d314b5e48754de3474606e913f150811b3bd2056983e52db716ddff32f0d427eacaf84f6846204666218e57b197401e3fbe660b11d61aaf64b09e20962b00be44b66d1a4fff4133a04e2d5230dc3e7d060102da1a4ef65b3fc78fc170c28f1efd4d931b419e06fae150b8f5c43de8c221d9e7104bed764568a50f73bf8e96ccc4817356ba5a7d48325a80adf37a1b8713a272cf2b547616ce1dd10e75f9d0310ec645f6cd1ce742ff21873b88226dc36338f0858eb333f1eeaad819991f7dfbf1afc3ccd993246c16bf94cafa86552fb0c9aff1279ec44e5fb3965a1f0da8b87e9b909",
+    16,
+)
+BUNDLE = "com.example.remotemac"
+
+
+def b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def apple_keys(n=APPLE_N, kid="test-key"):
+    return [{"kty": "RSA", "kid": kid, "alg": "RS256", "n": b64url(n.to_bytes(256, "big")), "e": "AQAB"}]
+
+
+def apple_token(device_key, now, kid="test-key", alg="RS256", d=APPLE_D, **changes):
+    claims = {
+        "iss": "https://appleid.apple.com",
+        "aud": BUNDLE,
+        "exp": now + 600,
+        "iat": now,
+        "sub": "001234.abcdef",
+        "email": "a@example.com",
+        "email_verified": "true",
+        "nonce": hashlib.sha256(base64.b64decode(device_key)).hexdigest(),
+    }
+    claims.update(changes)
+    claims = {k: v for k, v in claims.items() if v is not None}
+    signed = b64url(json.dumps({"alg": alg, "kid": kid}).encode()) + "." + b64url(json.dumps(claims).encode())
+    digest = hashlib.sha256(signed.encode()).digest()
+    padded = b"\x00\x01" + b"\xff" * (256 - 3 - 19 - 32) + b"\x00" + accounts.SHA256_PREFIX + digest
+    signature = pow(int.from_bytes(padded, "big"), d, APPLE_N).to_bytes(256, "big")
+    return signed + "." + b64url(signature)
+
+
+class AppleTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.now = 1_000_000.0
+        self.outbox = Outbox()
+        self.fetches = 0
+
+        def fetch():
+            self.fetches += 1
+            return apple_keys()
+
+        self.apple = accounts.AppleVerifier([BUNDLE], fetch=fetch, clock=lambda: self.now)
+        self.service = accounts.Accounts(
+            os.path.join(self.dir.name, "accounts.db"), self.outbox, clock=lambda: self.now, apple=self.apple
+        )
+
+    def tearDown(self):
+        self.service.close()
+        self.dir.cleanup()
+
+    def device(self, seed=1, kind="iphone"):
+        return {"name": "Phone", "kind": kind, "key": key(seed)}
+
+    def refused(self, token, device=None):
+        with self.assertRaises(accounts.Refusal) as caught:
+            self.service.apple_sign_in(token, device or self.device())
+        return caught.exception.status, caught.exception.body["error"]
+
+    def test_a_genuine_token_signs_the_device_in(self):
+        result = self.service.apple_sign_in(apple_token(key(1), self.now), self.device())
+        self.assertEqual(result["email"], "a@example.com")
+        profile = self.service.me(result["token"])
+        self.assertEqual([d["name"] for d in profile["devices"]], ["Phone"])
+
+    def test_the_same_email_is_the_same_account_however_it_signed_in(self):
+        self.service.start("a@example.com", "1.1.1.1")
+        mailed = self.service.verify("a@example.com", self.outbox.code("a@example.com"), self.device(2, "mac-host"))
+        self.service.apple_sign_in(apple_token(key(1), self.now, email="A@Example.com"), self.device())
+        self.assertEqual(len(self.service.me(mailed["token"])["devices"]), 2)
+
+    def test_the_apple_person_stays_the_same_account_when_their_address_changes(self):
+        first = self.service.apple_sign_in(apple_token(key(1), self.now), self.device(1))
+        self.service.apple_sign_in(apple_token(key(2), self.now, email="new@example.com"), self.device(2))
+        self.assertEqual(len(self.service.me(first["token"])["devices"]), 2)
+        self.assertEqual(self.service.me(first["token"])["email"], "a@example.com")
+
+    def test_a_token_made_for_another_device_is_refused(self):
+        self.assertEqual(self.refused(apple_token(key(9), self.now)), (401, "bad_apple_token"))
+
+    def test_a_token_signed_by_someone_else_is_refused(self):
+        self.assertEqual(self.refused(apple_token(key(1), self.now, d=APPLE_D ^ 2)), (401, "bad_apple_token"))
+
+    def test_tokens_that_do_not_hold_up_are_refused(self):
+        for changes in (
+            {"aud": "com.someone.else"},
+            {"iss": "https://example.com"},
+            {"exp": self.now - 1},
+            {"email_verified": "false"},
+            {"email": None},
+            {"sub": None},
+            {"nonce": None},
+            {"alg": "none"},
+            {"alg": "HS256"},
+            {"kid": "unknown"},
+        ):
+            with self.subTest(changes):
+                self.assertEqual(self.refused(apple_token(key(1), self.now, **changes)), (401, "bad_apple_token"))
+
+    def test_things_that_are_not_tokens_are_refused(self):
+        good = apple_token(key(1), self.now)
+        for token in (None, 7, "", "a.b", "a.b.c", good + "x", good.split(".")[0] + ".e30." + good.split(".")[2], "." * 3):
+            with self.subTest(token):
+                self.assertEqual(self.refused(token), (401, "bad_apple_token"))
+
+    def test_a_weak_key_is_not_trusted(self):
+        small = 0xC5F1  # far too short to carry a signature
+        apple = accounts.AppleVerifier([BUNDLE], fetch=lambda: apple_keys(n=small), clock=lambda: self.now)
+        with self.assertRaises(accounts.Refusal):
+            apple.claims(apple_token(key(1), self.now))
+
+    def test_apples_keys_are_fetched_once_and_again_only_for_a_key_not_seen(self):
+        self.service.apple_sign_in(apple_token(key(1), self.now), self.device(1))
+        self.service.apple_sign_in(apple_token(key(2), self.now), self.device(2))
+        self.assertEqual(self.fetches, 1)
+        self.refused(apple_token(key(1), self.now, kid="unknown"))
+        self.assertEqual(self.fetches, 1)  # the keys were only just fetched
+        self.now += 61
+        self.refused(apple_token(key(1), self.now, kid="unknown"))
+        self.refused(apple_token(key(1), self.now, kid="unknown"))
+        self.assertEqual(self.fetches, 2)  # asking again is held back for a minute
+
+    def test_keys_that_cannot_be_fetched_are_a_failure_of_ours_not_a_bad_token(self):
+        def fail():
+            raise OSError("no route")
+
+        self.apple.fetch = fail
+        self.assertEqual(self.refused(apple_token(key(1), self.now)), (502, "apple_unreachable"))
+
+    def test_a_bad_device_is_refused_before_anything_else(self):
+        self.assertEqual(self.refused(apple_token(key(1), self.now), {"name": "x", "kind": "toaster", "key": key(1)})[0], 400)
+
+    def test_deleting_the_account_forgets_the_apple_person(self):
+        first = self.service.apple_sign_in(apple_token(key(1), self.now), self.device())
+        self.service.delete_account(first["token"])
+        again = self.service.apple_sign_in(apple_token(key(1), self.now, email="new@example.com"), self.device())
+        self.assertEqual(again["email"], "new@example.com")
+
+    def test_without_apple_set_up_the_door_is_closed(self):
+        plain = accounts.Accounts(os.path.join(self.dir.name, "plain.db"), self.outbox, clock=lambda: self.now)
+        with self.assertRaises(accounts.Refusal) as caught:
+            plain.apple_sign_in(apple_token(key(1), self.now), self.device())
+        self.assertEqual(caught.exception.status, 404)
+        plain.close()
 
 
 class MailTests(unittest.TestCase):
@@ -219,6 +375,14 @@ class AccountTests(unittest.TestCase):
         status, _ = self.call("POST", "/v1/auth/start", {"email": "a@example.com"})
         self.assertEqual(status, 200)
         self.assertEqual(len(self.outbox.sent), 1)
+
+    def test_apple_sign_in_is_reached_over_http(self):
+        self.service.apple = accounts.AppleVerifier([BUNDLE], fetch=apple_keys, clock=lambda: self.now)
+        device = {"name": "Phone", "kind": "iphone", "key": key(1)}
+        status, body = self.call("POST", "/v1/auth/apple", {"identity_token": apple_token(key(1), self.now), "device": device})
+        self.assertEqual((status, body["email"]), (200, "a@example.com"))
+        status, body = self.call("POST", "/v1/auth/apple", {"identity_token": "nonsense", "device": device})
+        self.assertEqual((status, body["error"]), (401, "bad_apple_token"))
 
     # What is kept
 

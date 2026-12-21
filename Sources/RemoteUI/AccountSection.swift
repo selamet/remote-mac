@@ -1,3 +1,4 @@
+import AuthenticationServices
 import RemoteKit
 import SwiftUI
 
@@ -10,7 +11,13 @@ public struct AccountSection: View {
     @State private var confirmingDelete = false
     @State private var removing: AccountDevice?
 
-    public init(model: AccountModel) { self.model = model }
+    private let offersApple: Bool
+
+    /// `offersApple` shows Sign in with Apple; only an app signed with that capability may ask for it.
+    public init(model: AccountModel, offersApple: Bool = false) {
+        self.model = model
+        self.offersApple = offersApple
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -57,6 +64,40 @@ public struct AccountSection: View {
             Button(model.busy ? "Gönderiliyor…" : "Kod gönder") { requestCode() }
                 .buttonStyle(PillButtonStyle(primary: true))
                 .disabled(model.busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
+            if offersApple { appleButton }
+        }
+    }
+
+    private var appleButton: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1)
+                Text("ya da").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1)
+            }
+            .accessibilityHidden(true)
+            SignInWithAppleButton(.signIn) { request in
+                request.requestedScopes = [.email]
+                // Ties what Apple returns to this device; the service checks it.
+                request.nonce = model.appleNonce
+            } onCompletion: { result in
+                switch result {
+                case .success(let authorization):
+                    guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                          let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+                        model.appleFailed()
+                        return
+                    }
+                    Task { await model.signInWithApple(identityToken: token) }
+                case .failure(let error):
+                    // Closing the sheet is a choice, not a failure.
+                    if (error as? ASAuthorizationError)?.code != .canceled { model.appleFailed() }
+                }
+            }
+            .signInWithAppleButtonStyle(.black)
+            .frame(height: 46)
+            .clipShape(Capsule())
+            .disabled(model.busy)
         }
     }
 

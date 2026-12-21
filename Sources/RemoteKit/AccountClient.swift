@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// What a device signed in to an account is.
@@ -126,6 +127,8 @@ public enum AccountError: Error, Equatable, Sendable {
     case notFound
     /// Another Mac of the same person answered the request first.
     case answered
+    /// The service did not accept what Sign in with Apple returned.
+    case appleRefused
     /// The service could not mail the code.
     case mailFailed
     case unreachable
@@ -157,6 +160,21 @@ public struct AccountClient: Sendable {
         guard let token = answer["token"] as? String, let email = answer["email"] as? String,
               let deviceID = answer["device_id"] as? String else { throw AccountError.server }
         return AccountCredential(token: token, email: email, deviceID: deviceID)
+    }
+
+    /// Trades the identity token Sign in with Apple gave the app for a credential.
+    public func appleSignIn(identityToken: String, deviceName: String, kind: DeviceKind, key: Data) async throws -> AccountCredential {
+        let device: [String: Any] = ["name": deviceName, "kind": kind.rawValue, "key": key.base64EncodedString()]
+        let answer = try await call("POST", "/v1/auth/apple", body: ["identity_token": identityToken, "device": device])
+        guard let token = answer["token"] as? String, let email = answer["email"] as? String,
+              let deviceID = answer["device_id"] as? String else { throw AccountError.server }
+        return AccountCredential(token: token, email: email, deviceID: deviceID)
+    }
+
+    /// What an Apple sign-in request carries as its nonce: the digest of this device's key, so the
+    /// token Apple returns signs in this device and no other.
+    public static func appleNonce(for key: Data) -> String {
+        SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined()
     }
 
     public func profile(token: String) async throws -> AccountProfile {
@@ -290,6 +308,7 @@ public struct AccountClient: Sendable {
         case "not_found": return .notFound
         case "answered": return .answered
         case "mail_failed": return .mailFailed
+        case "bad_apple_token": return .appleRefused
         default: return .server
         }
     }

@@ -9,6 +9,10 @@ Signing in: POST /v1/auth/start {email} mails a six-digit code; POST /v1/auth/ve
 "Authorization: Bearer <token>". One token belongs to one device; signing out takes
 the device off the account.
 
+Signing in with Apple: POST /v1/auth/apple {identity_token, device} takes the token Apple
+gave the app. It must be signed by Apple, made for this app, and carry the SHA-256 of the
+device's key as its nonce, so a token is good for the one device it was made for.
+
 Asking to connect: POST /v1/requests names a person by email, or one of the caller's own
 Macs, and carries a one-time public key. The Mac asked sees it at GET /v1/requests/incoming
 and answers with POST /v1/requests/<id>/answer; what it sends back is sealed to that key, so
@@ -53,6 +57,10 @@ CREATE TABLE IF NOT EXISTS accounts (
     id INTEGER PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
     created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS apple_people (
+    sub TEXT PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS codes (
     email TEXT PRIMARY KEY,
@@ -171,6 +179,100 @@ class ResendMailer:
             raise OSError(f"{error.code} {error.read(500).decode(errors='replace')}") from None
 
 
+# DER header of a SHA-256 DigestInfo, as PKCS #1 v1.5 signatures carry it.
+SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
+APPLE_ISSUER = "https://appleid.apple.com"
+APPLE_KEYS_URL = "https://appleid.apple.com/auth/keys"
+APPLE_KEYS_LIFETIME = 3600
+APPLE_REFETCH_WAIT = 60
+
+
+def _unbase64url(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def fetch_apple_keys():
+    request = urllib.request.Request(APPLE_KEYS_URL, headers={"User-Agent": "remote-mac-accounts/1.0"})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return json.loads(response.read(1 << 20))["keys"]
+
+
+class AppleVerifier:
+    """Checks the identity tokens Sign in with Apple hands an app, against Apple's published keys."""
+
+    def __init__(self, audiences, fetch=fetch_apple_keys, clock=time.time):
+        self.audiences, self.fetch, self.clock = set(audiences), fetch, clock
+        self.lock = threading.Lock()
+        self.keys, self.fetched = {}, None
+
+    def _key(self, kid):
+        with self.lock:
+            now = self.clock()
+            stale = self.fetched is None or now - self.fetched > APPLE_KEYS_LIFETIME
+            # Apple changes its keys now and then; an unknown one is worth one look, not one per call.
+            unseen = kid not in self.keys and self.fetched is not None and now - self.fetched >= APPLE_REFETCH_WAIT
+            if stale or unseen:
+                try:
+                    fetched = self.fetch()
+                except Exception as error:
+                    print(f"error: Apple's keys could not be fetched: {error}", flush=True)
+                    if self.fetched is None:
+                        raise Refusal(502, "apple_unreachable")
+                else:
+                    self.keys = {
+                        k["kid"]: (int.from_bytes(_unbase64url(k["n"]), "big"), int.from_bytes(_unbase64url(k["e"]), "big"))
+                        for k in fetched
+                        if k.get("kty") == "RSA"
+                    }
+                    self.fetched = now
+            return self.keys.get(kid)
+
+    def claims(self, token):
+        """What a genuine token says; anything else is refused without saying which check failed."""
+        try:
+            head, body, signature = token.split(".")
+            header = json.loads(_unbase64url(head))
+            # Only the one algorithm Apple signs with: never "none", never a shared-secret one.
+            if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
+                raise ValueError("algorithm")
+            key = self._key(header["kid"])
+            if key is None:
+                raise ValueError("key")
+            modulus, exponent = key
+            size = (modulus.bit_length() + 7) // 8
+            if modulus.bit_length() < 2048 or exponent < 3:
+                raise ValueError("weak key")
+            signature = _unbase64url(signature)
+            if len(signature) != size:
+                raise ValueError("signature size")
+            digest = hashlib.sha256(f"{head}.{body}".encode()).digest()
+            # The whole padded block is rebuilt and compared, so nothing can hide in the padding.
+            expected = b"\x00\x01" + b"\xff" * (size - 3 - len(SHA256_PREFIX) - 32) + b"\x00" + SHA256_PREFIX + digest
+            if pow(int.from_bytes(signature, "big"), exponent, modulus).to_bytes(size, "big") != expected:
+                raise ValueError("signature")
+            claims = json.loads(_unbase64url(body))
+            audience = claims.get("aud")
+            good = (
+                claims.get("iss") == APPLE_ISSUER
+                and isinstance(audience, str)
+                and audience in self.audiences
+                and isinstance(claims.get("exp"), (int, float))
+                and claims["exp"] > self.clock()
+                and isinstance(claims.get("sub"), str)
+                and claims["sub"]
+                and isinstance(claims.get("email"), str)
+                and claims.get("email_verified") in (True, "true")
+                and isinstance(claims.get("nonce"), str)
+            )
+            if not good:
+                raise ValueError("claims")
+            return claims
+        except Refusal:
+            raise
+        except Exception:
+            raise Refusal(401, "bad_apple_token") from None
+
+
 def _digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -191,8 +293,8 @@ def _blob(text, length):
 
 
 class Accounts:
-    def __init__(self, path, mailer, clock=time.time):
-        self.mailer, self.clock = mailer, clock
+    def __init__(self, path, mailer, clock=time.time, apple=None):
+        self.mailer, self.clock, self.apple = mailer, clock, apple
         self.lock = threading.Lock()
         # Wakes the calls that wait for a request or for its answer.
         self.changed = threading.Condition(self.lock)
@@ -260,16 +362,54 @@ class Accounts:
             try:
                 self.db.execute("INSERT OR IGNORE INTO accounts (email, created) VALUES (?, ?)", (email, now))
                 account = self.db.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()[0]
-                self.db.execute("DELETE FROM devices WHERE account = ? AND key = ?", (account, key))
-                count = self.db.execute("SELECT COUNT(*) FROM devices WHERE account = ?", (account,)).fetchone()[0]
-                if count >= DEVICES_PER_ACCOUNT:
-                    raise Refusal(409, "too_many_devices")
-                token, identifier = secrets.token_urlsafe(32), secrets.token_urlsafe(12)
-                self.db.execute(
-                    "INSERT INTO devices (id, account, name, kind, key, token, seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (identifier, account, name, kind, key, _digest(token), now),
-                )
+                token, identifier = self._add_device(account, name, kind, key, now)
                 self.db.execute("DELETE FROM codes WHERE email = ?", (email,))
+                self.db.execute("COMMIT")
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+        return {"token": token, "email": email, "device_id": identifier}
+
+    def _add_device(self, account, name, kind, key, now):
+        """Puts the device on the account, inside the caller's transaction; a device seen before starts afresh."""
+        self.db.execute("DELETE FROM devices WHERE account = ? AND key = ?", (account, key))
+        count = self.db.execute("SELECT COUNT(*) FROM devices WHERE account = ?", (account,)).fetchone()[0]
+        if count >= DEVICES_PER_ACCOUNT:
+            raise Refusal(409, "too_many_devices")
+        token, identifier = secrets.token_urlsafe(32), secrets.token_urlsafe(12)
+        self.db.execute(
+            "INSERT INTO devices (id, account, name, kind, key, token, seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (identifier, account, name, kind, key, _digest(token), now),
+        )
+        return token, identifier
+
+    def apple_sign_in(self, identity_token, device):
+        if self.apple is None:
+            raise Refusal(404, "not_found")
+        name, kind, key = self._device(device)
+        claims = self.apple.claims(identity_token)
+        # The token names the device it was made for, so one lifted from elsewhere signs nothing else in.
+        made_for = hashlib.sha256(base64.b64decode(key)).hexdigest()
+        if not hmac.compare_digest(claims["nonce"], made_for):
+            raise Refusal(401, "bad_apple_token")
+        try:
+            email = self._email(claims["email"])
+        except Refusal:
+            raise Refusal(401, "bad_apple_token") from None
+        now = self.clock()
+        with self.lock:
+            self.db.execute("BEGIN")
+            try:
+                known = self.db.execute("SELECT account FROM apple_people WHERE sub = ?", (claims["sub"],)).fetchone()
+                if known:
+                    account = known[0]
+                    email = self.db.execute("SELECT email FROM accounts WHERE id = ?", (account,)).fetchone()[0]
+                else:
+                    # Apple vouches for the address, so it opens the account the same address made by mail.
+                    self.db.execute("INSERT OR IGNORE INTO accounts (email, created) VALUES (?, ?)", (email, now))
+                    account = self.db.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()[0]
+                    self.db.execute("INSERT INTO apple_people (sub, account) VALUES (?, ?)", (claims["sub"], account))
+                token, identifier = self._add_device(account, name, kind, key, now)
                 self.db.execute("COMMIT")
             except BaseException:
                 self.db.execute("ROLLBACK")
@@ -541,6 +681,9 @@ class Handler(BaseHTTPRequestHandler):
         if (method, path) == ("POST", "/v1/auth/verify"):
             body = self._body()
             return service.verify(body.get("email"), body.get("code"), body.get("device"))
+        if (method, path) == ("POST", "/v1/auth/apple"):
+            body = self._body()
+            return service.apple_sign_in(body.get("identity_token"), body.get("device"))
         if (method, path) == ("POST", "/v1/auth/signout"):
             return service.sign_out(self._token())
         if (method, path) == ("GET", "/v1/me"):
@@ -620,7 +763,8 @@ def main():
     key = os.environ.get("RESEND_API_KEY")
     sender = os.environ.get("MAIL_FROM", "Remote Mac <remotemac@selamet.dev>")
     mailer = ResendMailer(key, sender) if key else LogMailer()
-    accounts = Accounts(os.environ.get("ACCOUNTS_DB", "accounts.db"), mailer)
+    audiences = [a for a in os.environ.get("APPLE_AUDIENCES", "com.selametsamli.remotemac.ios").split(",") if a]
+    accounts = Accounts(os.environ.get("ACCOUNTS_DB", "accounts.db"), mailer, apple=AppleVerifier(audiences))
     port = int(os.environ.get("PORT", "47820"))
     serve(accounts, os.environ.get("BIND", "0.0.0.0"), port)
     print(f"accounts listening on {port}, mail via {type(mailer).__name__}", flush=True)

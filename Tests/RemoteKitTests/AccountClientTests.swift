@@ -236,3 +236,29 @@ private final class Service: @unchecked Sendable {
         try await Service(409, #"{"error": "answered"}"#).client.answer(token: "T", id: "req1", sealed: nil)
     }
 }
+
+@Test func anAppleTokenIsTradedForACredential() async throws {
+    let service = Service(200, #"{"token": "T0KEN", "email": "selamet@example.com", "device_id": "dev1"}"#)
+    let key = Data(repeating: 7, count: 32)
+    let credential = try await service.client.appleSignIn(
+        identityToken: "aaa.bbb.ccc", deviceName: "Selamet iPhone", kind: .iphone, key: key)
+    #expect(credential == AccountCredential(token: "T0KEN", email: "selamet@example.com", deviceID: "dev1"))
+    #expect(service.last?.url?.path == "/v1/auth/apple")
+    let sent = try service.sentBody()
+    #expect(sent["identity_token"] as? String == "aaa.bbb.ccc")
+    let device = try #require(sent["device"] as? [String: Any])
+    #expect(device["kind"] as? String == "iphone")
+    #expect(device["key"] as? String == key.base64EncodedString())
+}
+
+@Test func anAppleTokenTheServiceTurnsAwayIsItsOwnError() async {
+    let service = Service(401, #"{"error": "bad_apple_token"}"#)
+    await #expect(throws: AccountError.appleRefused) {
+        try await service.client.appleSignIn(identityToken: "x", deviceName: "n", kind: .iphone, key: Data(count: 32))
+    }
+}
+
+@Test func theNonceAnAppleRequestCarriesIsTheDigestOfTheDevicesKey() {
+    // SHA-256 of 32 zero bytes, as the service computes it from the key it is sent.
+    #expect(AccountClient.appleNonce(for: Data(count: 32)) == "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925")
+}

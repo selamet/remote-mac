@@ -95,6 +95,27 @@ public final class AccountModel: ObservableObject {
         if signedIn { await refresh() }
     }
 
+    /// The nonce an Apple sign-in request must carry for this device.
+    public var appleNonce: String { AccountClient.appleNonce(for: device.key) }
+
+    /// Signs in with what Sign in with Apple returned, from either signed-out step.
+    public func signInWithApple(identityToken: String) async {
+        guard !signedIn else { return }
+        await attempt {
+            let credential = try await self.client.appleSignIn(
+                identityToken: identityToken, deviceName: self.device.name, kind: self.device.kind, key: self.device.key)
+            self.storage.save(credential)
+            self.credential = credential
+            self.stage = .signedIn
+        }
+        if signedIn { await refresh() }
+    }
+
+    /// Says why Apple's own sheet did not end in a sign-in.
+    public func appleFailed() {
+        message = "Apple ile giriş tamamlanamadı. Yeniden dene ya da e-postayla giriş yap."
+    }
+
     /// Back from the code step to typing an address.
     public func startOver() {
         guard case .awaitingCode = stage else { return }
@@ -169,6 +190,7 @@ public final class AccountModel: ObservableObject {
         case .tooSoon(let seconds): return "Az önce kod gönderdik. \(seconds) saniye sonra yeniden isteyebilirsin."
         case .tooMany: return "Çok fazla kod istendi. Bir süre sonra yeniden dene."
         case .tooManyDevices: return "Hesapta en fazla 20 cihaz olabilir. Önce birini çıkar."
+        case .appleRefused: return "Apple ile giriş doğrulanamadı. Yeniden dene ya da e-postayla giriş yap."
         case .mailFailed: return "Kod e-postası gönderilemedi. Biraz sonra yeniden dene."
         case .unreachable: return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
         case .signedOut, .notFound, .answered, .server: return "Bir şeyler ters gitti. Biraz sonra yeniden dene."
