@@ -71,7 +71,7 @@ a { color: inherit; }
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 26px 0 10px;
+  padding: 20px 0 6px;
 }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-right: auto; }
 .brand svg { width: 40px; height: 40px; }
@@ -137,8 +137,8 @@ section { padding: clamp(64px, 9vw, 120px) 0 0; }
 .head { display: grid; gap: 18px; margin-bottom: clamp(28px, 4vw, 48px); }
 
 /* ---------- Hero ---------- */
-.hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px); align-items: center; padding-top: clamp(36px, 6vw, 84px); }
-.hero h1 { font-size: clamp(42px, 6.6vw, 88px); line-height: 0.98; font-weight: 300; margin: 22px 0 24px; }
+.hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px); align-items: center; padding-top: clamp(14px, 2.4vw, 32px); }
+.hero h1 { font-size: clamp(42px, min(6.6vw, 9.5vh), 88px); line-height: 0.98; font-weight: 300; margin: 22px 0 24px; }
 .hero h1 strong { font-weight: 800; display: block; }
 .hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .hero .fine { margin-top: 18px; font-size: 15px; color: var(--muted); }
