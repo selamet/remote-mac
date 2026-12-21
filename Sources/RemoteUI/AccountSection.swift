@@ -94,9 +94,13 @@ public struct AccountSection: View {
                     if (error as? ASAuthorizationError)?.code != .canceled { model.appleFailed() }
                 }
             }
+            // Apple's own button, untouched: its logo, wording and proportions are theirs and are
+            // what review checks. It is only sized (never under 140 by 30) and given the round ends
+            // the other buttons have, and it is no smaller than the emailed-code button above it.
             .signInWithAppleButtonStyle(.black)
-            .frame(height: 46)
+            .frame(maxWidth: 340).frame(height: 44)
             .clipShape(Capsule())
+            .frame(maxWidth: .infinity, alignment: .center)
             .disabled(model.busy)
         }
     }
