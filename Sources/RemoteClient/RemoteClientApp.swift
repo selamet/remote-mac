@@ -222,7 +222,7 @@ struct AccountSheet: View {
                     Button("Bitti") { model.accountShown = false }
                         .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.cancelAction)
                 }
-                SoftCard(padding: 18) { AccountSection(model: model.account) }
+                SoftCard(padding: 18) { AccountSection(model: model.account, offersApple: AppleSignInSupport.granted) }
                 Spacer(minLength: 0)
             }
             .padding(24)

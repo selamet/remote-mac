@@ -759,12 +759,19 @@ def serve(accounts, host, port):
     return server
 
 
+# The apps whose Apple sign-ins are taken: a token says which app it was made for.
+APPLE_APPS = "com.selametsamli.remotemac.ios,com.selametsamli.remotemac.host,com.selametsamli.remotemac.client"
+
+
+def apple_audiences(environment):
+    return [a.strip() for a in environment.get("APPLE_AUDIENCES", APPLE_APPS).split(",") if a.strip()]
+
+
 def main():
     key = os.environ.get("RESEND_API_KEY")
     sender = os.environ.get("MAIL_FROM", "Remote Mac <remotemac@selamet.dev>")
     mailer = ResendMailer(key, sender) if key else LogMailer()
-    audiences = [a for a in os.environ.get("APPLE_AUDIENCES", "com.selametsamli.remotemac.ios").split(",") if a]
-    accounts = Accounts(os.environ.get("ACCOUNTS_DB", "accounts.db"), mailer, apple=AppleVerifier(audiences))
+    accounts = Accounts(os.environ.get("ACCOUNTS_DB", "accounts.db"), mailer, apple=AppleVerifier(apple_audiences(os.environ)))
     port = int(os.environ.get("PORT", "47820"))
     serve(accounts, os.environ.get("BIND", "0.0.0.0"), port)
     print(f"accounts listening on {port}, mail via {type(mailer).__name__}", flush=True)

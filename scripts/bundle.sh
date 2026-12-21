@@ -23,7 +23,35 @@ bundle() {
   cp "$BIN/$exe" "$app/Contents/MacOS/$exe"
   cp "scripts/$plist" "$app/Contents/Info.plist"
   cp scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-  codesign --force --options runtime --timestamp=none --sign "$SIGN_IDENTITY" "$app"
+  # Sign in with Apple needs a profile that grants it. With one in signing/ (scripts/fetch-signing-profiles.sh gets them) the app
+  # is signed with that capability; without one it is signed as before and does not offer the button.
+  local profile="signing/$exe.provisionprofile"
+  if [[ -f "$profile" ]]; then
+    local decoded entitlements team bundle
+    decoded="$(mktemp)"; entitlements="$(mktemp)"
+    security cms -D -i "$profile" -o "$decoded" 2>/dev/null
+    team="$(plutil -extract TeamIdentifier.0 raw -o - "$decoded")"
+    bundle="$(plutil -extract CFBundleIdentifier raw -o - "scripts/$plist")"
+    if [[ "$(plutil -extract Entitlements.com\\.apple\\.application-identifier raw -o - "$decoded")" != "$team.$bundle" ]]; then
+      echo "error: $profile is not for $bundle" >&2
+      exit 1
+    fi
+    cp "$profile" "$app/Contents/embedded.provisionprofile"
+    cat > "$entitlements" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>com.apple.application-identifier</key><string>$team.$bundle</string>
+  <key>com.apple.developer.team-identifier</key><string>$team</string>
+  <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
+</dict></plist>
+PLIST
+    codesign --force --options runtime --timestamp=none --entitlements "$entitlements" --sign "$SIGN_IDENTITY" "$app"
+    rm -f "$decoded" "$entitlements"
+    echo "signed $exe with Sign in with Apple"
+  else
+    codesign --force --options runtime --timestamp=none --sign "$SIGN_IDENTITY" "$app"
+  fi
   codesign --verify --strict "$app"
   echo "built $app"
 }

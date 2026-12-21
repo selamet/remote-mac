@@ -181,6 +181,19 @@ class AppleTests(unittest.TestCase):
         again = self.service.apple_sign_in(apple_token(key(1), self.now, email="new@example.com"), self.device())
         self.assertEqual(again["email"], "new@example.com")
 
+    def test_all_three_apps_are_let_in_by_default(self):
+        self.assertEqual(
+            set(accounts.apple_audiences({})),
+            {"com.selametsamli.remotemac.ios", "com.selametsamli.remotemac.host", "com.selametsamli.remotemac.client"},
+        )
+        self.assertEqual(accounts.apple_audiences({"APPLE_AUDIENCES": "a.b, c.d,"}), ["a.b", "c.d"])
+
+    def test_a_token_for_any_listed_app_is_good_and_for_another_is_not(self):
+        apple = accounts.AppleVerifier(["one.app", "two.app"], fetch=apple_keys, clock=lambda: self.now)
+        self.assertEqual(apple.claims(apple_token(key(1), self.now, aud="two.app"))["aud"], "two.app")
+        with self.assertRaises(accounts.Refusal):
+            apple.claims(apple_token(key(1), self.now, aud="three.app"))
+
     def test_without_apple_set_up_the_door_is_closed(self):
         plain = accounts.Accounts(os.path.join(self.dir.name, "plain.db"), self.outbox, clock=lambda: self.now)
         with self.assertRaises(accounts.Refusal) as caught:
