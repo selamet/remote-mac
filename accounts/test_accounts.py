@@ -33,6 +33,29 @@ def device(name="Selamet iPhone", kind="iphone", seed=1):
     return {"name": name, "kind": kind, "key": key(seed)}
 
 
+class MailTests(unittest.TestCase):
+    def test_the_mail_carries_the_code_as_text_and_in_the_apps_look(self):
+        message = accounts.code_message("Remote Mac <remotemac@selamet.dev>", "a@example.com", "048213")
+        self.assertEqual(message["from"], "Remote Mac <remotemac@selamet.dev>")
+        self.assertEqual(message["to"], ["a@example.com"])
+        self.assertIn("048213", message["subject"])
+        self.assertIn("048213", message["text"])
+        self.assertIn("10 dakika", message["text"])
+        html = message["html"]
+        self.assertIn("048213", html)
+        self.assertIn("Remote Mac", html)
+        self.assertIn("10 dakika", html)
+        # Mail programs drop style sheets and scripts, and remote pictures are often blocked.
+        for unwanted in ("<script", "<link", "<img", "<style"):
+            self.assertNotIn(unwanted, html)
+        self.assertIn('lang="tr"', html)
+
+    def test_the_mail_has_no_emoji(self):
+        message = accounts.code_message("x@selamet.dev", "a@example.com", "123456")
+        for text in (message["subject"], message["text"], message["html"]):
+            self.assertFalse(any(ord(c) >= 0x1F000 or 0x2600 <= ord(c) <= 0x27BF for c in text))
+
+
 class AccountTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

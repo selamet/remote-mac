@@ -87,23 +87,75 @@ class LogMailer:
         print(f"code for {email}: {code}", flush=True)
 
 
+MAIL_HTML = """<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Remote Mac giriş kodun</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F4FBCF;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Giriş kodun: {code}. 10 dakika geçerli.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4FBCF;background-image:linear-gradient(160deg,#C7E5BB 0%,#F4FBCF 45%,#FBF3EC 75%,#FDDDD7 100%);">
+<tr><td align="center" style="padding:40px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;">
+<tr><td align="center" style="padding:0 0 22px 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding:0 10px 0 0;vertical-align:middle;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="38" height="24" align="center" valign="middle" style="width:38px;height:24px;border:2px solid #111111;border-radius:14px;">
+<div style="width:14px;height:6px;border-radius:3px;background-color:#399E8E;font-size:0;line-height:0;">&nbsp;</div>
+</td></tr></table>
+</td>
+<td style="vertical-align:middle;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;letter-spacing:-0.3px;color:#111111;">Remote Mac</td>
+</tr></table>
+</td></tr>
+<tr><td style="background-color:#FFFFFF;border-radius:32px;padding:36px 30px 32px 30px;box-shadow:0 18px 40px rgba(17,17,17,0.08);" align="center">
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#565B50;">Giriş kodu</div>
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;line-height:34px;letter-spacing:-0.8px;color:#111111;padding:10px 0 22px 0;"><span style="font-weight:300;">Hesabına </span><span style="font-weight:700;">giriş yap</span></div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background-color:#F3F4EE;border-radius:22px;padding:16px 26px;font-family:'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:34px;line-height:40px;font-weight:600;letter-spacing:8px;color:#111111;">{code}</td>
+</tr></table>
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#565B50;padding:22px 6px 0 6px;">Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;"><tr>
+<td style="background-color:#F7FA9E;border-radius:16px;padding:8px 14px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:17px;font-weight:600;color:#111111;">Kodu kimseyle paylaşma; biz de sormayız.</td>
+</tr></table>
+</td></tr>
+<tr><td align="center" style="padding:22px 24px 0 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#565B50;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.<br><br>by <a href="https://selamet.dev" style="color:#111111;font-weight:700;text-decoration:none;">selamet.dev</a></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+def code_message(sender, email, code):
+    """The sign-in mail: plain text for every program, and the same in the app's look for those that show it."""
+    return {
+        "from": sender,
+        "to": [email],
+        "subject": f"Remote Mac giriş kodun: {code}",
+        "text": (
+            f"Remote Mac giriş kodun: {code}\n\n"
+            "Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.\n"
+            "Kodu kimseyle paylaşma; biz de sormayız.\n\n"
+            "Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.\n\n"
+            "by selamet.dev"
+        ),
+        # The code is six digits made here, so nothing from outside ends up in the markup.
+        "html": MAIL_HTML.replace("{code}", code),
+    }
+
+
 class ResendMailer:
     def __init__(self, api_key, sender):
         self.api_key, self.sender = api_key, sender
 
     def send_code(self, email, code):
-        body = {
-            "from": self.sender,
-            "to": [email],
-            "subject": f"Remote Mac giriş kodun: {code}",
-            "text": (
-                f"Remote Mac giriş kodun: {code}\n\n"
-                "Kod 10 dakika geçerli. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin."
-            ),
-        }
         request = urllib.request.Request(
             "https://api.resend.com/emails",
-            data=json.dumps(body).encode(),
+            data=json.dumps(code_message(self.sender, email, code)).encode(),
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
