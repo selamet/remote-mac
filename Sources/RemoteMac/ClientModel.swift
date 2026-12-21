@@ -88,8 +88,8 @@ final class ClientModel: ObservableObject {
     private let shortcutTap = SystemShortcutTap()
 
     init() {
-        host = UserDefaults.standard.string(forKey: Self.hostDefaultsKey) ?? ""
-        keyText = (try? KeyStore.load(service: Self.keychainService))?.displayString ?? ""
+        host = Demo.on ? "" : UserDefaults.standard.string(forKey: Self.hostDefaultsKey) ?? ""
+        keyText = Demo.on ? "" : (try? KeyStore.load(service: Self.keychainService))?.displayString ?? ""
         view.onDrawableSizeChange = { [weak self] size in
             self?.transport?.configure(width: size.width, height: size.height, fps: 60)
         }

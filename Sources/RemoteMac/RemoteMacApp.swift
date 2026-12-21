@@ -37,6 +37,13 @@ struct RemoteMacApp: App {
     }
 }
 
+/// `open -a "Remote Mac" --args -demo YES` shows the app with made-up details and touches nothing real:
+/// no key, account or address of this Mac appears, and nothing listens. For the pictures on the site.
+enum Demo {
+    static let on = UserDefaults.standard.bool(forKey: "demo")
+    static let key = try? SharedKey(raw: Data((0..<32).map { UInt8(($0 * 37 + 11) % 256) }))
+}
+
 /// Who this Mac is, whichever side of the app is in use: one signing key and one account.
 @MainActor
 enum MacIdentity {
@@ -47,6 +54,6 @@ enum MacIdentity {
         let key = (try? DeviceKeyStore.loadOrCreate(service: keychainService))?.publicKey ?? Data()
         return AccountModel(
             device: .init(name: Host.current().localizedName ?? "Mac", kind: .mac, key: key),
-            storage: .keychain(service: keychainService))
+            storage: Demo.on ? .init(load: { nil }, save: { _ in }, delete: {}) : .keychain(service: keychainService))
     }()
 }

@@ -125,6 +125,7 @@ final class HostModel: ObservableObject {
         sharing = UserDefaults.standard.object(forKey: Self.sharingDefaultsKey) != nil
             ? UserDefaults.standard.bool(forKey: Self.sharingDefaultsKey)
             : (trustedFile.map(FileManager.default.fileExists(atPath:)) ?? false)
+        if Demo.on { sharing = true }
         account.device.kind = sharing ? .macHost : .mac
         history = historyStore.all
         historyStore.onChange = { [weak self] in
@@ -203,6 +204,12 @@ final class HostModel: ObservableObject {
     }
 
     func refresh() {
+        if Demo.on {
+            screenRecordingGranted = true
+            accessibilityGranted = true
+            key = Demo.key
+            return
+        }
         screenRecordingGranted = CGPreflightScreenCaptureAccess()
         accessibilityGranted = AXIsProcessTrusted()
         startsAtLogin = SMAppService.mainApp.status == .enabled
@@ -306,7 +313,10 @@ final class HostModel: ObservableObject {
     }
 
     /// What the QR code carries: where this Mac is and the key.
-    var pairingCode: PairingCode? { key.map(Self.pairingCode(for:)) }
+    var pairingCode: PairingCode? {
+        if Demo.on { return key.map { PairingCode(name: "mac-mini.local", address: "192.168.1.20", key: $0) } }
+        return key.map(Self.pairingCode(for:))
+    }
 
     nonisolated private static func pairingCode(for key: SharedKey) -> PairingCode {
         var name = ProcessInfo.processInfo.hostName

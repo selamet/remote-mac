@@ -1,6 +1,6 @@
 FROM caddy:2-alpine
 WORKDIR /site
-# The disk image is optional: the pattern matches nothing until scripts/make-dmg.sh has made one.
-COPY index.html gizlilik.html site.css site.js favicon.svg RemoteMac.dm[g] ./
+# public/ is what site/build.py writes: every language's pages, the pictures and, when there is one, the disk image.
+COPY public/ ./
 EXPOSE 47830
 CMD ["caddy", "file-server", "--root", "/site", "--listen", ":47830"]

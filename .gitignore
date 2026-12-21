@@ -5,3 +5,5 @@ build/
 *.xcodeproj
 signing/
 site/RemoteMac.dmg
+site/public/
+.claude/
