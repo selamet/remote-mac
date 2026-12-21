@@ -565,7 +565,7 @@ def serve(accounts, host, port):
 
 def main():
     key = os.environ.get("RESEND_API_KEY")
-    sender = os.environ.get("MAIL_FROM", "Remote Mac <giris@remotemac.selamet.dev>")
+    sender = os.environ.get("MAIL_FROM", "Remote Mac <remotemac@selamet.dev>")
     mailer = ResendMailer(key, sender) if key else LogMailer()
     accounts = Accounts(os.environ.get("ACCOUNTS_DB", "accounts.db"), mailer)
     port = int(os.environ.get("PORT", "47820"))
