@@ -1,37 +1,9 @@
 import AppKit
 import CoreImage
 import RemoteHostCore
+import RemoteKit
 import RemoteUI
 import SwiftUI
-
-@main
-struct RemoteHostApp: App {
-    @NSApplicationDelegateAdaptor(HostAppDelegate.self) private var delegate
-    @StateObject private var model = HostModel.shared
-
-    var body: some Scene {
-        MenuBarExtra {
-            HostPanel(model: model)
-        } label: {
-            Image(nsImage: model.connected ? MenuBarIcon.connected : MenuBarIcon.image)
-                .accessibilityLabel(model.connected ? "Remote Mac, bir cihaz bağlı" : "Remote Mac")
-        }
-        .menuBarExtraStyle(.window)
-    }
-}
-
-/// The menu bar icon can be hidden (behind the notch, or by a crowded menu bar), so the key
-/// window also appears at launch and whenever the app is opened again.
-final class HostAppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        HostModel.shared.showKeyWindow()
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        HostModel.shared.showKeyWindow()
-        return false
-    }
-}
 
 /// The solid-ring version of the logo, drawn as a template image so the menu bar tints it.
 enum MenuBarIcon {
@@ -137,7 +109,7 @@ struct HostPanel: View {
     }
 }
 
-/// The app's one window: setup until both permissions are granted, the pairing code after.
+/// The sharing window: setup until both permissions are granted, the pairing code after.
 struct MainView: View {
     @ObservedObject var model: HostModel
     @State private var logoReveal = 0.0
@@ -208,7 +180,7 @@ struct MainView: View {
         } else if !model.screenRecordingGranted {
             if model.screenRecordingRequested {
                 step(symbol: "arrow.clockwise", title: "Neredeyse oldu",
-                     body: "Sistem Ayarları'nda “Remote Mac Sunucusu”nun yanındaki anahtarı aç. macOS bu izni ancak uygulama yeniden açılınca geçerli sayıyor; açtıysan beni yeniden başlat.",
+                     body: "Sistem Ayarları'nda “Remote Mac”in yanındaki anahtarı aç. macOS bu izni ancak uygulama yeniden açılınca geçerli sayıyor; açtıysan beni yeniden başlat.",
                      note: "Ayarlar açılmadıysa: Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı",
                      action: "Yeniden başlat") { model.relaunch() }
             } else {
@@ -359,6 +331,11 @@ struct SettingsView: View {
                         }
 
                         section("Genel") {
+                            Toggle(isOn: $model.sharing) {
+                                row("Bu Mac'i paylaş", detail: "Kapatınca bu Mac'e kimse bağlanamaz; menü çubuğundaki simge de kalkar.")
+                            }
+                            .toggleStyle(SoftToggleStyle())
+                            Divider().opacity(0.4)
                             Toggle(isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) })) {
                                 row("Girişte başlat", detail: "Mac açıldığında Remote Mac kendiliğinden hazır olur.")
                             }

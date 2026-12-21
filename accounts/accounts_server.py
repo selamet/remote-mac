@@ -50,6 +50,7 @@ REQUESTS_PER_PERSON_PER_HOUR = 6
 SEALED_LIMIT = 2048
 WAIT_LIMIT = 25
 KINDS = {"mac-host", "mac", "iphone", "ipad"}
+MAC_KINDS = {"mac-host", "mac"}
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 SCHEMA = """
@@ -439,8 +440,18 @@ class Accounts:
             raise Refusal(400, "bad_device")
         if relay_id is not None and not _blob(relay_id, 16):
             raise Refusal(400, "bad_device")
+        # One Mac app both connects and can be controlled; which of the two a Mac is changes as its owner
+        # turns sharing on and off. Nothing else changes kind.
+        kind = changes.get("kind")
+        if kind is not None and kind not in MAC_KINDS:
+            raise Refusal(400, "bad_device")
         with self.lock:
             _, current = self._signed_in(token)
+            if kind is not None:
+                was = self.db.execute("SELECT kind FROM devices WHERE id = ?", (current,)).fetchone()[0]
+                if was not in MAC_KINDS:
+                    raise Refusal(400, "bad_device")
+                self.db.execute("UPDATE devices SET kind = ? WHERE id = ?", (kind, current))
             if name is not None:
                 self.db.execute("UPDATE devices SET name = ? WHERE id = ?", (name.strip(), current))
             if relay_id is not None:
@@ -760,7 +771,7 @@ def serve(accounts, host, port):
 
 
 # The apps whose Apple sign-ins are taken: a token says which app it was made for.
-APPLE_APPS = "com.selametsamli.remotemac.ios,com.selametsamli.remotemac.host,com.selametsamli.remotemac.client"
+APPLE_APPS = "com.selametsamli.remotemac.ios,com.selametsamli.remotemac,com.selametsamli.remotemac.host,com.selametsamli.remotemac.client"
 
 
 def apple_audiences(environment):

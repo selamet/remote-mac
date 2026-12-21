@@ -15,8 +15,8 @@ let package = Package(
         .target(name: "RemoteHostCore", dependencies: ["RemoteKit"]),
         .target(name: "RemoteClientCore", dependencies: ["RemoteKit"]),
         .target(name: "RemoteUI", dependencies: ["RemoteKit"]),
-        .executableTarget(name: "RemoteHost", dependencies: ["RemoteHostCore", "RemoteUI"]),
-        .executableTarget(name: "RemoteClient", dependencies: ["RemoteClientCore", "RemoteUI"]),
+        // The one Mac app: it connects to other Macs and, when sharing is turned on, lets this one be controlled.
+        .executableTarget(name: "RemoteMac", dependencies: ["RemoteKit", "RemoteHostCore", "RemoteClientCore", "RemoteUI"]),
         .testTarget(name: "RemoteKitTests", dependencies: ["RemoteKit"]),
         .testTarget(name: "RemoteHostCoreTests", dependencies: ["RemoteHostCore"]),
         .testTarget(name: "RemoteClientCoreTests", dependencies: ["RemoteClientCore"]),

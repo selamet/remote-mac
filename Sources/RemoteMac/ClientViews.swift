@@ -4,34 +4,27 @@ import RemoteKit
 import RemoteUI
 import SwiftUI
 
-@main
-struct RemoteClientApp: App {
-    @StateObject private var model = ClientModel()
-
-    init() {
-        // Without a bundle (swift run) the process would not get a Dock icon or focus.
-        NSApplication.shared.setActivationPolicy(.regular)
-    }
-
-    var body: some Scene {
-        Window("Remote Mac", id: "main") {
-            RootView(model: model)
-                .frame(minWidth: 760, minHeight: 520)
-        }
-        .defaultSize(width: 1280, height: 800)
-        .windowStyle(.hiddenTitleBar)
-    }
-}
-
 struct RootView: View {
     @ObservedObject var model: ClientModel
+    @ObservedObject var host: HostModel
+    /// Asked once, the first time the app opens on a Mac that has not been set up for either side.
+    @AppStorage("welcomed") private var welcomed = false
 
     var body: some View {
+        if !welcomed && !host.sharing && model.keyText.isEmpty {
+            WelcomeView(share: { welcomed = true; host.startSharing() }, connect: { welcomed = true })
+        } else {
+            screens
+        }
+    }
+
+    @ViewBuilder
+    private var screens: some View {
         switch model.screen {
         case .connect:
-            ConnectView(model: model, busy: false)
+            ConnectView(model: model, host: host, busy: false)
         case .connecting:
-            ConnectView(model: model, busy: true)
+            ConnectView(model: model, host: host, busy: true)
         case let .awaitingApproval(code):
             ZStack {
                 SoftBackground()
@@ -66,8 +59,50 @@ struct RootView: View {
     }
 }
 
+/// What this Mac is for, asked once. Either answer leaves the other a click away.
+struct WelcomeView: View {
+    let share: () -> Void
+    let connect: () -> Void
+
+    var body: some View {
+        ZStack {
+            SoftBackground()
+            VStack(spacing: 26) {
+                LogoMark().frame(width: 84, height: 84)
+                Headline("Bu Mac'le ", "ne yapacaksın?", size: 36)
+                HStack(alignment: .top, spacing: 20) {
+                    choice(symbol: "display", title: "Bu Mac'i paylaş",
+                           detail: "Evde açık kalan Mac. Diğer cihazların buraya bağlanır.", action: share)
+                    choice(symbol: "laptopcomputer", title: "Başka bir Mac'e bağlan",
+                           detail: "Yanındaki Mac. Evdeki Mac'in ekranını buradan kullanırsın.", action: connect)
+                }
+                Text("Diğerini sonradan istediğin zaman açabilirsin.").font(Theme.font(13)).foregroundStyle(Theme.muted)
+            }
+            .padding(40)
+            .riseIn()
+        }
+        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
+    }
+
+    private func choice(symbol: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SoftCard(padding: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    StepBadge(symbol: symbol).frame(width: 64, height: 64)
+                    Text(title).font(Theme.display(18, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
+                    Text(detail).font(Theme.font(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: 250, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct ConnectView: View {
     @ObservedObject var model: ClientModel
+    @ObservedObject var host: HostModel
     let busy: Bool
 
     var body: some View {
@@ -81,6 +116,12 @@ struct ConnectView: View {
                     Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır.")
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
+                    // The other side of the app: letting this Mac be the one that is controlled.
+                    Button { host.sharing ? host.showKeyWindow() : host.startSharing() } label: {
+                        Label(host.sharing ? "Bu Mac paylaşılıyor" : "Bu Mac'i paylaş", systemImage: "display")
+                    }
+                    .buttonStyle(PillButtonStyle(primary: false))
+                    .padding(.top, 6)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .riseIn()

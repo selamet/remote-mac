@@ -7,7 +7,7 @@ here = defines["here"]
 
 format = "UDZO"
 filesystem = "HFS+"
-files = [os.path.join(stage, "Remote Mac Sunucusu.app"), os.path.join(stage, "Remote Mac.app")]
+files = [os.path.join(stage, "Remote Mac.app")]
 symlinks = {"Applications": "/Applications"}
 background = os.path.join(here, "background.tiff")
 
@@ -25,9 +25,8 @@ icon_size = 88
 text_size = 12
 label_pos = "bottom"
 icon_locations = {
-    "Remote Mac Sunucusu.app": (312, 176),
-    "Remote Mac.app": (312, 328),
-    "Applications": (590, 250),
+    "Remote Mac.app": (150, 250),
+    "Applications": (350, 250),
     # Seen only by people who show hidden files: kept out of the picture, below the window.
     ".background.tiff": (360, 900),
     ".DS_Store": (480, 900),

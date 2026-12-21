@@ -186,10 +186,11 @@ public struct AccountClient: Sendable {
     }
 
     /// Changes this device's name, or where it waits at the relay; nil leaves a value as it is.
-    public func updateDevice(token: String, name: String?, relayID: Data?) async throws {
+    public func updateDevice(token: String, name: String?, relayID: Data?, kind: DeviceKind? = nil) async throws {
         var body: [String: Any] = [:]
         if let name { body["name"] = name }
         if let relayID { body["relay_id"] = relayID.base64EncodedString() }
+        if let kind { body["kind"] = kind.rawValue }
         _ = try await call("PUT", "/v1/device", token: token, body: body)
     }
 

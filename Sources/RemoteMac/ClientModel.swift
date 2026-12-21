@@ -32,16 +32,12 @@ final class ClientModel: ObservableObject {
         case asking(String)
     }
 
+    /// Where the key of the Mac last connected to is kept.
     static let keychainService = "com.selametsamli.remotemac.client"
     private static let hostDefaultsKey = "host"
 
     /// The optional account; connecting with a key works the same without it.
-    let account: AccountModel = {
-        let key = (try? DeviceKeyStore.loadOrCreate(service: ClientModel.keychainService))?.publicKey ?? Data()
-        return AccountModel(
-            device: .init(name: Host.current().localizedName ?? "Mac", kind: .mac, key: key),
-            storage: .keychain(service: ClientModel.keychainService))
-    }()
+    let account = MacIdentity.account
     @Published var accountShown = false
 
     @Published var host: String
@@ -159,7 +155,7 @@ final class ClientModel: ObservableObject {
 
     private func ask(_ target: RequestTarget, label email: String) {
         guard let token = account.token else { return }
-        guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
+        guard let device = try? DeviceKeyStore.loadOrCreate(service: MacIdentity.keychainService) else {
             formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
             return
         }
@@ -218,7 +214,7 @@ final class ClientModel: ObservableObject {
         let pipeline = FramePipeline()
         self.pipeline = pipeline
         // This Mac's own identity; the other Mac asks for approval the first time it sees it.
-        guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
+        guard let device = try? DeviceKeyStore.loadOrCreate(service: MacIdentity.keychainService) else {
             formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
             return
         }

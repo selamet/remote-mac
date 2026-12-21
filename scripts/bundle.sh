@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds release binaries and assembles signed build/RemoteHost.app and build/RemoteClient.app.
+# Builds the release binary and assembles the signed build/RemoteMac.app.
 # Usage: SIGN_IDENTITY="Apple Development: Name (TEAMID)" scripts/bundle.sh
 set -euo pipefail
 
@@ -56,5 +56,4 @@ PLIST
   echo "built $app"
 }
 
-bundle RemoteHost Host-Info.plist
-bundle RemoteClient Client-Info.plist
+bundle RemoteMac Info.plist

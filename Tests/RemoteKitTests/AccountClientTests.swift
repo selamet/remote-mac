@@ -104,6 +104,11 @@ private final class Service: @unchecked Sendable {
 
     try await client.updateDevice(token: "T", name: nil, relayID: relay)
     #expect(try service.sentBody()["name"] == nil)
+    #expect(try service.sentBody()["kind"] == nil)
+
+    // A Mac says so when it starts or stops being one that can be controlled.
+    try await client.updateDevice(token: "T", name: nil, relayID: nil, kind: .macHost)
+    #expect(try service.sentBody()["kind"] as? String == "mac-host")
 
     try await client.signOut(token: "T")
     #expect(service.last?.httpMethod == "POST")

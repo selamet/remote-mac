@@ -53,7 +53,8 @@ public final class AccountModel: ObservableObject {
     @Published public private(set) var message: String?
 
     private let client: AccountClient
-    private let device: Device
+    /// What the next sign-in says this device is. A Mac changes kind as sharing is turned on and off.
+    public var device: Device
     private let storage: Storage
     private var credential: AccountCredential?
 

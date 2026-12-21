@@ -9,19 +9,42 @@ import RemoteUI
 import ServiceManagement
 import SwiftUI
 
-/// State behind the menu bar panel: the server, permissions and the login item.
+/// The sharing side of the app: the server, permissions and the login item. Idle until sharing is turned on.
 @MainActor
 final class HostModel: ObservableObject {
     static let shared = HostModel()
     static let keychainService = "com.selametsamli.remotemac.host"
 
     /// The optional account; the Mac works the same without it.
-    let account: AccountModel = {
-        let key = (try? DeviceKeyStore.loadOrCreate(service: HostModel.keychainService))?.publicKey ?? Data()
-        return AccountModel(
-            device: .init(name: Host.current().localizedName ?? "Mac", kind: .macHost, key: key),
-            storage: .keychain(service: HostModel.keychainService))
-    }()
+    let account = MacIdentity.account
+
+    private static let sharingDefaultsKey = "sharing.enabled"
+
+    /// Whether this Mac lets itself be controlled. Off, nothing listens and the menu bar icon is gone.
+    @Published var sharing: Bool {
+        didSet {
+            guard sharing != oldValue else { return }
+            UserDefaults.standard.set(sharing, forKey: Self.sharingDefaultsKey)
+            account.device.kind = sharing ? .macHost : .mac
+            if !sharing { stopSharing() }
+            refresh()
+        }
+    }
+
+    /// Turns sharing on and shows the window that walks through the permissions and then the code.
+    func startSharing() {
+        sharing = true
+        showKeyWindow()
+    }
+
+    private func stopSharing() {
+        server?.stop()
+        server = nil
+        connected = false
+        approvals = []
+        approvalWindow?.orderOut(nil)
+        keyWindow?.orderOut(nil)
+    }
 
     @Published private(set) var connected = false
     @Published private(set) var problem: String? {
@@ -53,6 +76,8 @@ final class HostModel: ObservableObject {
     private var responder: IntroductionResponder?
     /// The token and key the responder was started with; a change to either starts a new one.
     private var responderIdentity: String?
+    /// The token and kind last told to the account, so it is told once per change.
+    private var toldAccount: String?
     /// Devices asking through the account to connect, oldest first.
     @Published private(set) var introductions: [IntroductionPrompt] = []
     private var refreshTimer: Timer?
@@ -96,6 +121,12 @@ final class HostModel: ObservableObject {
     }
 
     private init() {
+        // A Mac that was already sharing with the earlier, separate app keeps doing so.
+        let trustedFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("RemoteMac/trusted-devices.json").path
+        sharing = (UserDefaults.standard.object(forKey: Self.sharingDefaultsKey) as? Bool)
+            ?? (trustedFile.map(FileManager.default.fileExists(atPath:)) ?? false)
+        account.device.kind = sharing ? .macHost : .mac
         history = historyStore.all
         historyStore.onChange = { [weak self] in
             Task { @MainActor in
@@ -103,8 +134,6 @@ final class HostModel: ObservableObject {
                 self.history = self.historyStore.all
             }
         }
-        // Without a bundle (swift run) there is no LSUIElement to keep us out of the Dock.
-        NSApplication.shared.setActivationPolicy(.accessory)
         trustedDevices = trustedStore.all
         trustedStore.onChange = { [weak self] in
             Task { @MainActor in
@@ -179,7 +208,7 @@ final class HostModel: ObservableObject {
         accessibilityGranted = AXIsProcessTrusted()
         startsAtLogin = SMAppService.mainApp.status == .enabled
         // Nothing listens on the network until the Mac can actually be shown and controlled.
-        if ready, server == nil { startServer() }
+        if sharing, ready, server == nil { startServer() }
         syncAccount()
     }
 
@@ -306,19 +335,27 @@ final class HostModel: ObservableObject {
     /// Listens for requests while the Mac is signed in and able to be controlled; stops otherwise.
     /// Called on every refresh, so it follows signing in or out and a renewed code by itself.
     private func syncAccount() {
-        guard ready, let key, let token = account.token else {
+        guard sharing, ready, let key, let token = account.token else {
             responder?.stop()
             responder = nil
             responderIdentity = nil
+            // Signed in but not sharing: the account lists this Mac as one that only connects.
+            if let token = account.token, toldAccount != token {
+                toldAccount = token
+                Task { try? await AccountClient().updateDevice(token: token, name: nil, relayID: nil, kind: .mac) }
+            } else if account.token == nil {
+                toldAccount = nil
+            }
             return
         }
         let identity = token + key.displayString
         guard responderIdentity != identity else { return }
         responder?.stop()
         responderIdentity = identity
+        toldAccount = nil
         let client = AccountClient()
-        // The account lists this Mac with where it waits at the relay.
-        Task { try? await client.updateDevice(token: token, name: nil, relayID: RelayWire.id(for: key)) }
+        // The account lists this Mac as one that can be controlled, with where it waits at the relay.
+        Task { try? await client.updateDevice(token: token, name: nil, relayID: RelayWire.id(for: key), kind: .macHost) }
         let responder = IntroductionResponder(
             service: .init(incoming: { try await client.incoming(token: token, wait: $0) },
                            answer: { try await client.answer(token: token, id: $0, sealed: $1) }),

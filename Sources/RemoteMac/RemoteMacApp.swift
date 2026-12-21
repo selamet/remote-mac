@@ -1,0 +1,48 @@
+import AppKit
+import RemoteKit
+import RemoteUI
+import SwiftUI
+
+/// One app for both sides. Its window connects to other Macs; with sharing turned on it also lets this
+/// Mac be controlled, and shows that in the menu bar.
+@main
+struct RemoteMacApp: App {
+    @StateObject private var client = ClientModel()
+    @StateObject private var host = HostModel.shared
+
+    init() {
+        // Without a bundle (swift run) the process would not get a Dock icon or focus.
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
+
+    var body: some Scene {
+        Window("Remote Mac", id: "main") {
+            RootView(model: client, host: host)
+                .frame(minWidth: 760, minHeight: 520)
+        }
+        .defaultSize(width: 1280, height: 800)
+        .windowStyle(.hiddenTitleBar)
+
+        MenuBarExtra(isInserted: Binding(get: { host.sharing }, set: { _ in })) {
+            HostPanel(model: host)
+        } label: {
+            Image(nsImage: host.connected ? MenuBarIcon.connected : MenuBarIcon.image)
+                .accessibilityLabel(host.connected ? "Remote Mac, bir cihaz bağlı" : "Remote Mac")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// Who this Mac is, whichever side of the app is in use: one signing key and one account.
+@MainActor
+enum MacIdentity {
+    /// The name the earlier, separate sharing app kept these under, so a Mac set up with it stays the same device.
+    static let keychainService = "com.selametsamli.remotemac.host"
+
+    static let account: AccountModel = {
+        let key = (try? DeviceKeyStore.loadOrCreate(service: keychainService))?.publicKey ?? Data()
+        return AccountModel(
+            device: .init(name: Host.current().localizedName ?? "Mac", kind: .mac, key: key),
+            storage: .keychain(service: keychainService))
+    }()
+}

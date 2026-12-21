@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Packs build/RemoteHost.app and build/RemoteClient.app into site/RemoteMac.dmg for download from the site.
+# Packs build/RemoteMac.app into site/RemoteMac.dmg for download from the site.
 #
 # A disk image that opens on anyone's Mac has to be signed with a Developer ID certificate and notarised by Apple:
 #   1. Create a "Developer ID Application" certificate (Xcode > Settings > Accounts > Manage Certificates).
 #   2. Store notarisation credentials once: xcrun notarytool store-credentials remotemac
 #   3. scripts/bundle.sh, then DEVELOPER_ID="Developer ID Application: Name (TEAMID)" scripts/make-dmg.sh
 #
-# The copies in the image are signed without the development profile, so they do not offer Sign in with Apple;
+# The copy in the image is signed without the development profile, so it does not offer Sign in with Apple;
 # signing in by e-mail works as usual.
 #
 # LOCAL_ONLY=1 skips signing and notarisation and only lays the image out, to look at it. Such an image opens
@@ -15,9 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NOTARY_PROFILE="${NOTARY_PROFILE:-remotemac}"
-for app in RemoteHost RemoteClient; do
-  [[ -d "build/$app.app" ]] || { echo "error: build/$app.app is missing; run scripts/bundle.sh first." >&2; exit 1; }
-done
+[[ -d build/RemoteMac.app ]] || { echo "error: build/RemoteMac.app is missing; run scripts/bundle.sh first." >&2; exit 1; }
 
 if [[ -n "${LOCAL_ONLY:-}" ]]; then
   out="build/RemoteMac-local.dmg"
@@ -38,19 +36,15 @@ if [[ ! -x "$venv/bin/dmgbuild" ]]; then
   "$venv/bin/pip" install --quiet dmgbuild
 fi
 
-# In the image the apps carry the names people see everywhere else, so it is clear which one goes on which Mac.
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-typeset -A names=(RemoteHost "Remote Mac Sunucusu" RemoteClient "Remote Mac")
-for app in RemoteHost RemoteClient; do
-  target="$stage/${names[$app]}.app"
-  cp -R "build/$app.app" "$target"
-  if [[ -z "${LOCAL_ONLY:-}" ]]; then
-    rm -f "$target/Contents/embedded.provisionprofile"
-    codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID" "$target"
-    codesign --verify --strict "$target"
-  fi
-done
+target="$stage/Remote Mac.app"
+cp -R build/RemoteMac.app "$target"
+if [[ -z "${LOCAL_ONLY:-}" ]]; then
+  rm -f "$target/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID" "$target"
+  codesign --verify --strict "$target"
+fi
 
 rm -f "$out"
 "$venv/bin/dmgbuild" -s scripts/dmg/settings.py -D stage="$stage" -D here="$PWD/scripts/dmg" "Remote Mac" "$out" >/dev/null

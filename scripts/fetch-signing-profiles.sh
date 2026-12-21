@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Gets the provisioning profiles that let the Mac apps use Sign in with Apple and puts them in signing/.
-# Xcode issues them for a throwaway project carrying the apps' bundle ids; this Mac must be allowed
+# Gets the provisioning profile that lets the Mac app use Sign in with Apple and puts it in signing/.
+# Xcode issues it for a throwaway project carrying the app's bundle id; this Mac must be allowed
 # to be registered on the developer account (it asks Apple to do so).
 # Usage: DEVELOPMENT_TEAM=XXXXXXXXXX scripts/fetch-signing-profiles.sh
 set -euo pipefail
@@ -43,13 +43,12 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
 targets:
 YAML
-  target RemoteHost "$(plutil -extract CFBundleIdentifier raw -o - "$root/scripts/Host-Info.plist")"
-  target RemoteClient "$(plutil -extract CFBundleIdentifier raw -o - "$root/scripts/Client-Info.plist")"
+  target RemoteMac "$(plutil -extract CFBundleIdentifier raw -o - "$root/scripts/Info.plist")"
 } > "$work/project.yml"
 
 cd "$work"
 xcodegen generate > /dev/null
-for app in RemoteHost RemoteClient; do
+for app in RemoteMac; do
   xcodebuild -project SigningProfiles.xcodeproj -scheme "$app" -destination "platform=macOS" -derivedDataPath build \
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration build > "$work/$app.log" 2>&1 \
     || { grep -E "error:" "$work/$app.log" >&2; exit 1; }

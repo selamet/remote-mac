@@ -181,10 +181,16 @@ class AppleTests(unittest.TestCase):
         again = self.service.apple_sign_in(apple_token(key(1), self.now, email="new@example.com"), self.device())
         self.assertEqual(again["email"], "new@example.com")
 
-    def test_all_three_apps_are_let_in_by_default(self):
+    def test_every_app_is_let_in_by_default(self):
+        # The Mac app, the iOS app, and the two earlier Mac apps it replaced, for copies still installed.
         self.assertEqual(
             set(accounts.apple_audiences({})),
-            {"com.selametsamli.remotemac.ios", "com.selametsamli.remotemac.host", "com.selametsamli.remotemac.client"},
+            {
+                "com.selametsamli.remotemac",
+                "com.selametsamli.remotemac.ios",
+                "com.selametsamli.remotemac.host",
+                "com.selametsamli.remotemac.client",
+            },
         )
         self.assertEqual(accounts.apple_audiences({"APPLE_AUDIENCES": "a.b, c.d,"}), ["a.b", "c.d"])
 
@@ -436,6 +442,25 @@ class AccountTests(unittest.TestCase):
         _, me = self.call("GET", "/v1/me", token=body["token"])
         self.assertEqual((me["devices"][0]["name"], me["devices"][0]["relay_id"]), ("Evdeki Mac", relay_id))
         status, error = self.call("PUT", "/v1/device", {"relay_id": "nope"}, token=body["token"])
+        self.assertEqual((status, error["error"]), (400, "bad_device"))
+
+    def test_a_mac_can_start_and_stop_being_one_that_is_controlled(self):
+        body = self.sign_in("a@example.com", name="MacBook", kind="mac")
+        status, _ = self.call("PUT", "/v1/device", {"kind": "mac-host"}, token=body["token"])
+        self.assertEqual(status, 200)
+        _, me = self.call("GET", "/v1/me", token=body["token"])
+        self.assertEqual(me["devices"][0]["kind"], "mac-host")
+        status, _ = self.call("PUT", "/v1/device", {"kind": "mac"}, token=body["token"])
+        self.assertEqual(status, 200)
+        _, me = self.call("GET", "/v1/me", token=body["token"])
+        self.assertEqual(me["devices"][0]["kind"], "mac")
+
+    def test_only_a_mac_changes_kind_and_only_to_a_kind_of_mac(self):
+        mac = self.sign_in("a@example.com", name="MacBook", kind="mac")
+        status, error = self.call("PUT", "/v1/device", {"kind": "iphone"}, token=mac["token"])
+        self.assertEqual((status, error["error"]), (400, "bad_device"))
+        phone = self.sign_in("b@example.com", name="iPhone", kind="iphone")
+        status, error = self.call("PUT", "/v1/device", {"kind": "mac-host"}, token=phone["token"])
         self.assertEqual((status, error["error"]), (400, "bad_device"))
 
     def test_an_account_holds_a_limited_number_of_devices(self):
