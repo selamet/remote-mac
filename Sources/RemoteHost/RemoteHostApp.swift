@@ -343,6 +343,7 @@ struct SettingsView: View {
                 // Long lists scroll inside the window; the title and the last row stay in view.
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
+                        section("Hesap") { AccountSection(model: model.account) }
                         section("İzinler") {
                             permission("Ekran Kaydı", detail: "Ekranını bağlandığın cihaza gönderebilmem için. Değiştirince uygulamayı yeniden başlat.",
                                        granted: model.screenRecordingGranted, pane: "Privacy_ScreenCapture")

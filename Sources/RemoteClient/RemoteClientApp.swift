@@ -96,6 +96,12 @@ struct ConnectView: View {
                                 Button("Vazgeç") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
                             }
                         }
+                        Divider().opacity(0.4)
+                        Button { model.accountShown = true } label: {
+                            AccountLabel(account: model.account)
+                        }
+                        .buttonStyle(PillButtonStyle(primary: false))
+                        .disabled(busy)
                     }
                     .frame(width: 320)
                 }
@@ -104,6 +110,7 @@ struct ConnectView: View {
             .padding(40)
         }
         .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
+        .sheet(isPresented: $model.accountShown) { AccountSheet(model: model) }
     }
 
     private func field(_ label: String, text: Binding<String>, prompt: String) -> some View {
@@ -118,6 +125,38 @@ struct ConnectView: View {
                 .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
                 .disabled(busy)
         }
+    }
+}
+
+/// The signed-in address, or an invitation to sign in.
+struct AccountLabel: View {
+    @ObservedObject var account: AccountModel
+
+    var body: some View {
+        Label(account.email ?? "Hesapla giriş yap", systemImage: "person.crop.circle")
+    }
+}
+
+/// The account, reached from the connect screen.
+struct AccountSheet: View {
+    @ObservedObject var model: ClientModel
+
+    var body: some View {
+        ZStack {
+            SoftBackground(motif: false)
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("Hesap").font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button("Bitti") { model.accountShown = false }
+                        .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.cancelAction)
+                }
+                SoftCard(padding: 18) { AccountSection(model: model.account) }
+                Spacer(minLength: 0)
+            }
+            .padding(24)
+        }
+        .frame(width: 440, height: 460)
     }
 }
 

@@ -5,6 +5,7 @@ import ApplicationServices
 import CoreGraphics
 import RemoteHostCore
 import RemoteKit
+import RemoteUI
 import ServiceManagement
 import SwiftUI
 
@@ -13,6 +14,14 @@ import SwiftUI
 final class HostModel: ObservableObject {
     static let shared = HostModel()
     static let keychainService = "com.selametsamli.remotemac.host"
+
+    /// The optional account; the Mac works the same without it.
+    let account: AccountModel = {
+        let key = (try? DeviceKeyStore.loadOrCreate(service: HostModel.keychainService))?.publicKey ?? Data()
+        return AccountModel(
+            device: .init(name: Host.current().localizedName ?? "Mac", kind: .macHost, key: key),
+            storage: .keychain(service: HostModel.keychainService))
+    }()
 
     @Published private(set) var connected = false
     @Published private(set) var problem: String? {

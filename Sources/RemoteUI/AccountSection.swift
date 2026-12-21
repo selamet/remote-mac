@@ -1,0 +1,166 @@
+import RemoteKit
+import SwiftUI
+
+/// The account part of a settings screen: sign in with an emailed code, then the devices on the account.
+/// Meant to sit inside a card; the apps give it their own heading.
+public struct AccountSection: View {
+    @ObservedObject private var model: AccountModel
+    @State private var email = ""
+    @State private var code = ""
+    @State private var confirmingDelete = false
+    @State private var removing: AccountDevice?
+
+    public init(model: AccountModel) { self.model = model }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            switch model.stage {
+            case .signedOut: signedOut
+            case .awaitingCode(let email): awaitingCode(email)
+            case .signedIn: signedIn
+            }
+            if let message = model.message {
+                Text(message).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task { await model.refresh() }
+        .confirmationDialog("Hesabı sil", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Hesabı ve tüm verisini sil", role: .destructive) { Task { await model.deleteAccount() } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("E-posta adresin ve cihaz listen sunucudan silinir. Kodla eşleştirdiğin Mac'ler bu cihazda kalır.")
+        }
+        .confirmationDialog(
+            "Cihazı hesaptan çıkar", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { device in
+            Button("\(device.name) cihazını çıkar", role: .destructive) { Task { await model.remove(deviceID: device.id) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { _ in
+            Text("O cihazda hesaptan çıkış yapılmış olur.")
+        }
+    }
+
+    private var signedOut: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            note("Hesap isteğe bağlı. Giriş yaparsan Mac'lerin giriş yaptığın her cihazda görünür ve başka birine e-postasıyla bağlanabilirsin.")
+            field("E-posta adresin", text: $email)
+                #if os(iOS)
+                .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                #endif
+                .textContentType(.emailAddress)
+                .autocorrectionDisabled()
+                .onSubmit { requestCode() }
+            Button(model.busy ? "Gönderiliyor…" : "Kod gönder") { requestCode() }
+                .buttonStyle(PillButtonStyle(primary: true))
+                .disabled(model.busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func awaitingCode(_ address: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            note("\(address) adresine 6 haneli bir kod gönderdik. Kod 10 dakika geçerli.")
+            field("6 haneli kod", text: $code)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+                .textContentType(.oneTimeCode)
+                .onSubmit { submit() }
+            HStack(spacing: 10) {
+                Button(model.busy ? "Giriş yapılıyor…" : "Giriş yap") { submit() }
+                    .buttonStyle(PillButtonStyle(primary: true))
+                    .disabled(model.busy || code.trimmingCharacters(in: .whitespaces).count < 6)
+                Button("Adresi değiştir") {
+                    code = ""
+                    model.startOver()
+                }
+                .buttonStyle(PillButtonStyle(primary: false))
+                .disabled(model.busy)
+            }
+        }
+    }
+
+    private var signedIn: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.email ?? "").font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Text("Giriş yapıldı").font(Theme.font(13)).foregroundStyle(Theme.muted)
+            }
+            if let devices = model.profile?.devices, !devices.isEmpty {
+                Divider().opacity(0.4)
+                ForEach(devices) { device in
+                    HStack(spacing: 10) {
+                        Image(systemName: Self.symbol(device.kind)).font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.ink).frame(width: 26)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(device.name).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(device.current ? "Bu cihaz" : Self.label(device.kind))
+                                .font(Theme.font(12)).foregroundStyle(Theme.muted)
+                        }
+                        Spacer(minLength: 8)
+                        if !device.current {
+                            Button("Çıkar") { removing = device }
+                                .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                                .accessibilityLabel("\(device.name) cihazını hesaptan çıkar")
+                        }
+                    }
+                }
+            }
+            Divider().opacity(0.4)
+            HStack(spacing: 10) {
+                Button("Çıkış yap") { Task { await model.signOut() } }
+                    .buttonStyle(PillButtonStyle(primary: false))
+                Button("Hesabı sil") { confirmingDelete = true }
+                    .buttonStyle(PillButtonStyle(primary: false))
+            }
+            .disabled(model.busy)
+        }
+    }
+
+    private func requestCode() {
+        code = ""
+        Task { await model.requestCode(email: email) }
+    }
+
+    private func submit() {
+        Task { await model.submit(code: code) }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(Theme.font(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func field(_ prompt: String, text: Binding<String>) -> some View {
+        TextField(prompt, text: text)
+            .textFieldStyle(.plain)
+            .font(Theme.font(15))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .background(Color.white.opacity(0.75), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
+            .accessibilityLabel(prompt)
+    }
+
+    static func symbol(_ kind: DeviceKind) -> String {
+        switch kind {
+        case .macHost: return "desktopcomputer"
+        case .mac: return "laptopcomputer"
+        case .iphone: return "iphone"
+        case .ipad: return "ipad"
+        }
+    }
+
+    static func label(_ kind: DeviceKind) -> String {
+        switch kind {
+        case .macHost: return "Bağlanılabilen Mac"
+        case .mac: return "Mac"
+        case .iphone: return "iPhone"
+        case .ipad: return "iPad"
+        }
+    }
+}

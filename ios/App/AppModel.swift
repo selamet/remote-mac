@@ -1,6 +1,7 @@
 import CoreMedia
 import RemoteClientCore
 import RemoteKit
+import RemoteUI
 import SwiftUI
 import UIKit
 
@@ -35,6 +36,14 @@ final class AppModel: ObservableObject {
     private static let trackpadKey = "pointer.trackpad"
 
     @Published private(set) var screen = Screen.welcome
+    /// The optional account; nothing else in the app needs it.
+    let account: AccountModel = {
+        let key = (try? DeviceKeyStore.loadOrCreate(service: AppModel.keychainService))?.publicKey ?? Data()
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        return AccountModel(
+            device: .init(name: UIDevice.current.name, kind: pad ? .ipad : .iphone, key: key),
+            storage: .keychain(service: AppModel.keychainService))
+    }()
     /// Every Mac this device has connected to, most recent first.
     @Published private(set) var hosts = SavedHosts()
     var saved: PairingCode? { hosts.all.first?.code }

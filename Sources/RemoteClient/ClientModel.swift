@@ -2,6 +2,7 @@ import AppKit
 import CoreMedia
 import RemoteClientCore
 import RemoteKit
+import RemoteUI
 import SwiftUI
 
 /// Builds sample buffers on the transport's queue and counts frames.
@@ -29,6 +30,15 @@ final class ClientModel: ObservableObject {
 
     static let keychainService = "com.selametsamli.remotemac.client"
     private static let hostDefaultsKey = "host"
+
+    /// The optional account; connecting with a key works the same without it.
+    let account: AccountModel = {
+        let key = (try? DeviceKeyStore.loadOrCreate(service: ClientModel.keychainService))?.publicKey ?? Data()
+        return AccountModel(
+            device: .init(name: Host.current().localizedName ?? "Mac", kind: .mac, key: key),
+            storage: .keychain(service: ClientModel.keychainService))
+    }()
+    @Published var accountShown = false
 
     @Published var host: String
     @Published var keyText: String
