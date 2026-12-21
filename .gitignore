@@ -4,3 +4,4 @@ build/
 .DS_Store
 *.xcodeproj
 signing/
+site/RemoteMac.dmg
