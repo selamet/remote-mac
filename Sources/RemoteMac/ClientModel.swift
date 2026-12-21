@@ -38,7 +38,6 @@ final class ClientModel: ObservableObject {
 
     /// The optional account; connecting with a key works the same without it.
     let account = MacIdentity.account
-    @Published var accountShown = false
 
     @Published var host: String
     @Published var keyText: String

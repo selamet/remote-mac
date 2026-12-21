@@ -43,6 +43,13 @@ enum MenuBarIcon {
 
 struct HostPanel: View {
     @ObservedObject var model: HostModel
+    @Environment(\.openWindow) private var openWindow
+
+    /// The main window may have been closed; the panel is the way back to it.
+    private func showWindow() {
+        openWindow(id: "main")
+        model.showKeyWindow()
+    }
 
     var body: some View {
         ZStack {
@@ -52,7 +59,7 @@ struct HostPanel: View {
                     LogoMark().frame(width: 34, height: 34)
                     Text("Remote Mac").font(Theme.display(17, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
                     Spacer()
-                    HeaderIconButton(symbol: "gearshape.fill", label: "Ayarlar") { model.showSettings() }
+                    HeaderIconButton(symbol: "gearshape.fill", label: "Ayarlar") { openWindow(id: "main"); model.showSettings() }
                 }
 
                 if let problem = model.problem {
@@ -72,10 +79,10 @@ struct HostPanel: View {
                         if model.connected {
                             Button { model.disconnectClient() } label: { Label("Bağlantıyı kes", systemImage: "xmark.circle") }
                                 .buttonStyle(TileButtonStyle(primary: true))
-                            Button { model.showKeyWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
+                            Button { showWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
                                 .buttonStyle(TileButtonStyle(primary: false))
                         } else {
-                            Button { model.showKeyWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
+                            Button { showWindow() } label: { Label("Pencereyi aç", systemImage: "macwindow") }
                                 .buttonStyle(TileButtonStyle(primary: true))
                             if let url = code.url {
                                 ShareLink(item: url) { Label("Paylaş", systemImage: "square.and.arrow.up") }
@@ -94,7 +101,7 @@ struct HostPanel: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Button { model.showKeyWindow() } label: { Label("Kuruluma devam et", systemImage: "arrow.right") }
+                        Button { showWindow() } label: { Label("Kuruluma devam et", systemImage: "arrow.right") }
                             .buttonStyle(TileButtonStyle(primary: true))
                         Button { NSApp.terminate(nil) } label: { Label("Çıkış", systemImage: "power") }
                             .buttonStyle(TileButtonStyle(primary: false))
@@ -109,11 +116,9 @@ struct HostPanel: View {
     }
 }
 
-/// The sharing window: setup until both permissions are granted, the pairing code after.
+/// The sharing tab: setup until both permissions are granted, the pairing code after.
 struct MainView: View {
     @ObservedObject var model: HostModel
-    @State private var logoReveal = 0.0
-    @State private var contentShown = false
     @State private var started = false
     @State private var copied = false
 
@@ -122,12 +127,7 @@ struct MainView: View {
     var body: some View {
         ZStack {
             SoftBackground()
-            if !contentShown {
-                VStack(spacing: 26) {
-                    LogoMark(reveal: logoReveal).frame(width: 160, height: 160)
-                    PoweredBy(size: 19, autoplay: true).opacity(logoReveal)
-                }
-            } else if model.ready {
+            if model.ready {
                 pairing.padding(.horizontal, 56).transition(.opacity)
             } else {
                 setup.frame(width: 400).transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -137,36 +137,8 @@ struct MainView: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: started)
         // Fills the window, title bar area included; the window itself sets the size.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottomTrailing) {
-            if contentShown { PoweredBy().padding(.bottom, 18).padding(.trailing, 24) }
-        }
-        .overlay(alignment: .topTrailing) {
-            if contentShown {
-                Button { model.settingsShown = true } label: {
-                    Image(systemName: "gearshape.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .frame(width: 38, height: 38)
-                        .background(Color.white.opacity(0.9), in: Circle())
-                        .shadow(color: Theme.ink.opacity(0.12), radius: 8, y: 4)
-                }
-                .buttonStyle(.plain)
-                .help("Ayarlar")
-                .accessibilityLabel("Ayarlar")
-                .padding(.top, 16).padding(.trailing, 20)
-            }
-        }
+        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
         .ignoresSafeArea()
-        .sheet(isPresented: $model.settingsShown) { SettingsView(model: model) }
-        .onAppear(perform: play)
-    }
-
-    /// The logo draws itself, then makes room for what comes next.
-    private func play() {
-        logoReveal = 0
-        contentShown = false
-        withAnimation(.easeInOut(duration: 0.9)) { logoReveal = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) {
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { contentShown = true }
-        }
     }
 
     // MARK: Setup, one permission at a time
@@ -224,7 +196,7 @@ struct MainView: View {
         HStack(spacing: 64) {
             VStack(alignment: .leading, spacing: 18) {
                 LogoMark().frame(width: 56, height: 56)
-                Eyebrow(model.connected ? "Oturum açık" : "Sunucu hazır")
+                Eyebrow(model.connected ? "Oturum açık" : "Paylaşım açık")
                 if model.connected { Headline((model.connectedDevice ?? "Bir cihaz") + "\n", "bağlı", size: 42) } else { Headline("Remote Mac ile\n", "tara, bağlan", size: 42) }
                 Text(model.connected
                      ? "Bu Mac şu an uzaktan kullanılıyor. Oturumu buradan istediğin an bitirebilirsin; aynı cihaz sonra onay beklemeden yeniden bağlanır."
@@ -322,14 +294,6 @@ struct SettingsView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         section("Hesap") { AccountSection(model: model.account, offersApple: AppleSignInSupport.granted) }
-                        section("İzinler") {
-                            permission("Ekran Kaydı", detail: "Ekranını bağlandığın cihaza gönderebilmem için. Değiştirince uygulamayı yeniden başlat.",
-                                       granted: model.screenRecordingGranted, pane: "Privacy_ScreenCapture")
-                            Divider().opacity(0.4)
-                            permission("Erişilebilirlik", detail: "Klavye ve fareyi bu Mac'e iletebilmem için.",
-                                       granted: model.accessibilityGranted, pane: "Privacy_Accessibility")
-                        }
-
                         section("Genel") {
                             Toggle(isOn: $model.sharing) {
                                 row("Bu Mac'i paylaş", detail: "Kapatınca bu Mac'e kimse bağlanamaz; menü çubuğundaki simge de kalkar.")
@@ -342,68 +306,78 @@ struct SettingsView: View {
                             .toggleStyle(SoftToggleStyle())
                         }
 
-                        section("Güvenlik") {
-                            HStack(spacing: 12) {
-                                row("QR'ı yenile", detail: "Yeni anahtar üretir; eski kod çalışmaz, güvenilen cihazlar silinir, hepsi yeniden tarar.")
-                                Spacer(minLength: 8)
-                                Button { confirmingRenewal = true } label: { Label("Yenile", systemImage: "arrow.triangle.2.circlepath") }
-                                    .buttonStyle(PillButtonStyle(primary: false))
-                                    .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
-                                        Button("Yenile", role: .destructive) { model.regenerateKey() }
-                                        Button("Vazgeç", role: .cancel) {}
-                                    } message: {
-                                        Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir, güvenilen cihazlar silinir ve hepsinin yeni kodu tarayıp yeniden izin alması gerekir.")
-                                    }
+                        if model.sharing {
+                            section("İzinler") {
+                                permission("Ekran Kaydı", detail: "Ekranını bağlandığın cihaza gönderebilmem için. Değiştirince uygulamayı yeniden başlat.",
+                                           granted: model.screenRecordingGranted, pane: "Privacy_ScreenCapture")
+                                Divider().opacity(0.4)
+                                permission("Erişilebilirlik", detail: "Klavye ve fareyi bu Mac'e iletebilmem için.",
+                                           granted: model.accessibilityGranted, pane: "Privacy_Accessibility")
                             }
-                        }
 
-                        section("Güvenilen cihazlar", count: model.trustedDevices.count) {
-                            if model.trustedDevices.isEmpty {
-                                row("Henüz cihaz yok", detail: "Bir cihaz ilk kez bağlanırken burada izin istenir; izin verdiklerin sonra sormadan bağlanır.")
-                            } else {
-                                let shown = model.trustedDevices.shown(expanded: allDevicesShown)
-                                DeviceList(rows: shown.map { device in
-                                    DeviceRow(id: device.id, name: device.name,
-                                              detail: "İzin verildi: " + device.added.formatted(date: .abbreviated, time: .shortened))
-                                }) { row in
-                                    if let device = model.trustedDevices.first(where: { $0.id == row.id }) { model.removeTrusted(device) }
-                                }
-                                if model.trustedDevices.count > 1 {
-                                    Divider().opacity(0.4)
-                                    Button {
-                                        withAnimation(.easeInOut(duration: 0.2)) { allDevicesShown.toggle() }
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            Text(allDevicesShown ? "Daha az göster" : "Tümünü göster (\(model.trustedDevices.count))")
-                                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
-                                                .rotationEffect(.degrees(allDevicesShown ? 180 : 0))
+                            section("Güvenlik") {
+                                HStack(spacing: 12) {
+                                    row("QR'ı yenile", detail: "Yeni anahtar üretir; eski kod çalışmaz, güvenilen cihazlar silinir, hepsi yeniden tarar.")
+                                    Spacer(minLength: 8)
+                                    Button { confirmingRenewal = true } label: { Label("Yenile", systemImage: "arrow.triangle.2.circlepath") }
+                                        .buttonStyle(PillButtonStyle(primary: false))
+                                        .confirmationDialog("QR yenilensin mi?", isPresented: $confirmingRenewal) {
+                                            Button("Yenile", role: .destructive) { model.regenerateKey() }
+                                            Button("Vazgeç", role: .cancel) {}
+                                        } message: {
+                                            Text("Yeni bir anahtar üretilir. Eski kod ve bağlantı çalışmaz olur; bağlı cihazın bağlantısı kesilir, güvenilen cihazlar silinir ve hepsinin yeni kodu tarayıp yeniden izin alması gerekir.")
                                         }
-                                        .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                                        .frame(maxWidth: .infinity).contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
                                 }
                             }
-                        }
 
-                        section("Bağlantı geçmişi", count: model.history.count) {
-                            if model.history.isEmpty {
-                                row("Henüz bağlantı yok", detail: "Bu Mac'e kimin, ne zaman ve ne kadar süre bağlandığı burada görünür.")
-                            } else {
-                                ForEach(Array(model.history.prefix(allHistoryShown ? model.history.count : 3))) { record in
-                                    row(record.deviceName, detail: Self.historyDetail(record))
-                                    Divider().opacity(0.4)
-                                }
-                                HStack {
-                                    if model.history.count > 3 {
-                                        Button(allHistoryShown ? "Daha az göster" : "Tümünü göster (\(model.history.count))") {
-                                            withAnimation(.easeInOut(duration: 0.2)) { allHistoryShown.toggle() }
-                                        }
+                            section("Güvenilen cihazlar", count: model.trustedDevices.count) {
+                                if model.trustedDevices.isEmpty {
+                                    row("Henüz cihaz yok", detail: "Bir cihaz ilk kez bağlanırken burada izin istenir; izin verdiklerin sonra sormadan bağlanır.")
+                                } else {
+                                    let shown = model.trustedDevices.shown(expanded: allDevicesShown)
+                                    DeviceList(rows: shown.map { device in
+                                        DeviceRow(id: device.id, name: device.name,
+                                                  detail: "İzin verildi: " + device.added.formatted(date: .abbreviated, time: .shortened))
+                                    }) { row in
+                                        if let device = model.trustedDevices.first(where: { $0.id == row.id }) { model.removeTrusted(device) }
                                     }
-                                    Spacer()
-                                    Button("Geçmişi temizle") { model.clearHistory() }
+                                    if model.trustedDevices.count > 1 {
+                                        Divider().opacity(0.4)
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.2)) { allDevicesShown.toggle() }
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                Text(allDevicesShown ? "Daha az göster" : "Tümünü göster (\(model.trustedDevices.count))")
+                                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                                                    .rotationEffect(.degrees(allDevicesShown ? 180 : 0))
+                                            }
+                                            .font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                                            .frame(maxWidth: .infinity).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
-                                .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                            }
+
+                            section("Bağlantı geçmişi", count: model.history.count) {
+                                if model.history.isEmpty {
+                                    row("Henüz bağlantı yok", detail: "Bu Mac'e kimin, ne zaman ve ne kadar süre bağlandığı burada görünür.")
+                                } else {
+                                    ForEach(Array(model.history.prefix(allHistoryShown ? model.history.count : 3))) { record in
+                                        row(record.deviceName, detail: Self.historyDetail(record))
+                                        Divider().opacity(0.4)
+                                    }
+                                    HStack {
+                                        if model.history.count > 3 {
+                                            Button(allHistoryShown ? "Daha az göster" : "Tümünü göster (\(model.history.count))") {
+                                                withAnimation(.easeInOut(duration: 0.2)) { allHistoryShown.toggle() }
+                                            }
+                                        }
+                                        Spacer()
+                                        Button("Geçmişi temizle") { model.clearHistory() }
+                                    }
+                                    .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
+                                }
                             }
                         }
                     }

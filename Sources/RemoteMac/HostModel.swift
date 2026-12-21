@@ -31,7 +31,7 @@ final class HostModel: ObservableObject {
         }
     }
 
-    /// Turns sharing on and shows the window that walks through the permissions and then the code.
+    /// Turns sharing on and shows the tab that walks through the permissions and then the code.
     func startSharing() {
         sharing = true
         showKeyWindow()
@@ -43,7 +43,6 @@ final class HostModel: ObservableObject {
         connected = false
         approvals = []
         approvalWindow?.orderOut(nil)
-        keyWindow?.orderOut(nil)
     }
 
     @Published private(set) var connected = false
@@ -55,7 +54,7 @@ final class HostModel: ObservableObject {
     @Published private(set) var accessibilityGranted = false
     @Published private(set) var startsAtLogin = false
     @Published private(set) var key: SharedKey?
-    /// The settings sheet of the main window.
+    /// The settings sheet of the main window, shared by both tabs.
     @Published var settingsShown = false
 
     /// Devices the person at this Mac has allowed; they connect without asking again.
@@ -82,7 +81,6 @@ final class HostModel: ObservableObject {
     @Published private(set) var introductions: [IntroductionPrompt] = []
     private var refreshTimer: Timer?
 
-    private var keyWindow: NSWindow?
     private var approvalWindow: NSWindow?
     private let trustedStore: TrustedDeviceStore = {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -124,8 +122,9 @@ final class HostModel: ObservableObject {
         // A Mac that was already sharing with the earlier, separate app keeps doing so.
         let trustedFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("RemoteMac/trusted-devices.json").path
-        sharing = (UserDefaults.standard.object(forKey: Self.sharingDefaultsKey) as? Bool)
-            ?? (trustedFile.map(FileManager.default.fileExists(atPath:)) ?? false)
+        sharing = UserDefaults.standard.object(forKey: Self.sharingDefaultsKey) != nil
+            ? UserDefaults.standard.bool(forKey: Self.sharingDefaultsKey)
+            : (trustedFile.map(FileManager.default.fileExists(atPath:)) ?? false)
         account.device.kind = sharing ? .macHost : .mac
         history = historyStore.all
         historyStore.onChange = { [weak self] in
@@ -298,27 +297,12 @@ final class HostModel: ObservableObject {
         }
     }
 
+    /// Brings the main window forward on its sharing tab.
     func showKeyWindow() {
         closeMenuPanel()
-        if keyWindow == nil {
-            let hosting = NSHostingController(rootView: MainView(model: self))
-            // The view fills whatever the window gives it; it must not size the window itself.
-            hosting.sizingOptions = []
-            let window = NSWindow(contentViewController: hosting)
-            window.title = "Remote Mac"
-            // The content runs under the title bar, so only the three window buttons float over it.
-            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.isMovableByWindowBackground = true
-            window.appearance = NSAppearance(named: .aqua)
-            window.setContentSize(NSSize(width: 880, height: 600))
-            window.isReleasedWhenClosed = false
-            window.center()
-            keyWindow = window
-        }
+        AppNavigation.shared.tab = .share
         NSApp.activate(ignoringOtherApps: true)
-        keyWindow?.makeKeyAndOrderFront(nil)
+        NSApp.windows.first { $0.identifier?.rawValue.contains("main") == true }?.makeKeyAndOrderFront(nil)
     }
 
     /// What the QR code carries: where this Mac is and the key.

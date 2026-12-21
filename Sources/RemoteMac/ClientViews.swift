@@ -4,17 +4,67 @@ import RemoteKit
 import RemoteUI
 import SwiftUI
 
+/// Which of the app's two sides the window shows.
+@MainActor
+final class AppNavigation: ObservableObject {
+    enum Tab: String { case connect, share }
+    static let shared = AppNavigation()
+    /// Remembered, so the window opens on the side this Mac is used for.
+    @Published var tab: Tab {
+        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "tab") }
+    }
+
+    private init() {
+        tab = UserDefaults.standard.string(forKey: "tab").flatMap(Tab.init) ?? .connect
+    }
+}
+
 struct RootView: View {
     @ObservedObject var model: ClientModel
     @ObservedObject var host: HostModel
+    @ObservedObject private var navigation = AppNavigation.shared
     /// Asked once, the first time the app opens on a Mac that has not been set up for either side.
     @AppStorage("welcomed") private var welcomed = false
 
     var body: some View {
-        if !welcomed && !host.sharing && model.keyText.isEmpty {
-            WelcomeView(share: { welcomed = true; host.startSharing() }, connect: { welcomed = true })
-        } else {
-            screens
+        Group {
+            if !welcomed && !host.sharing && model.keyText.isEmpty {
+                WelcomeView(share: { welcomed = true; host.startSharing() },
+                            connect: { welcomed = true; navigation.tab = .connect })
+            } else {
+                screens
+            }
+        }
+        .sheet(isPresented: $host.settingsShown) { SettingsView(model: host) }
+        .onAppear {
+            // A Mac that is shared and has never connected anywhere opens on what it is for.
+            if UserDefaults.standard.string(forKey: "tab") == nil, host.sharing, model.keyText.isEmpty {
+                navigation.tab = .share
+            }
+            // `open -a "Remote Mac" --args -openSettings YES` lands on the settings.
+            if UserDefaults.standard.bool(forKey: "openSettings") { host.settingsShown = true }
+        }
+    }
+
+    /// The two sides of the app, switched at the top of the window.
+    private func tabbed(busy: Bool) -> some View {
+        ZStack {
+            switch navigation.tab {
+            case .connect: ConnectView(model: model, host: host, busy: busy)
+            case .share:
+                if host.sharing { MainView(model: host) } else { ShareOffView(host: host) }
+            }
+        }
+        .overlay(alignment: .top) {
+            HStack {
+                Spacer()
+                SideTabs(tab: $navigation.tab, sharing: host.sharing, connected: host.connected).disabled(busy)
+                Spacer()
+            }
+            .overlay(alignment: .trailing) {
+                HeaderIconButton(symbol: "gearshape.fill", label: "Ayarlar") { host.settingsShown = true }
+            }
+            .padding(.top, 14).padding(.horizontal, 20)
         }
     }
 
@@ -22,9 +72,9 @@ struct RootView: View {
     private var screens: some View {
         switch model.screen {
         case .connect:
-            ConnectView(model: model, host: host, busy: false)
+            tabbed(busy: false)
         case .connecting:
-            ConnectView(model: model, host: host, busy: true)
+            tabbed(busy: true)
         case let .awaitingApproval(code):
             ZStack {
                 SoftBackground()
@@ -100,6 +150,67 @@ struct WelcomeView: View {
     }
 }
 
+/// The switch between the app's two sides.
+struct SideTabs: View {
+    @Binding var tab: AppNavigation.Tab
+    let sharing: Bool
+    let connected: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.connect, "Bağlan", symbol: "arrow.up.right")
+            item(.share, "Bu Mac'i paylaş", symbol: "display", dot: sharing)
+        }
+        .padding(4)
+        .background(Color.white.opacity(0.85), in: Capsule())
+        .shadow(color: Theme.ink.opacity(0.12), radius: 10, y: 4)
+    }
+
+    private func item(_ value: AppNavigation.Tab, _ title: String, symbol: String, dot: Bool = false) -> some View {
+        let selected = tab == value
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) { tab = value }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                Text(title).font(Theme.font(13, .semibold))
+                // Lit while this Mac can be reached; brighter while someone is on it.
+                if dot { Circle().fill(connected ? Theme.lemon : Theme.teal).frame(width: 7, height: 7) }
+            }
+            .foregroundStyle(selected ? Color.white : Theme.ink)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(selected ? Theme.ink : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(dot ? (connected ? "\(title), bir cihaz bağlı" : "\(title), açık") : title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The sharing tab while sharing is off.
+struct ShareOffView: View {
+    @ObservedObject var host: HostModel
+
+    var body: some View {
+        ZStack {
+            SoftBackground()
+            VStack(spacing: 18) {
+                StepBadge(symbol: "display").frame(width: 96, height: 96)
+                Headline("Bu Mac'i ", "paylaş", size: 36)
+                Text("Açınca bu Mac'e iPhone'undan, iPad'inden ya da başka bir Mac'ten bağlanabilirsin. İki izin ister, sonra bir kod gösterir. İstediğin an kapatırsın.")
+                    .font(Theme.font(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
+                Button { host.startSharing() } label: { Label("Paylaşımı aç", systemImage: "arrow.right") }
+                    .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+            }
+            .padding(40)
+            .riseIn()
+        }
+        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
+    }
+}
+
 struct ConnectView: View {
     @ObservedObject var model: ClientModel
     @ObservedObject var host: HostModel
@@ -116,12 +227,6 @@ struct ConnectView: View {
                     Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır.")
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
-                    // The other side of the app: letting this Mac be the one that is controlled.
-                    Button { host.sharing ? host.showKeyWindow() : host.startSharing() } label: {
-                        Label(host.sharing ? "Bu Mac paylaşılıyor" : "Bu Mac'i paylaş", systemImage: "display")
-                    }
-                    .buttonStyle(PillButtonStyle(primary: false))
-                    .padding(.top, 6)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .riseIn()
@@ -145,7 +250,7 @@ struct ConnectView: View {
                             }
                         }
                         Divider().opacity(0.4)
-                        Button { model.accountShown = true } label: {
+                        Button { host.settingsShown = true } label: {
                             AccountLabel(account: model.account)
                         }
                         .buttonStyle(PillButtonStyle(primary: false))
@@ -160,7 +265,6 @@ struct ConnectView: View {
             .padding(40)
         }
         .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
-        .sheet(isPresented: $model.accountShown) { AccountSheet(model: model) }
     }
 
     private func field(_ label: String, text: Binding<String>, prompt: String) -> some View {
@@ -246,29 +350,6 @@ struct AccountLabel: View {
 
     var body: some View {
         Label(account.email ?? "Hesapla giriş yap", systemImage: "person.crop.circle")
-    }
-}
-
-/// The account, reached from the connect screen.
-struct AccountSheet: View {
-    @ObservedObject var model: ClientModel
-
-    var body: some View {
-        ZStack {
-            SoftBackground(motif: false)
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Hesap").font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Button("Bitti") { model.accountShown = false }
-                        .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.cancelAction)
-                }
-                SoftCard(padding: 18) { AccountSection(model: model.account, offersApple: AppleSignInSupport.granted) }
-                Spacer(minLength: 0)
-            }
-            .padding(24)
-        }
-        .frame(width: 440, height: 460)
     }
 }
 

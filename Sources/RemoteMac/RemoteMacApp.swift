@@ -18,7 +18,7 @@ struct RemoteMacApp: App {
     var body: some Scene {
         Window("Remote Mac", id: "main") {
             RootView(model: client, host: host)
-                .frame(minWidth: 760, minHeight: 520)
+                .frame(minWidth: 900, minHeight: 620)
         }
         .defaultSize(width: 1280, height: 800)
         .windowStyle(.hiddenTitleBar)
