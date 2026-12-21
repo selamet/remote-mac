@@ -50,13 +50,17 @@ import RemoteKit
     @Test func theClientIsToldWhenTheMacSettles() async {
         let source = FakeStatusSource()
         source.set(HostStatus(cpu: 95, memory: 40, thermal: 0))
-        // Tight limits so the test takes a fraction of a second.
+        // The watcher counts samples, each worth the 30 ms the harness reports at, so the job is
+        // long enough after four of them. The test waits for those samples rather than for the clock.
         let h = SessionHarness(statusSource: source, workWatcher: WorkWatcher(busyAbove: 50, idleBelow: 25, minimumSeconds: 0.1, settleSamples: 2))
         await h.handshake()
-        try? await Task.sleep(for: .milliseconds(250))
-        source.set(HostStatus(cpu: 3, memory: 40, thermal: 0))
         var seen: [ControlMessage] = []
-        #expect(await eventually {
+        #expect(await eventually(10) {
+            seen += h.received()
+            return seen.filter { if case .hostStatus(let status) = $0 { return status.cpu == 95 } else { return false } }.count >= 5
+        })
+        source.set(HostStatus(cpu: 3, memory: 40, thermal: 0))
+        #expect(await eventually(10) {
             seen += h.received()
             return seen.contains { if case .workFinished = $0 { return true } else { return false } }
         })
