@@ -20,6 +20,8 @@ final class VideoView: UIView {
     var onText: ((String) -> Void)?
     var onDelete: (() -> Void)?
     var onKeyboardChange: ((Bool) -> Void)?
+    /// How much of the bottom a docked keyboard covers, in points; zero without one.
+    var onKeyboardCoverChange: ((CGFloat) -> Void)?
 
     private var lastReported = PixelSize(width: 0, height: 0)
     /// Where the button is held down on the Mac, while it is.
@@ -362,9 +364,10 @@ final class VideoView: UIView {
             // The frame is in screen coordinates, and on iPad the app's window need not fill the
             // screen. Only the part of the keyboard that really lies over the picture counts.
             let screen = (note.object as? UIScreen ?? window.screen).coordinateSpace
-            let covered = holder.bounds.intersection(holder.convert(frame, from: screen))
-            keyboardOverlap = covered.isNull || covered.height < 1 ? 0 : max(0, holder.bounds.maxY - covered.minY)
+            // A keyboard shrunk to its bar, or floating, covers nothing worth moving for.
+            keyboardOverlap = KeyboardCover.height(keyboard: holder.convert(frame, from: screen), in: holder.bounds)
         }
+        onKeyboardCoverChange?(keyboardOverlap)
         updateCover(animated: true)
     }
 

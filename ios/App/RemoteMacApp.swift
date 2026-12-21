@@ -156,6 +156,15 @@ struct SessionView: View {
     @State private var barShown = true
 
     var body: some View {
+        GeometryReader { screen in
+            content(bottomInset: screen.safeAreaInsets.bottom)
+        }
+        // The bars are placed by hand: the system would also make room for a keyboard shrunk to its
+        // small bar, leaving the key bar hanging over the picture.
+        .ignoresSafeArea(.keyboard)
+    }
+
+    private func content(bottomInset: CGFloat) -> some View {
         ZStack {
             Color.black.ignoresSafeArea()
             // The picture keeps its size when the keyboard comes up; only the bars move.
@@ -231,8 +240,10 @@ struct SessionView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .padding(.bottom, max(0, model.keyboardCover - bottomInset))
         }
         .animation(.easeInOut(duration: 0.2), value: model.keysShown)
+        .animation(.easeOut(duration: 0.25), value: model.keyboardCover)
         // In a window on iPad the system draws its bar regardless; hiding it only loses the inset.
         .statusBarHidden(UIDevice.current.userInterfaceIdiom != .pad)
         .persistentSystemOverlays(.hidden)

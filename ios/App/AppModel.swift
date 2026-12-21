@@ -107,6 +107,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var composer = KeyComposer()
     /// The system keyboard is up.
     @Published private(set) var keyboardUp = false
+    /// Points of the screen's bottom under a docked keyboard; zero when it is closed, shrunk or floating.
+    @Published private(set) var keyboardCover: CGFloat = 0
     /// The key bar is on screen.
     @Published private(set) var keysShown = false {
         // The bar itself covers the bottom of the picture, with or without the keyboard.
@@ -161,6 +163,10 @@ final class AppModel: ObservableObject {
         }
         video.onNeedsKeyframe = { [weak self] in self?.transport?.send(.requestKeyframe) }
         video.onText = { [weak self] in self?.typed($0) }
+        video.onKeyboardCoverChange = { [weak self] cover in
+            guard let self, self.keyboardCover != cover else { return }
+            self.keyboardCover = cover
+        }
         video.onKeyboardChange = { [weak self] up in
             guard let self else { return }
             self.keyboardUp = up
