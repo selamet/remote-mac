@@ -151,9 +151,50 @@ struct ConnectingView: View {
     }
 }
 
+/// What is left of the top bar once it is put away: one button that brings it back. It can be
+/// dragged along the top edge, out of the way of whatever it covers on the Mac's screen.
+struct SessionHandle: View {
+    let open: () -> Void
+    /// 0 at the left edge, 1 at the right, where it starts.
+    @AppStorage("session.handle.position") private var position = 1.0
+    @State private var dragStart: Double?
+    private let side: CGFloat = 42
+
+    var body: some View {
+        GeometryReader { space in
+            let room = space.size.width - side
+            LogoMark(solid: true, ticks: .white, pill: .white).frame(width: 30, height: 30).padding(6)
+                .background(Color.black.opacity(0.45), in: Circle())
+                .contentShape(Circle())
+                .offset(x: max(room, 0) * HandlePosition.dragged(from: position, by: 0, room: room))
+                // One gesture tells a tap from a drag, so neither has to wait for the other to fail.
+                .gesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                        .onChanged { drag in
+                            guard abs(drag.translation.width) >= 6 || dragStart != nil else { return }
+                            let start = dragStart ?? position
+                            dragStart = start
+                            position = HandlePosition.dragged(from: start, by: drag.translation.width, room: room)
+                        }
+                        .onEnded { _ in
+                            if dragStart == nil { open() }
+                            dragStart = nil
+                        }
+                )
+                .accessibilityElement()
+                .accessibilityLabel("Çubuğu göster")
+                .accessibilityHint("Sağa sola sürükleyerek yerini değiştirebilirsin")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { open() }
+        }
+        .frame(height: side)
+    }
+}
+
 struct SessionView: View {
     @ObservedObject var model: AppModel
-    @State private var barShown = true
+    /// Kept between sessions: someone who put the bar away wants it away next time too.
+    @AppStorage("session.bar.shown") private var barShown = true
 
     var body: some View {
         content
@@ -209,16 +250,8 @@ struct SessionView: View {
                     .padding(.horizontal, 12).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 } else {
-                    HStack(spacing: 8) {
-                        Spacer()
-                        keysButton.background(Color.white.opacity(0.85), in: Circle())
-                        Button { withAnimation { barShown = true } } label: {
-                            LogoMark(solid: true, ticks: .white, pill: .white).frame(width: 30, height: 30).padding(6)
-                                .background(Color.black.opacity(0.45), in: Circle())
-                        }
-                        .accessibilityLabel("Çubuğu göster")
-                    }
-                    .padding(.horizontal, 12).padding(.top, 8)
+                    SessionHandle { withAnimation { barShown = true } }
+                        .padding(.horizontal, 12).padding(.top, 8)
                 }
                 if model.appsShown {
                     AppStrip(apps: model.apps) { model.open(app: $0) }
