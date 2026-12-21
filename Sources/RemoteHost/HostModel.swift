@@ -261,7 +261,16 @@ final class HostModel: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
     }
 
+    /// Puts the menu bar panel away. It floats above everything, so a window opened from it would
+    /// come up underneath it.
+    private func closeMenuPanel() {
+        for window in NSApp.windows where window.isVisible && String(describing: type(of: window)).contains("MenuBarExtra") {
+            window.close()
+        }
+    }
+
     func showKeyWindow() {
+        closeMenuPanel()
         if keyWindow == nil {
             let hosting = NSHostingController(rootView: MainView(model: self))
             // The view fills whatever the window gives it; it must not size the window itself.
