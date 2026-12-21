@@ -1,0 +1,5 @@
+/* Remote Mac — Russian. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "Камера нужна для сканирования QR-кода на Mac.";
+"NSLocalNetworkUsageDescription" = "Подключается к Mac по локальной сети.";
+"NSScreenCaptureUsageDescription" = "Когда ты открываешь доступ к этому Mac, его экран передаётся на устройство, с которого ты подключаешься.";

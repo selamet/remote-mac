@@ -1,4 +1,5 @@
 import AVFoundation
+import RemoteKit
 import SwiftUI
 import UIKit
 
@@ -37,7 +38,7 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
             message.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
         ])
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-            DispatchQueue.main.async { granted ? self?.configure() : self?.show("Kamera izni yok. Ayarlar → Remote Mac → Kamera'dan izin verin.") }
+            DispatchQueue.main.async { granted ? self?.configure() : self?.show(L("Kamera izni yok. Ayarlar → Remote Mac → Kamera'dan izin verin.")) }
         }
     }
 
@@ -45,10 +46,10 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
 
     private func configure() {
         guard let device = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: device),
-              session.canAddInput(input) else { return show("Kamera açılamadı.") }
+              session.canAddInput(input) else { return show(L("Kamera açılamadı.")) }
         session.addInput(input)
         let output = AVCaptureMetadataOutput()
-        guard session.canAddOutput(output) else { return show("Kamera açılamadı.") }
+        guard session.canAddOutput(output) else { return show(L("Kamera açılamadı.")) }
         session.addOutput(output)
         output.setMetadataObjectsDelegate(self, queue: .main)
         output.metadataObjectTypes = [.qr]

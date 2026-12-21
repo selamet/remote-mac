@@ -91,7 +91,7 @@ public final class ScreenFrameSource: NSObject, FrameSource, SCStreamOutput, SCS
         let mainID = CGMainDisplayID()
         return Self.activeDisplays().enumerated().compactMap { index, id in
             guard let mode = CGDisplayCopyDisplayMode(id) else { return nil }
-            let info = DisplayInfo(id: id, name: names[id] ?? "Ekran \(index + 1)", width: UInt16(clamping: mode.pixelWidth),
+            let info = DisplayInfo(id: id, name: names[id] ?? L("Ekran \(index + 1)"), width: UInt16(clamping: mode.pixelWidth),
                                    height: UInt16(clamping: mode.pixelHeight), isMain: id == mainID)
             return HostDisplay(info: info, bounds: CGDisplayBounds(id))
         }

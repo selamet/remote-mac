@@ -9,6 +9,7 @@ import SwiftUI
 struct RemoteMacApp: App {
     @StateObject private var client = ClientModel()
     @StateObject private var host = HostModel.shared
+    @ObservedObject private var language = AppLanguage.shared
 
     init() {
         // Without a bundle (swift run) the process would not get a Dock icon or focus.
@@ -19,15 +20,18 @@ struct RemoteMacApp: App {
         Window("Remote Mac", id: "main") {
             RootView(model: client, host: host)
                 .frame(minWidth: 900, minHeight: 620)
+                // Everything is drawn again in the new language when it is changed.
+                .id(language.code)
+                .environment(\.locale, language.locale)
         }
         .defaultSize(width: 1280, height: 800)
         .windowStyle(.hiddenTitleBar)
 
         MenuBarExtra(isInserted: Binding(get: { host.sharing }, set: { _ in })) {
-            HostPanel(model: host)
+            HostPanel(model: host).id(language.code)
         } label: {
             Image(nsImage: host.connected ? MenuBarIcon.connected : MenuBarIcon.image)
-                .accessibilityLabel(host.connected ? "Remote Mac, bir cihaz bağlı" : "Remote Mac")
+                .accessibilityLabel(host.connected ? L("Remote Mac, bir cihaz bağlı") : "Remote Mac")
         }
         .menuBarExtraStyle(.window)
     }

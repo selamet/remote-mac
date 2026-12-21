@@ -1,4 +1,5 @@
 import SwiftUI
+import RemoteKit
 
 /// The dark card with the scannable code: what the Mac shows to be paired with.
 public struct PairingCard: View {
@@ -25,7 +26,7 @@ public struct PairingCard: View {
                     Spacer(minLength: 8)
                     HStack(spacing: 7) {
                         PulsingDot(color: connected ? Theme.teal : Theme.lemon, pulsing: !connected)
-                        Text(connected ? "Bağlı" : "Bekliyor").font(Theme.font(12, .semibold)).foregroundStyle(.white)
+                        Text(connected ? L("Bağlı") : L("Bekliyor")).font(Theme.font(12, .semibold)).foregroundStyle(.white)
                     }
                     .padding(.horizontal, 11).padding(.vertical, 6)
                     .background(.white.opacity(0.10), in: Capsule())

@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 packages:
   RemoteMac:
     # The shared protocol, client transport and UI kit are the package at the
@@ -13,7 +14,10 @@ targets:
   RemoteMac:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      # The texts in every language, shared with the Mac app.
+      - path: ../Localization
     dependencies:
       - package: RemoteMac
         product: RemoteKit
@@ -35,8 +39,9 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.selametsamli.remotemac.pair
             CFBundleURLSchemes: [remotemac]
-        NSCameraUsageDescription: Mac'teki QR kodu taramak için kamera kullanılır.
-        NSLocalNetworkUsageDescription: Mac'inize yerel ağ üzerinden bağlanır.
+        CFBundleLocalizations: [en, tr, de, es, fr, it, pt-BR, ru, ja, ko, zh-Hans]
+        NSCameraUsageDescription: The camera is used to scan the QR code on the Mac.
+        NSLocalNetworkUsageDescription: Connects to Macs over the local network.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -56,3 +61,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+schemes:
+  # Named apart from the package's Mac app, which is also called RemoteMac.
+  RemoteMac-iOS:
+    build:
+      targets:
+        RemoteMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release

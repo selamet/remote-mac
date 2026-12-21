@@ -17,20 +17,20 @@ public enum ClientState: Equatable, Sendable {
 /// The client's side of one session: handshake, control messages, video in, input out.
 /// Callbacks arrive on a private queue.
 public final class ClientTransport: @unchecked Sendable {
-    public static let unreachableMessage = "Mac'e ulaşılamıyor"
-    public static let lostMessage = "Bağlantı kesildi"
+    public static var unreachableMessage: String { L("Mac'e ulaşılamıyor") }
+    public static var lostMessage: String { L("Bağlantı kesildi") }
     /// Said by the relay: the Mac is not waiting there (off, asleep, or Remote Mac is not running).
-    public static let offlineMessage = "Mac şu an çevrimdışı"
+    public static var offlineMessage: String { L("Mac şu an çevrimdışı") }
 
     public static func message(for reason: ByeReason) -> String {
         switch reason {
-        case .userQuit: return "Oturum kapatıldı"
-        case .busy: return "Başka bir cihaz bağlı"
-        case .captureStopped: return "Mac'in ekranı durdu"
-        case .authFailed: return "Anahtar yanlış"
-        case .protocolError: return "Sürümler uyuşmuyor"
-        case .denied: return "Mac'te bağlantıya izin verilmedi"
-        case .approvalExpired: return "Onay süresi doldu"
+        case .userQuit: return L("Oturum kapatıldı")
+        case .busy: return L("Başka bir cihaz bağlı")
+        case .captureStopped: return L("Mac'in ekranı durdu")
+        case .authFailed: return L("Anahtar yanlış")
+        case .protocolError: return L("Sürümler uyuşmuyor")
+        case .denied: return L("Mac'te bağlantıya izin verilmedi")
+        case .approvalExpired: return L("Onay süresi doldu")
         }
     }
 

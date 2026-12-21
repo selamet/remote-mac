@@ -1,0 +1,5 @@
+/* Remote Mac — Simplified Chinese. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "使用相机扫描 Mac 上的二维码。";
+"NSLocalNetworkUsageDescription" = "通过本地网络连接到 Mac。";
+"NSScreenCaptureUsageDescription" = "共享这台 Mac 时，其屏幕会发送到你所连接的设备。";

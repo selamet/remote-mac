@@ -23,6 +23,8 @@ bundle() {
   cp "$BIN/$exe" "$app/Contents/MacOS/$exe"
   cp "scripts/$plist" "$app/Contents/Info.plist"
   cp scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+  # The texts in every language the app speaks.
+  cp -R Localization/*.lproj "$app/Contents/Resources/"
   # Sign in with Apple needs a profile that grants it. With one in signing/ (scripts/fetch-signing-profiles.sh gets them) the app
   # is signed with that capability; without one it is signed as before and does not offer the button.
   local profile="signing/$exe.provisionprofile"

@@ -15,7 +15,8 @@ final class AppNavigation: ObservableObject {
     }
 
     private init() {
-        tab = UserDefaults.standard.string(forKey: "tab").flatMap(Tab.init) ?? .connect
+        // A fresh install opens on sharing: the Mac that is set up first is the one to be reached.
+        tab = UserDefaults.standard.string(forKey: "tab").flatMap(Tab.init) ?? .share
     }
 }
 
@@ -23,24 +24,11 @@ struct RootView: View {
     @ObservedObject var model: ClientModel
     @ObservedObject var host: HostModel
     @ObservedObject private var navigation = AppNavigation.shared
-    /// Asked once, the first time the app opens on a Mac that has not been set up for either side.
-    @AppStorage("welcomed") private var welcomed = false
 
     var body: some View {
-        Group {
-            if !welcomed && !host.sharing && model.keyText.isEmpty {
-                WelcomeView(share: { welcomed = true; host.startSharing() },
-                            connect: { welcomed = true; navigation.tab = .connect })
-            } else {
-                screens
-            }
-        }
+        screens
         .sheet(isPresented: $host.settingsShown) { SettingsView(model: host) }
         .onAppear {
-            // A Mac that is shared and has never connected anywhere opens on what it is for.
-            if UserDefaults.standard.string(forKey: "tab") == nil, host.sharing, model.keyText.isEmpty {
-                navigation.tab = .share
-            }
             // `open -a "Remote Mac" --args -openSettings YES` lands on the settings.
             if UserDefaults.standard.bool(forKey: "openSettings") { host.settingsShown = true }
         }
@@ -62,7 +50,7 @@ struct RootView: View {
                 Spacer()
             }
             .overlay(alignment: .trailing) {
-                HeaderIconButton(symbol: "gearshape.fill", label: "Ayarlar") { host.settingsShown = true }
+                HeaderIconButton(symbol: "gearshape.fill", label: L("Ayarlar")) { host.settingsShown = true }
             }
             .padding(.top, 14).padding(.horizontal, 20)
         }
@@ -94,11 +82,11 @@ struct RootView: View {
                     VStack(spacing: 16) {
                         HStack(spacing: 8) {
                             PulsingDot(color: Theme.teal)
-                            Eyebrow("Bağlantı koptu")
+                            Eyebrow(L("Bağlantı koptu"))
                         }
-                        Headline("Yeniden ", "bağlanıyor", size: 28)
+                        Headline(L("Yeniden "), L("bağlanıyor"), size: 28)
                         Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
-                        Button("Vazgeç") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                        Button(L("Vazgeç")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
                     }
                     .frame(width: 320)
                 }
@@ -106,47 +94,6 @@ struct RootView: View {
         case let .ended(reason):
             EndedView(model: model, reason: reason)
         }
-    }
-}
-
-/// What this Mac is for, asked once. Either answer leaves the other a click away.
-struct WelcomeView: View {
-    let share: () -> Void
-    let connect: () -> Void
-
-    var body: some View {
-        ZStack {
-            SoftBackground()
-            VStack(spacing: 26) {
-                LogoMark().frame(width: 84, height: 84)
-                Headline("Bu Mac'le ", "ne yapacaksın?", size: 36)
-                HStack(alignment: .top, spacing: 20) {
-                    choice(symbol: "display", title: "Bu Mac'i paylaş",
-                           detail: "Evde açık kalan Mac. Diğer cihazların buraya bağlanır.", action: share)
-                    choice(symbol: "laptopcomputer", title: "Başka bir Mac'e bağlan",
-                           detail: "Yanındaki Mac. Evdeki Mac'in ekranını buradan kullanırsın.", action: connect)
-                }
-                Text("Diğerini sonradan istediğin zaman açabilirsin.").font(Theme.font(13)).foregroundStyle(Theme.muted)
-            }
-            .padding(40)
-            .riseIn()
-        }
-        .overlay(alignment: .bottom) { PoweredBy().padding(.bottom, 12) }
-    }
-
-    private func choice(symbol: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            SoftCard(padding: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    StepBadge(symbol: symbol).frame(width: 64, height: 64)
-                    Text(title).font(Theme.display(18, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
-                    Text(detail).font(Theme.font(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(width: 250, alignment: .leading)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -158,8 +105,8 @@ struct SideTabs: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            item(.connect, "Bağlan", symbol: "arrow.up.right")
-            item(.share, "Bu Mac'i paylaş", symbol: "display", dot: sharing)
+            item(.share, L("Bu Mac'i paylaş"), symbol: "display", dot: sharing)
+            item(.connect, L("Bağlan"), symbol: "arrow.up.right")
         }
         .padding(4)
         .background(Color.white.opacity(0.85), in: Capsule())
@@ -183,7 +130,7 @@ struct SideTabs: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dot ? (connected ? "\(title), bir cihaz bağlı" : "\(title), açık") : title)
+        .accessibilityLabel(dot ? (connected ? L("\(title), bir cihaz bağlı") : L("\(title), açık")) : title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -197,11 +144,11 @@ struct ShareOffView: View {
             SoftBackground()
             VStack(spacing: 18) {
                 StepBadge(symbol: "display").frame(width: 96, height: 96)
-                Headline("Bu Mac'i ", "paylaş", size: 36)
-                Text("Açınca bu Mac'e iPhone'undan, iPad'inden ya da başka bir Mac'ten bağlanabilirsin. İki izin ister, sonra bir kod gösterir. İstediğin an kapatırsın.")
+                Headline(L("Bu Mac'i "), L("paylaş"), size: 36)
+                Text(L("Açınca bu Mac'e iPhone'undan, iPad'inden ya da başka bir Mac'ten bağlanabilirsin. İki izin ister, sonra bir kod gösterir. İstediğin an kapatırsın."))
                     .font(Theme.font(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
-                Button { host.startSharing() } label: { Label("Paylaşımı aç", systemImage: "arrow.right") }
+                Button { host.startSharing() } label: { Label(L("Paylaşımı aç"), systemImage: "arrow.right") }
                     .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
             }
             .padding(40)
@@ -222,31 +169,31 @@ struct ConnectView: View {
             HStack(spacing: 48) {
                 VStack(alignment: .leading, spacing: 18) {
                     LogoMark().frame(width: 84, height: 84)
-                    Eyebrow("Uzaktan masaüstü")
-                    Headline("Her yerden\n", "Mac'ine bağlan", size: 42)
-                    Text("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır.")
+                    Eyebrow(L("Uzaktan masaüstü"))
+                    Headline(L("Her yerden\n"), L("Mac'ine bağlan"), size: 42)
+                    Text(L("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır."))
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) { Chip("Uçtan uca şifreli", selected: true); Chip("Sunucu yok"); Chip("60 kare/sn") }
+                    HStack(spacing: 8) { Chip(L("Uçtan uca şifreli"), selected: true); Chip(L("Sunucu yok")); Chip(L("60 kare/sn")) }
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .riseIn()
 
                 SoftCard {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Bağlan").font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(Theme.ink)
-                        field("Mac'in adı ya da adresi", text: $model.host, prompt: "mac-mini.local")
-                        field("Anahtar", text: $model.keyText, prompt: "Diğer Mac'te “Anahtarı göster”")
+                        Text(L("Bağlan")).font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(Theme.ink)
+                        field(L("Mac'in adı ya da adresi"), text: $model.host, prompt: "mac-mini.local")
+                        field(L("Anahtar"), text: $model.keyText, prompt: L("Diğer Mac'te “Anahtarı göster”"))
                         if let error = model.formError {
                             Text(error).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
-                            Button { model.connect() } label: { Label(busy ? "Bağlanıyor…" : "Bağlan", systemImage: "arrow.right") }
+                            Button { model.connect() } label: { Label(busy ? L("Bağlanıyor…") : L("Bağlan"), systemImage: "arrow.right") }
                                 .buttonStyle(PillButtonStyle(primary: true))
                                 .disabled(busy || !model.canConnect)
                                 .keyboardShortcut(.defaultAction)
                             if busy {
-                                Button("Vazgeç") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                                Button(L("Vazgeç")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
                             }
                         }
                         Divider().opacity(0.4)
@@ -294,15 +241,15 @@ struct AccountMacs: View {
         let macs = account.profile?.hostsNotSaved(in: saved) ?? []
         if !macs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Hesabındaki Mac'ler").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Text(L("Hesabındaki Mac'ler")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                 ForEach(macs) { mac in
                     HStack(spacing: 8) {
                         Image(systemName: "desktopcomputer").foregroundStyle(Theme.ink).accessibilityHidden(true)
                         Text(mac.name).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                         Spacer(minLength: 8)
-                        Button("Bağlan") { ask(mac) }
+                        Button(L("Bağlan")) { ask(mac) }
                             .buttonStyle(PillButtonStyle(primary: false))
-                            .accessibilityLabel("\(mac.name) ile bağlan")
+                            .accessibilityLabel(L("\(mac.name) ile bağlan"))
                     }
                 }
             }
@@ -322,9 +269,9 @@ struct EmailConnect: View {
     var body: some View {
         if account.signedIn {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Başka birinin Mac'i").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Text(L("Başka birinin Mac'i")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
-                    TextField("onun@eposta.com", text: $email)
+                    TextField(L("onun@eposta.com"), text: $email)
                         .textFieldStyle(.plain)
                         .font(Theme.font(14))
                         .foregroundStyle(Theme.ink)
@@ -332,9 +279,9 @@ struct EmailConnect: View {
                         .background(Color.white.opacity(0.75), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
                         .textContentType(.emailAddress)
-                        .accessibilityLabel("Bağlanmak istediğin kişinin e-posta adresi")
+                        .accessibilityLabel(L("Bağlanmak istediğin kişinin e-posta adresi"))
                         .onSubmit { ask(email) }
-                    Button("İste") { ask(email) }
+                    Button(L("İste")) { ask(email) }
                         .buttonStyle(PillButtonStyle(primary: false))
                         .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -349,7 +296,7 @@ struct AccountLabel: View {
     @ObservedObject var account: AccountModel
 
     var body: some View {
-        Label(account.email ?? "Hesapla giriş yap", systemImage: "person.crop.circle")
+        Label(account.email ?? L("Hesapla giriş yap"), systemImage: "person.crop.circle")
     }
 }
 
@@ -361,18 +308,18 @@ struct SessionView: View {
             HStack(spacing: 10) {
                 LogoMark().frame(width: 26, height: 26)
                 Text(model.host).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                StatusPill("Bağlı", active: true)
+                StatusPill(L("Bağlı"), active: true)
                 Spacer()
                 TickGauge(progress: GaugeMath.progress(value: model.latencyMs ?? 0, target: 60), thickness: 6) {
                     Text(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "– ms")
                         .font(Theme.font(11, .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
                 }
                 .frame(width: 92, height: 34)
-                .help("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar.")
-                Chip(String(model.framesPerSecond) + " kare/sn")
+                .help(L("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar."))
+                Chip(L("\(model.framesPerSecond) kare/sn"))
                 if let status = model.hostStatus { HostStatusChip(status) }
                 HeaderIconButton(symbol: model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                                 label: model.soundOn ? "Sesi kapat" : "Sesi aç") { model.soundOn.toggle() }
+                                 label: model.soundOn ? L("Sesi kapat") : L("Sesi aç")) { model.soundOn.toggle() }
                 if model.displays.count > 1 {
                     Menu {
                         ForEach(model.displays, id: \.id) { display in
@@ -382,16 +329,16 @@ struct SessionView: View {
                         }
                     } label: { Image(systemName: "display.2") }
                     .menuStyle(.borderlessButton).fixedSize()
-                    .help("Gösterilen ekran")
-                    .accessibilityLabel("Gösterilen ekran")
+                    .help(L("Gösterilen ekran"))
+                    .accessibilityLabel(L("Gösterilen ekran"))
                 }
                 HeaderIconButton(symbol: model.curtainOn ? "eye.slash.fill" : "eye",
-                                 label: model.curtainOn ? "Gizlilik perdesini kaldır" : "Mac'in ekranını karart") { model.curtainOn.toggle() }
+                                 label: model.curtainOn ? L("Gizlilik perdesini kaldır") : L("Mac'in ekranını karart")) { model.curtainOn.toggle() }
                 QualityMenu(quality: $model.quality) { Text(model.quality.title) }
                     .menuStyle(.borderlessButton).fixedSize()
-                    .help("Görüntü kalitesi: " + model.quality.detail)
-                Button("Tam ekran") { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
-                Button("Bağlantıyı kes") { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
+                    .help(L("Görüntü kalitesi: ") + model.quality.detail)
+                Button(L("Tam ekran")) { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
+                Button(L("Bağlantıyı kes")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }
             // Room for the window buttons, which float over this bar now that the title bar is hidden.
             .padding(.leading, 84).padding(.trailing, 16).padding(.vertical, 8)
@@ -405,8 +352,8 @@ struct SessionView: View {
                 }
                 Spacer()
                 Text(model.capturesSystemShortcuts
-                     ? "Bu pencere öndeyken bütün kısayollar diğer Mac'e gider"
-                     : "⌘Tab ve ⌘Boşluk bu Mac'te kalır. Göndermek için Erişilebilirlik izni verin.")
+                     ? L("Bu pencere öndeyken bütün kısayollar diğer Mac'e gider")
+                     : L("⌘Tab ve ⌘Boşluk bu Mac'te kalır. Göndermek için Erişilebilirlik izni verin."))
                     .font(Theme.font(12)).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
@@ -434,9 +381,9 @@ struct EndedView: View {
                     Text(reason).font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                     Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
                     HStack(spacing: 8) {
-                        Button("Yeniden bağlan") { model.connect() }
+                        Button(L("Yeniden bağlan")) { model.connect() }
                             .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
-                        Button("Vazgeç") { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
+                        Button(L("Vazgeç")) { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
                     }
                 }
                 .frame(width: 340)

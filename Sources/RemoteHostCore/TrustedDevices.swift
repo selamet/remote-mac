@@ -1,4 +1,5 @@
 import Foundation
+import RemoteKit
 
 /// A device that proved who it is with its signing key.
 public struct DeviceInfo: Equatable, Sendable {
@@ -10,7 +11,7 @@ public struct DeviceInfo: Equatable, Sendable {
         // The name comes from the other side; keep it short and on one line before showing it.
         let clean = name.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
         let trimmed = String(String.UnicodeScalarView(clean)).trimmingCharacters(in: .whitespaces)
-        self.name = trimmed.isEmpty ? "Adsız cihaz" : String(trimmed.prefix(40))
+        self.name = trimmed.isEmpty ? L("Adsız cihaz") : String(trimmed.prefix(40))
     }
 }
 

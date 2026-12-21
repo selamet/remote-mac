@@ -1,0 +1,5 @@
+/* Remote Mac — Turkish. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "Mac'teki QR kodu taramak için kamera kullanılır.";
+"NSLocalNetworkUsageDescription" = "Mac'lere yerel ağ üzerinden bağlanır.";
+"NSScreenCaptureUsageDescription" = "Bu Mac'i paylaştığında ekran, bağlanan cihazına gönderilir.";

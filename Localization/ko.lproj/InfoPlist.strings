@@ -1,0 +1,5 @@
+/* Remote Mac — Korean. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "카메라는 Mac의 QR 코드를 스캔하는 데 사용돼요.";
+"NSLocalNetworkUsageDescription" = "로컬 네트워크를 통해 Mac에 연결해요.";
+"NSScreenCaptureUsageDescription" = "이 Mac을 공유하면 화면이 연결한 기기로 전송돼요.";

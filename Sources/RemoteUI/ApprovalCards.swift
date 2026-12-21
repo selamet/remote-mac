@@ -1,4 +1,5 @@
 import SwiftUI
+import RemoteKit
 
 /// The four digits both screens show while a new device waits to be let in.
 public struct ApprovalCode: View {
@@ -21,7 +22,7 @@ public struct ApprovalCode: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Kod " + code.map(String.init).joined(separator: " "))
+        .accessibilityLabel(L("Kod ") + code.map(String.init).joined(separator: " "))
     }
 }
 
@@ -40,14 +41,14 @@ public struct ApprovalWaitCard: View {
             VStack(spacing: 18) {
                 HStack(spacing: 8) {
                     PulsingDot(color: Theme.teal)
-                    Eyebrow("Onay bekleniyor")
+                    Eyebrow(L("Onay bekleniyor"))
                 }
-                Headline("Mac'te ", "izin ver", size: 28)
+                Headline(L("Mac'te "), L("izin ver"), size: 28)
                 ApprovalCode(code)
-                Text("Bu cihaz ilk kez bağlanıyor. Mac'in ekranında aynı kodu görünce izin ver; sonraki bağlantılarda sorulmaz.")
+                Text(L("Bu cihaz ilk kez bağlanıyor. Mac'in ekranında aynı kodu görünce izin ver; sonraki bağlantılarda sorulmaz."))
                     .font(Theme.font(14)).foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Button("Vazgeç", action: cancel).buttonStyle(PillButtonStyle(primary: false))
+                Button(L("Vazgeç"), action: cancel).buttonStyle(PillButtonStyle(primary: false))
             }
             .frame(maxWidth: 320)
         }
@@ -71,18 +72,18 @@ public struct ApprovalPromptCard: View {
     public var body: some View {
         VStack(spacing: 18) {
             StepBadge(symbol: "lock.shield").frame(width: 84, height: 84)
-            Eyebrow("Yeni cihaz")
-            (Text(deviceName).font(Theme.display(24, .bold)) + Text("\nbağlanmak istiyor").font(Theme.display(24, .regular)))
+            Eyebrow(L("Yeni cihaz"))
+            (Text(deviceName).font(Theme.display(24, .bold)) + Text(L("\nbağlanmak istiyor")).font(Theme.display(24, .regular)))
                 .tracking(-0.6).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             ApprovalCode(code)
-            Text("Cihazın ekranında aynı kod varsa izin ver. İzin verdiğin cihaz bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin.")
+            Text(L("Cihazın ekranında aynı kod varsa izin ver. İzin verdiğin cihaz bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin."))
                 .font(Theme.font(13)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                Button(L("Reddet"), action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
                     .keyboardShortcut(.cancelAction)
-                Button(action: allow) { Label("İzin ver", systemImage: "checkmark") }
+                Button(action: allow) { Label(L("İzin ver"), systemImage: "checkmark") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
             }
         }
@@ -107,17 +108,17 @@ public struct AskWaitCard: View {
             VStack(spacing: 18) {
                 HStack(spacing: 8) {
                     PulsingDot(color: Theme.teal)
-                    Eyebrow("Yanıt bekleniyor")
+                    Eyebrow(L("Yanıt bekleniyor"))
                 }
-                Headline("İstek ", "gönderildi", size: 28)
+                Headline(L("İstek "), L("gönderildi"), size: 28)
                 Text(who).font(Theme.mono(13)).foregroundStyle(Theme.ink)
                     .lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(Theme.ink.opacity(0.07), in: Capsule())
-                Text("Karşıdaki Mac'in ekranında bir onay penceresi açılır. Mac açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı. İki dakika içinde yanıt gelmezse istek düşer.")
+                Text(L("Karşıdaki Mac'in ekranında bir onay penceresi açılır. Mac açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı. İki dakika içinde yanıt gelmezse istek düşer."))
                     .font(Theme.font(14)).foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Button("Vazgeç", action: cancel).buttonStyle(PillButtonStyle(primary: false))
+                Button(L("Vazgeç"), action: cancel).buttonStyle(PillButtonStyle(primary: false))
             }
             .frame(maxWidth: 320)
         }
@@ -148,35 +149,35 @@ public struct IntroductionPromptCard: View {
         VStack(spacing: 18) {
             StepBadge(symbol: own ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.questionmark")
                 .frame(width: 84, height: 84)
-            Eyebrow(own ? "Kendi hesabın" : "Başka bir hesap")
-            (Text(email).font(Theme.display(20, .bold)) + Text("\nbağlanmak istiyor").font(Theme.display(20, .regular)))
+            Eyebrow(own ? L("Kendi hesabın") : L("Başka bir hesap"))
+            (Text(email).font(Theme.display(20, .bold)) + Text(L("\nbağlanmak istiyor")).font(Theme.display(20, .regular)))
                 .tracking(-0.5).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                 .lineLimit(3).minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
             Text(deviceName).font(Theme.mono(13)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(Theme.ink.opacity(0.07), in: Capsule())
-                .accessibilityLabel("Cihaz: \(deviceName)")
+                .accessibilityLabel(L("Cihaz: \(deviceName)"))
             Text(own
-                 ? "Bu cihaz senin hesabınla giriş yapmış. İzin verirsen bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin."
-                 : "Bu kişi ekranını görecek, klavyeni ve fareni kullanacak. Tanımıyorsan ya da beklemiyorsan reddet. Bu seferlik izin, oturum bitince sona erer.")
+                 ? L("Bu cihaz senin hesabınla giriş yapmış. İzin verirsen bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin.")
+                 : L("Bu kişi ekranını görecek, klavyeni ve fareni kullanacak. Tanımıyorsan ya da beklemiyorsan reddet. Bu seferlik izin, oturum bitince sona erer."))
                 .font(Theme.font(13)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if own {
                 HStack(spacing: 10) {
-                    Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                    Button(L("Reddet"), action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
                         .keyboardShortcut(.cancelAction)
-                    Button(action: allowAlways) { Label("İzin ver", systemImage: "checkmark") }
+                    Button(action: allowAlways) { Label(L("İzin ver"), systemImage: "checkmark") }
                         .buttonStyle(PillButtonStyle(primary: true, large: true))
                 }
             } else {
                 VStack(spacing: 10) {
-                    Button(action: allowOnce) { Label("Bu seferlik izin ver", systemImage: "checkmark") }
+                    Button(action: allowOnce) { Label(L("Bu seferlik izin ver"), systemImage: "checkmark") }
                         .buttonStyle(PillButtonStyle(primary: true, large: true))
                     HStack(spacing: 10) {
-                        Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                        Button(L("Reddet"), action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
                             .keyboardShortcut(.cancelAction)
-                        Button("Her zaman izin ver", action: allowAlways)
+                        Button(L("Her zaman izin ver"), action: allowAlways)
                             .buttonStyle(PillButtonStyle(primary: false, large: true))
                     }
                 }

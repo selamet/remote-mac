@@ -16,7 +16,7 @@ public final class WorkspaceAppLister: AppLister {
             .filter { $0.activationPolicy == .regular && !$0.isTerminated }
             .prefix(60)
             .map { app in
-                AppInfo(pid: UInt32(clamping: app.processIdentifier), name: app.localizedName ?? "Uygulama",
+                AppInfo(pid: UInt32(clamping: app.processIdentifier), name: app.localizedName ?? L("Uygulama"),
                         icon: app.icon.flatMap { Self.png($0, side: 96) } ?? Data(), isActive: app.isActive)
             }
     }

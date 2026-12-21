@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key><string>tr</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>pt-BR</string><string>ru</string><string>ja</string><string>ko</string><string>zh-Hans</string></array>
     <key>CFBundleExecutable</key><string>RemoteMac</string>
     <key>CFBundleIdentifier</key><string>com.selametsamli.remotemac</string>
     <key>CFBundleName</key><string>Remote Mac</string>
@@ -13,7 +14,7 @@
     <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSLocalNetworkUsageDescription</key><string>Mac'ler birbirine ağ üzerinden bağlanır.</string>
-    <key>NSScreenCaptureUsageDescription</key><string>Bu Mac'i paylaştığında ekran, bağlanan cihazına gönderilir.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Connects to Macs over the local network.</string>
+    <key>NSScreenCaptureUsageDescription</key><string>When you share this Mac, its screen is sent to the device you connect from.</string>
 </dict>
 </plist>

@@ -1,0 +1,5 @@
+/* Remote Mac — German. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "Die Kamera wird verwendet, um den QR-Code auf dem Mac zu scannen.";
+"NSLocalNetworkUsageDescription" = "Verbindet sich über das lokale Netzwerk mit Macs.";
+"NSScreenCaptureUsageDescription" = "Wenn du diesen Mac teilst, wird sein Bildschirm an das Gerät gesendet, mit dem du dich verbindest.";

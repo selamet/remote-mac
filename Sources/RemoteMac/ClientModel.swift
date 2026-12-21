@@ -155,7 +155,7 @@ final class ClientModel: ObservableObject {
     private func ask(_ target: RequestTarget, label email: String) {
         guard let token = account.token else { return }
         guard let device = try? DeviceKeyStore.loadOrCreate(service: MacIdentity.keychainService) else {
-            formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
+            formError = L("Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi")
             return
         }
         formError = nil
@@ -172,14 +172,14 @@ final class ClientModel: ObservableObject {
                 self.keyText = grant.code.key.displayString
                 self.connect()
             case .cancelled: break
-            case .denied: self.askFailed("\(email) isteği reddetti.")
-            case .unanswered: self.askFailed("\(email) yanıt vermedi. Mac'i açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı.")
-            case .failed(.tooMany): self.askFailed("Bu kişiye çok fazla istek gönderildi. Bir süre sonra yeniden dene.")
-            case .failed(.unreachable): self.askFailed("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.")
+            case .denied: self.askFailed(L("\(email) isteği reddetti."))
+            case .unanswered: self.askFailed(L("\(email) yanıt vermedi. Mac'i açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı."))
+            case .failed(.tooMany): self.askFailed(L("Bu kişiye çok fazla istek gönderildi. Bir süre sonra yeniden dene."))
+            case .failed(.unreachable): self.askFailed(L("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."))
             case .failed(.signedOut):
                 await self.account.refresh()
-                self.askFailed("Hesaptan çıkış yapılmış. Yeniden giriş yap.")
-            case .failed: self.askFailed("İstek gönderilemedi. Biraz sonra yeniden dene.")
+                self.askFailed(L("Hesaptan çıkış yapılmış. Yeniden giriş yap."))
+            case .failed: self.askFailed(L("İstek gönderilemedi. Biraz sonra yeniden dene."))
             }
         }
     }
@@ -201,7 +201,7 @@ final class ClientModel: ObservableObject {
         self.viaRelay = viaRelay
         let name = host.trimmingCharacters(in: .whitespaces)
         guard let key = try? SharedKey(displayString: keyText) else {
-            formError = "Anahtar eksik ya da hatalı yazılmış"
+            formError = L("Anahtar eksik ya da hatalı yazılmış")
             return
         }
         formError = nil
@@ -214,7 +214,7 @@ final class ClientModel: ObservableObject {
         self.pipeline = pipeline
         // This Mac's own identity; the other Mac asks for approval the first time it sees it.
         guard let device = try? DeviceKeyStore.loadOrCreate(service: MacIdentity.keychainService) else {
-            formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
+            formError = L("Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi")
             return
         }
         let transport = ClientTransport(host: name, shared: key, device: device,

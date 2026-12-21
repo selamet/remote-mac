@@ -1,3 +1,4 @@
+import RemoteKit
 import SwiftUI
 
 public extension Color {
@@ -139,7 +140,7 @@ public struct Eyebrow: View {
     public var body: some View {
         HStack(spacing: 8) {
             Capsule().fill(Theme.teal).frame(width: 16, height: 4)
-            Text(text.uppercased(with: Locale(identifier: "tr"))).font(Theme.display(10, .semibold)).tracking(1.8).foregroundStyle(color)
+            Text(text.uppercased(with: L10n.current.locale)).font(Theme.display(10, .semibold)).tracking(1.8).foregroundStyle(color)
         }
         .fixedSize()
     }

@@ -1,4 +1,5 @@
 import RemoteClientCore
+import RemoteKit
 import RemoteUI
 import SwiftUI
 
@@ -12,7 +13,7 @@ struct KeyBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 key(symbol: model.keyboardUp ? "keyboard.chevron.compact.down" : "keyboard",
-                    label: model.keyboardUp ? "Klavyeyi kapat" : "Klavyeyi aç") {
+                    label: model.keyboardUp ? L("Klavyeyi kapat") : L("Klavyeyi aç")) {
                     model.toggleKeyboard()
                 }
                 divider
@@ -24,26 +25,26 @@ struct KeyBar: View {
                 modifier("⌃", .control, label: "Control")
                 modifier("⇧", .shift, label: "Shift")
                 divider
-                key(symbol: "arrow.left", label: "Sol ok") { model.press(.left) }
-                key(symbol: "arrow.down", label: "Aşağı ok") { model.press(.down) }
-                key(symbol: "arrow.up", label: "Yukarı ok") { model.press(.up) }
-                key(symbol: "arrow.right", label: "Sağ ok") { model.press(.right) }
+                key(symbol: "arrow.left", label: L("Sol ok")) { model.press(.left) }
+                key(symbol: "arrow.down", label: L("Aşağı ok")) { model.press(.down) }
+                key(symbol: "arrow.up", label: L("Yukarı ok")) { model.press(.up) }
+                key(symbol: "arrow.right", label: L("Sağ ok")) { model.press(.right) }
                 divider
-                key("Yapıştır", label: "Telefondaki metni Mac'e yapıştır") { model.pasteFromPhone() }
-                key("⌘ tab", label: "Uygulama değiştir") { model.shortcut([.command], .tab) }
+                key(L("Yapıştır"), label: L("Telefondaki metni Mac'e yapıştır")) { model.pasteFromPhone() }
+                key("⌘ tab", label: L("Uygulama değiştir")) { model.shortcut([.command], .tab) }
                 key("Spotlight", label: "Spotlight") { model.shortcut([.command], .space) }
                 key("Mission Control", label: "Mission Control") { model.shortcut([.control], .up) }
                 divider
                 Button { model.autoKeyboard.toggle() } label: {
-                    Text("Oto klavye").font(Theme.font(14, .semibold)).fixedSize()
+                    Text(L("Oto klavye")).font(Theme.font(14, .semibold)).fixedSize()
                         .padding(.horizontal, 12).frame(minHeight: 38)
                         .foregroundStyle(model.autoKeyboard ? Theme.ink : .white)
                         .background(model.autoKeyboard ? Theme.lemon : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Yazı alanına dokununca klavyeyi kendiliğinden aç")
-                .accessibilityValue(model.autoKeyboard ? "Açık" : "Kapalı")
-                key(symbol: "xmark", label: "Tuş çubuğunu gizle", action: close)
+                .accessibilityLabel(L("Yazı alanına dokununca klavyeyi kendiliğinden aç"))
+                .accessibilityValue(model.autoKeyboard ? L("Açık") : L("Kapalı"))
+                key(symbol: "xmark", label: L("Tuş çubuğunu gizle"), action: close)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
         }
@@ -64,7 +65,7 @@ struct KeyBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityValue(armed ? "Sonraki tuşa uygulanacak" : "")
+        .accessibilityValue(armed ? L("Sonraki tuşa uygulanacak") : "")
         .accessibilityAddTraits(armed ? .isSelected : [])
     }
 

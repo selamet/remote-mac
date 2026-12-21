@@ -1,4 +1,5 @@
 import CoreImage
+import RemoteKit
 import SwiftUI
 
 /// The dark and light squares of a QR code, without the quiet zone.
@@ -85,13 +86,13 @@ public struct StyledQRCode: View {
                     .frame(width: size, height: size)
                     LogoMark().frame(width: plate * cell * 0.92, height: plate * cell * 0.92)
                 } else {
-                    Text("QR üretilemedi").font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                    Text(L("QR üretilemedi")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel("Bağlantı QR kodu")
+        .accessibilityLabel(L("Bağlantı QR kodu"))
     }
 }

@@ -114,7 +114,7 @@ public final class AccountModel: ObservableObject {
 
     /// Says why Apple's own sheet did not end in a sign-in.
     public func appleFailed() {
-        message = "Apple ile giriş tamamlanamadı. Yeniden dene ya da e-postayla giriş yap."
+        message = L("Apple ile giriş tamamlanamadı. Yeniden dene ya da e-postayla giriş yap.")
     }
 
     /// Back from the code step to typing an address.
@@ -131,7 +131,7 @@ public final class AccountModel: ObservableObject {
             profile = try await client.profile(token: token)
         } catch AccountError.signedOut {
             forget()
-            message = "Bu cihaz hesaptan çıkarılmış. Yeniden giriş yapabilirsin."
+            message = L("Bu cihaz hesaptan çıkarılmış. Yeniden giriş yapabilirsin.")
         } catch {}
     }
 
@@ -175,7 +175,7 @@ public final class AccountModel: ObservableObject {
             try await work()
         } catch AccountError.signedOut {
             forget()
-            message = "Bu cihaz hesaptan çıkarılmış. Yeniden giriş yapabilirsin."
+            message = L("Bu cihaz hesaptan çıkarılmış. Yeniden giriş yapabilirsin.")
         } catch let error as AccountError {
             message = Self.words(for: error)
         } catch {
@@ -186,15 +186,15 @@ public final class AccountModel: ObservableObject {
 
     static func words(for error: AccountError) -> String {
         switch error {
-        case .badEmail: return "Bu bir e-posta adresi gibi görünmüyor."
-        case .wrongCode: return "Kod yanlış ya da süresi dolmuş."
-        case .tooSoon(let seconds): return "Az önce kod gönderdik. \(seconds) saniye sonra yeniden isteyebilirsin."
-        case .tooMany: return "Çok fazla kod istendi. Bir süre sonra yeniden dene."
-        case .tooManyDevices: return "Hesapta en fazla 20 cihaz olabilir. Önce birini çıkar."
-        case .appleRefused: return "Apple ile giriş doğrulanamadı. Yeniden dene ya da e-postayla giriş yap."
-        case .mailFailed: return "Kod e-postası gönderilemedi. Biraz sonra yeniden dene."
-        case .unreachable: return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
-        case .signedOut, .notFound, .answered, .server: return "Bir şeyler ters gitti. Biraz sonra yeniden dene."
+        case .badEmail: return L("Bu bir e-posta adresi gibi görünmüyor.")
+        case .wrongCode: return L("Kod yanlış ya da süresi dolmuş.")
+        case .tooSoon(let seconds): return L("Az önce kod gönderdik. \(seconds) saniye sonra yeniden isteyebilirsin.")
+        case .tooMany: return L("Çok fazla kod istendi. Bir süre sonra yeniden dene.")
+        case .tooManyDevices: return L("Hesapta en fazla 20 cihaz olabilir. Önce birini çıkar.")
+        case .appleRefused: return L("Apple ile giriş doğrulanamadı. Yeniden dene ya da e-postayla giriş yap.")
+        case .mailFailed: return L("Kod e-postası gönderilemedi. Biraz sonra yeniden dene.")
+        case .unreachable: return L("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.")
+        case .signedOut, .notFound, .answered, .server: return L("Bir şeyler ters gitti. Biraz sonra yeniden dene.")
         }
     }
 }

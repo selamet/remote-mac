@@ -17,7 +17,7 @@ public struct HostStatusChip: View {
     public var body: some View {
         HStack(spacing: 6) {
             Image(systemName: hot ? "thermometer.high" : "cpu").font(.system(size: 11, weight: .semibold))
-            Text(compact ? "%\(status.cpu)" : "%\(status.cpu) · bellek %\(status.memory)")
+            Text(compact ? "%\(status.cpu)" : L("%\(status.cpu) · bellek %\(status.memory)"))
                 .font(Theme.font(12, .semibold)).monospacedDigit()
         }
         .foregroundStyle(Theme.ink)
@@ -26,6 +26,6 @@ public struct HostStatusChip: View {
         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1))
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mac'in işlemci yükü yüzde \(status.cpu), bellek yüzde \(status.memory)" + (hot ? ", Mac ısınmış" : ""))
+        .accessibilityLabel(L("Mac'in işlemci yükü yüzde \(status.cpu), bellek yüzde \(status.memory)") + (hot ? L(", Mac ısınmış") : ""))
     }
 }

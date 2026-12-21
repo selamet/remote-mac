@@ -1,0 +1,5 @@
+/* Remote Mac — Japanese. What the system shows when it asks for a permission. */
+
+"NSCameraUsageDescription" = "カメラは Mac の QR コードをスキャンするために使用します。";
+"NSLocalNetworkUsageDescription" = "ローカルネットワーク経由で Mac に接続します。";
+"NSScreenCaptureUsageDescription" = "この Mac を共有すると、画面が接続したデバイスに送信されます。";

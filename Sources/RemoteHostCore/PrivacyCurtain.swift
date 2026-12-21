@@ -1,4 +1,5 @@
 import AppKit
+import RemoteKit
 
 /// Black windows over every screen of this Mac. They let clicks through, so remote input keeps
 /// working, and the capture leaves them out, so the client still sees the desktop.
@@ -19,7 +20,7 @@ final class PrivacyCurtain {
             window.hasShadow = false
             window.ignoresMouseEvents = true
             window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-            let label = NSTextField(labelWithString: "Remote Mac · Bu Mac uzaktan kullanılıyor")
+            let label = NSTextField(labelWithString: L("Remote Mac · Bu Mac uzaktan kullanılıyor"))
             label.textColor = NSColor.white.withAlphaComponent(0.35)
             label.font = .systemFont(ofSize: 15, weight: .medium)
             label.translatesAutoresizingMaskIntoConstraints = false

@@ -34,34 +34,34 @@ public struct AccountSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task { await model.refresh() }
-        .confirmationDialog("Hesabı sil", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Hesabı ve tüm verisini sil", role: .destructive) { Task { await model.deleteAccount() } }
-            Button("Vazgeç", role: .cancel) {}
+        .confirmationDialog(L("Hesabı sil"), isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button(L("Hesabı ve tüm verisini sil"), role: .destructive) { Task { await model.deleteAccount() } }
+            Button(L("Vazgeç"), role: .cancel) {}
         } message: {
-            Text("E-posta adresin ve cihaz listen sunucudan silinir. Kodla eşleştirdiğin Mac'ler bu cihazda kalır.")
+            Text(L("E-posta adresin ve cihaz listen sunucudan silinir. Kodla eşleştirdiğin Mac'ler bu cihazda kalır."))
         }
         .confirmationDialog(
-            "Cihazı hesaptan çıkar", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            L("Cihazı hesaptan çıkar"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible, presenting: removing
         ) { device in
-            Button("\(device.name) cihazını çıkar", role: .destructive) { Task { await model.remove(deviceID: device.id) } }
-            Button("Vazgeç", role: .cancel) {}
+            Button(L("\(device.name) cihazını çıkar"), role: .destructive) { Task { await model.remove(deviceID: device.id) } }
+            Button(L("Vazgeç"), role: .cancel) {}
         } message: { _ in
-            Text("O cihazda hesaptan çıkış yapılmış olur.")
+            Text(L("O cihazda hesaptan çıkış yapılmış olur."))
         }
     }
 
     private var signedOut: some View {
         VStack(alignment: .leading, spacing: 12) {
-            note("Hesap isteğe bağlı. Giriş yaparsan Mac'lerin giriş yaptığın her cihazda görünür ve başka birine e-postasıyla bağlanabilirsin.")
-            field("E-posta adresin", text: $email)
+            note(L("Hesap isteğe bağlı. Giriş yaparsan Mac'lerin giriş yaptığın her cihazda görünür ve başka birine e-postasıyla bağlanabilirsin."))
+            field(L("E-posta adresin"), text: $email)
                 #if os(iOS)
                 .keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 #endif
                 .textContentType(.emailAddress)
                 .autocorrectionDisabled()
                 .onSubmit { requestCode() }
-            Button(model.busy ? "Gönderiliyor…" : "Kod gönder") { requestCode() }
+            Button(model.busy ? L("Gönderiliyor…") : L("Kod gönder")) { requestCode() }
                 .buttonStyle(PillButtonStyle(primary: true))
                 .disabled(model.busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
             if offersApple { appleButton }
@@ -72,7 +72,7 @@ public struct AccountSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1)
-                Text("ya da").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Text(L("ya da")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                 Rectangle().fill(Theme.ink.opacity(0.12)).frame(height: 1)
             }
             .accessibilityHidden(true)
@@ -107,18 +107,18 @@ public struct AccountSection: View {
 
     private func awaitingCode(_ address: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            note("\(address) adresine 6 haneli bir kod gönderdik. Kod 10 dakika geçerli.")
-            field("6 haneli kod", text: $code)
+            note(L("\(address) adresine 6 haneli bir kod gönderdik. Kod 10 dakika geçerli."))
+            field(L("6 haneli kod"), text: $code)
                 #if os(iOS)
                 .keyboardType(.numberPad)
                 #endif
                 .textContentType(.oneTimeCode)
                 .onSubmit { submit() }
             HStack(spacing: 10) {
-                Button(model.busy ? "Giriş yapılıyor…" : "Giriş yap") { submit() }
+                Button(model.busy ? L("Giriş yapılıyor…") : L("Giriş yap")) { submit() }
                     .buttonStyle(PillButtonStyle(primary: true))
                     .disabled(model.busy || code.trimmingCharacters(in: .whitespaces).count < 6)
-                Button("Adresi değiştir") {
+                Button(L("Adresi değiştir")) {
                     code = ""
                     model.startOver()
                 }
@@ -133,7 +133,7 @@ public struct AccountSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.email ?? "").font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).truncationMode(.middle)
-                Text("Giriş yapıldı").font(Theme.font(13)).foregroundStyle(Theme.muted)
+                Text(L("Giriş yapıldı")).font(Theme.font(13)).foregroundStyle(Theme.muted)
             }
             if let devices = model.profile?.devices, !devices.isEmpty {
                 Divider().opacity(0.4)
@@ -144,23 +144,23 @@ public struct AccountSection: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(device.name).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                            Text(device.current ? "Bu cihaz" : Self.label(device.kind))
+                            Text(device.current ? L("Bu cihaz") : Self.label(device.kind))
                                 .font(Theme.font(12)).foregroundStyle(Theme.muted)
                         }
                         Spacer(minLength: 8)
                         if !device.current {
-                            Button("Çıkar") { removing = device }
+                            Button(L("Çıkar")) { removing = device }
                                 .buttonStyle(.plain).font(Theme.font(13, .semibold)).foregroundStyle(Theme.ink)
-                                .accessibilityLabel("\(device.name) cihazını hesaptan çıkar")
+                                .accessibilityLabel(L("\(device.name) cihazını hesaptan çıkar"))
                         }
                     }
                 }
             }
             Divider().opacity(0.4)
             HStack(spacing: 10) {
-                Button("Çıkış yap") { Task { await model.signOut() } }
+                Button(L("Çıkış yap")) { Task { await model.signOut() } }
                     .buttonStyle(PillButtonStyle(primary: false))
-                Button("Hesabı sil") { confirmingDelete = true }
+                Button(L("Hesabı sil")) { confirmingDelete = true }
                     .buttonStyle(PillButtonStyle(primary: false))
             }
             .disabled(model.busy)
@@ -202,10 +202,10 @@ public struct AccountSection: View {
 
     static func label(_ kind: DeviceKind) -> String {
         switch kind {
-        case .macHost: return "Bağlanılabilen Mac"
+        case .macHost: return L("Bağlanılabilen Mac")
         case .mac: return "Mac"
-        case .iphone: return "iPhone"
-        case .ipad: return "iPad"
+        case .iphone: return L("iPhone")
+        case .ipad: return L("iPad")
         }
     }
 }
