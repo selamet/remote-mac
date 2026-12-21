@@ -1,18 +1,13 @@
-# Remote Mac for iPhone
+# Remote Mac for iPhone and iPad
 
-The iPhone client for [Remote Mac](https://github.com/selamet/remote-mac): scan the QR code the Mac shows, watch its screen and use it by touch.
+The iPhone and iPad client for Remote Mac: scan the QR code the Mac shows, watch its screen and use it by touch.
 
-The protocol, the client transport and the shared UI kit come from the main repository as a Swift package. Check both out side by side:
-
-```
-projects/
-  remote-mac/        # main repository
-  remote-mac-ios/    # this one
-```
+The protocol, the client transport and the shared UI kit are the Swift package at the root of this repository; `project.yml` points at it with `path: ..`.
 
 Build:
 
 ```bash
+cd ios
 xcodegen generate
 open RemoteMac.xcodeproj
 ```

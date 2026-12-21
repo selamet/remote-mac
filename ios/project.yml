@@ -6,9 +6,9 @@ options:
   createIntermediateGroups: true
 packages:
   RemoteMac:
-    # The shared protocol, client transport and UI kit live in the main repository,
-    # checked out next to this one.
-    path: ../remote-mac
+    # The shared protocol, client transport and UI kit are the package at the
+    # root of this repository.
+    path: ..
 targets:
   RemoteMac:
     type: application
