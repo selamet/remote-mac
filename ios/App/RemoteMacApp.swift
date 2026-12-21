@@ -241,7 +241,9 @@ struct SessionView: View {
             // Without a keyboard the key bar sits right at the bottom edge; the strip the system keeps
             // free there for its home bar is hidden during a session and would only be a black band.
             .padding(.bottom, max(6, model.keyboardCover))
-            .ignoresSafeArea(.container, edges: .bottom)
+            // Every kind of inset is set aside here, the keyboard's too: a floating or shrunk keyboard
+            // still claims a strip at the bottom, and the padding above already says where the bar goes.
+            .ignoresSafeArea(.all, edges: .bottom)
         }
         .animation(.easeInOut(duration: 0.2), value: model.keysShown)
         .animation(.easeOut(duration: 0.25), value: model.keyboardCover)

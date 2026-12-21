@@ -174,6 +174,13 @@ final class AppModel: ObservableObject {
         }
         keyboardRule.enabled = autoKeyboard
         video.onDelete = { [weak self] in self?.press(.delete) }
+        #if DEBUG
+        // Lets the session screen's layout be looked at without a Mac: launch with -previewSession.
+        if ProcessInfo.processInfo.arguments.contains("-previewSession") {
+            screen = .session
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keysShown = true }
+        }
+        #endif
     }
 
     var hostName: String { current?.name ?? lastAsk?.label ?? saved?.name ?? "" }
