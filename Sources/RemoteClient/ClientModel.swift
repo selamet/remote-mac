@@ -26,7 +26,11 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class ClientModel: ObservableObject {
-    enum Screen: Equatable { case connect, connecting, awaitingApproval(String), session, reconnecting, ended(String) }
+    enum Screen: Equatable {
+        case connect, connecting, awaitingApproval(String), session, reconnecting, ended(String)
+        /// Waiting for a Mac reached through the account to answer; carries who was asked.
+        case asking(String)
+    }
 
     static let keychainService = "com.selametsamli.remotemac.client"
     private static let hostDefaultsKey = "host"
@@ -128,6 +132,52 @@ final class ClientModel: ObservableObject {
     func connect() {
         reconnect.reset()
         open()
+    }
+
+    // MARK: - Connecting through the account
+
+    private var asking: Task<Void, Never>?
+
+    /// Asks the person with this address to let this Mac in; on a yes, connects with what their Mac sent.
+    func ask(email: String) {
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !email.isEmpty, let token = account.token else { return }
+        guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
+            formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
+            return
+        }
+        formError = nil
+        screen = .asking(email)
+        asking?.cancel()
+        asking = Task { [weak self] in
+            let outcome = await IntroductionRequester(device: device).ask(token: token, target: .email(email))
+            guard let self, !Task.isCancelled else { return }
+            switch outcome {
+            case .granted(let grant, _):
+                self.host = grant.code.name
+                self.keyText = grant.code.key.displayString
+                self.connect()
+            case .cancelled: break
+            case .denied: self.askFailed("\(email) isteği reddetti.")
+            case .unanswered: self.askFailed("\(email) yanıt vermedi. Mac'i açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı.")
+            case .failed(.tooMany): self.askFailed("Bu kişiye çok fazla istek gönderildi. Bir süre sonra yeniden dene.")
+            case .failed(.unreachable): self.askFailed("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.")
+            case .failed(.signedOut):
+                await self.account.refresh()
+                self.askFailed("Hesaptan çıkış yapılmış. Yeniden giriş yap.")
+            case .failed: self.askFailed("İstek gönderilemedi. Biraz sonra yeniden dene.")
+            }
+        }
+    }
+
+    func cancelAsking() {
+        asking?.cancel()
+        if case .asking = screen { screen = .connect }
+    }
+
+    private func askFailed(_ words: String) {
+        formError = words
+        screen = .connect
     }
 
     /// Whether the attempt in progress goes through the relay.

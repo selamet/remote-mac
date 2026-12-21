@@ -307,7 +307,12 @@ struct ApprovalWindowView: View {
     var body: some View {
         ZStack {
             SoftBackground(motif: false)
-            if let request = model.approvals.first {
+            if let prompt = model.introductions.first {
+                IntroductionPromptCard(email: prompt.email, deviceName: prompt.deviceName, own: prompt.own,
+                                       allow: { model.answer(prompt, allow: true) },
+                                       deny: { model.answer(prompt, allow: false) })
+                    .id(prompt.id)
+            } else if let request = model.approvals.first {
                 ApprovalPromptCard(deviceName: request.device.name, code: request.code,
                                    allow: { model.answer(request, allow: true) },
                                    deny: { model.answer(request, allow: false) })

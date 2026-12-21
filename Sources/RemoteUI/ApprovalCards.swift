@@ -90,3 +90,83 @@ public struct ApprovalPromptCard: View {
         .frame(width: 400)
     }
 }
+
+/// Shown on the asking device while a Mac reached through the account decides.
+public struct AskWaitCard: View {
+    private let who: String
+    private let cancel: () -> Void
+
+    /// `who` is the address or the Mac that was asked.
+    public init(who: String, cancel: @escaping () -> Void) {
+        self.who = who
+        self.cancel = cancel
+    }
+
+    public var body: some View {
+        SoftCard {
+            VStack(spacing: 18) {
+                HStack(spacing: 8) {
+                    PulsingDot(color: Theme.teal)
+                    Eyebrow("Yanıt bekleniyor")
+                }
+                Headline("İstek ", "gönderildi", size: 28)
+                Text(who).font(Theme.mono(13)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Theme.ink.opacity(0.07), in: Capsule())
+                Text("Karşıdaki Mac'in ekranında bir onay penceresi açılır. Mac açık, Remote Mac çalışıyor ve hesaba giriş yapılmış olmalı. İki dakika içinde yanıt gelmezse istek düşer.")
+                    .font(Theme.font(14)).foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Button("Vazgeç", action: cancel).buttonStyle(PillButtonStyle(primary: false))
+            }
+            .frame(maxWidth: 320)
+        }
+    }
+}
+
+/// Shown on the Mac when someone asks through their account to connect.
+public struct IntroductionPromptCard: View {
+    private let email: String
+    private let deviceName: String
+    private let own: Bool
+    private let allow: () -> Void
+    private let deny: () -> Void
+
+    /// `own` is true when the device is signed in to the same account as this Mac.
+    public init(email: String, deviceName: String, own: Bool, allow: @escaping () -> Void, deny: @escaping () -> Void) {
+        self.email = email
+        self.deviceName = deviceName
+        self.own = own
+        self.allow = allow
+        self.deny = deny
+    }
+
+    public var body: some View {
+        VStack(spacing: 18) {
+            StepBadge(symbol: own ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.questionmark")
+                .frame(width: 84, height: 84)
+            Eyebrow(own ? "Kendi hesabın" : "Başka bir hesap")
+            (Text(email).font(Theme.display(20, .bold)) + Text("\nbağlanmak istiyor").font(Theme.display(20, .regular)))
+                .tracking(-0.5).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                .lineLimit(3).minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(deviceName).font(Theme.mono(13)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Theme.ink.opacity(0.07), in: Capsule())
+                .accessibilityLabel("Cihaz: \(deviceName)")
+            Text(own
+                 ? "Bu cihaz senin hesabınla giriş yapmış. İzin verirsen bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin."
+                 : "Bu kişi ekranını görecek, klavyeni ve fareni kullanacak. Tanımıyorsan ya da beklemiyorsan reddet. İzin verdiğin cihaz bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin.")
+                .font(Theme.font(13)).foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                    .keyboardShortcut(.cancelAction)
+                Button(action: allow) { Label("İzin ver", systemImage: "checkmark") }
+                    .buttonStyle(PillButtonStyle(primary: true, large: true))
+            }
+        }
+        .padding(32)
+        .frame(width: 400)
+    }
+}

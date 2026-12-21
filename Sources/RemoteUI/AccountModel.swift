@@ -170,7 +170,7 @@ public final class AccountModel: ObservableObject {
         case .tooMany: return "Çok fazla kod istendi. Bir süre sonra yeniden dene."
         case .tooManyDevices: return "Hesapta en fazla 20 cihaz olabilir. Önce birini çıkar."
         case .unreachable: return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
-        case .signedOut, .notFound, .server: return "Bir şeyler ters gitti. Biraz sonra yeniden dene."
+        case .signedOut, .notFound, .answered, .server: return "Bir şeyler ters gitti. Biraz sonra yeniden dene."
         }
     }
 }

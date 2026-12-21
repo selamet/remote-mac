@@ -12,6 +12,8 @@ struct HomeView: View {
     /// The key of the Mac swiped to.
     @State private var shown: Data?
     @State private var renaming: SavedHost?
+    @State private var askingByEmail = false
+    @State private var askEmail = ""
     @State private var newName = ""
     @State private var forgetting: SavedHost?
 
@@ -30,6 +32,14 @@ struct HomeView: View {
                 model.refreshPresence()
                 try? await Task.sleep(for: .seconds(10))
             }
+        }
+        .alert("E-postayla bağlan", isPresented: $askingByEmail) {
+            TextField("ornek@eposta.com", text: $askEmail)
+                .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("İstek gönder") { model.ask(email: askEmail) }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Bağlanmak istediğin kişinin Remote Mac hesabındaki e-posta adresini yaz. Onun Mac'inde onay istenir.")
         }
         .alert("Yeniden adlandır", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Ad", text: $newName)
@@ -277,6 +287,7 @@ struct HomeView: View {
                 Button { model.startScanning() } label: { Label("Kodu tara", systemImage: "qrcode.viewfinder") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
             }
+            EmailConnectButton(account: model.account) { askingByEmail = true }
         }
     }
 
@@ -420,5 +431,18 @@ struct SettingsSheet: View {
 
     private func toggle(_ title: String, _ detail: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { row(title, detail) }.toggleStyle(SoftToggleStyle())
+    }
+}
+
+/// "Connect by email", shown only while signed in.
+private struct EmailConnectButton: View {
+    @ObservedObject var account: AccountModel
+    let action: () -> Void
+
+    var body: some View {
+        if account.signedIn {
+            Button(action: action) { Label("E-postayla bağlan", systemImage: "envelope") }
+                .buttonStyle(PillButtonStyle(primary: false, large: true))
+        }
     }
 }

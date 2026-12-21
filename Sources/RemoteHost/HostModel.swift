@@ -48,6 +48,11 @@ final class HostModel: ObservableObject {
     @Published private(set) var approvals: [ApprovalRequest] = []
 
     private var server: HostServer?
+    private var responder: IntroductionResponder?
+    /// The token and key the responder was started with; a change to either starts a new one.
+    private var responderIdentity: String?
+    /// Devices asking through the account to connect, oldest first.
+    @Published private(set) var introductions: [IntroductionPrompt] = []
     private var refreshTimer: Timer?
 
     private var keyWindow: NSWindow?
@@ -173,6 +178,7 @@ final class HostModel: ObservableObject {
         startsAtLogin = SMAppService.mainApp.status == .enabled
         // Nothing listens on the network until the Mac can actually be shown and controlled.
         if ready, server == nil { startServer() }
+        syncAccount()
     }
 
     func setStartsAtLogin(_ on: Bool) {
@@ -210,7 +216,7 @@ final class HostModel: ObservableObject {
 
     private func approvalClosed(_ id: UUID) {
         approvals.removeAll { $0.id == id }
-        if approvals.isEmpty { approvalWindow?.orderOut(nil) }
+        if approvals.isEmpty && introductions.isEmpty { approvalWindow?.orderOut(nil) }
     }
 
     func answer(_ request: ApprovalRequest, allow: Bool) {
@@ -275,15 +281,66 @@ final class HostModel: ObservableObject {
     }
 
     /// What the QR code carries: where this Mac is and the key.
-    var pairingCode: PairingCode? {
-        guard let key else { return nil }
+    var pairingCode: PairingCode? { key.map(Self.pairingCode(for:)) }
+
+    nonisolated private static func pairingCode(for key: SharedKey) -> PairingCode {
         var name = ProcessInfo.processInfo.hostName
         if !name.contains(".") { name += ".local" }
-        return PairingCode(name: name, address: Self.localAddress(), key: key)
+        return PairingCode(name: name, address: localAddress(), key: key)
+    }
+
+    // MARK: - Requests that come through the account
+
+    /// Listens for requests while the Mac is signed in and able to be controlled; stops otherwise.
+    /// Called on every refresh, so it follows signing in or out and a renewed code by itself.
+    private func syncAccount() {
+        guard ready, let key, let token = account.token else {
+            responder?.stop()
+            responder = nil
+            responderIdentity = nil
+            return
+        }
+        let identity = token + key.displayString
+        guard responderIdentity != identity else { return }
+        responder?.stop()
+        responderIdentity = identity
+        let client = AccountClient()
+        // The account lists this Mac with where it waits at the relay.
+        Task { try? await client.updateDevice(token: token, name: nil, relayID: RelayWire.id(for: key)) }
+        let responder = IntroductionResponder(
+            service: .init(incoming: { try await client.incoming(token: token, wait: $0) },
+                           answer: { try await client.answer(token: token, id: $0, sealed: $1) }),
+            code: { Self.pairingCode(for: key) }, trusted: trustedStore)
+        responder.onPrompt = { [weak self] prompt in
+            Task { @MainActor in
+                self?.introductions.append(prompt)
+                self?.showApprovalWindow()
+            }
+        }
+        responder.onClosed = { [weak self] id in
+            Task { @MainActor in self?.introductionClosed(id) }
+        }
+        responder.onSignedOut = { [weak self] in
+            // Finds out the same thing and forgets the credential.
+            Task { @MainActor in await self?.account.refresh() }
+        }
+        responder.start()
+        self.responder = responder
+    }
+
+    private func introductionClosed(_ id: String) {
+        introductions.removeAll { $0.id == id }
+        if approvals.isEmpty && introductions.isEmpty { approvalWindow?.orderOut(nil) }
+    }
+
+    func answer(_ prompt: IntroductionPrompt, allow: Bool) {
+        let responder = responder
+        Task { await responder?.answer(prompt.id, allow: allow) }
+        introductionClosed(prompt.id)
     }
 
     /// The IPv4 address of the first active Wi-Fi or Ethernet interface.
-    private static func localAddress() -> String? {
+    nonisolated private static func localAddress() -> String? {
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0 else { return nil }
         defer { freeifaddrs(list) }

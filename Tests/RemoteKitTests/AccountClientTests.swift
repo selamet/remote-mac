@@ -160,3 +160,78 @@ private final class Service: @unchecked Sendable {
     #expect(AccountClient.standard.scheme == "https")
     #expect(AccountClient.standard.host == "api.remotemac.selamet.dev")
 }
+
+// Asking to connect
+
+@Test func askingSomeoneByEmailSendsTheOffer() async throws {
+    let service = Service(200, #"{"id": "req1", "expires_in": 120}"#)
+    let key = Data(repeating: 4, count: 32), signature = Data(repeating: 5, count: 64)
+    let id = try await service.client.ask(token: "T", target: .email("owner@example.com"), key: key, signature: signature)
+    #expect(id == "req1")
+    #expect(service.last?.httpMethod == "POST")
+    #expect(service.last?.url?.path == "/v1/requests")
+    let sent = try service.sentBody()
+    #expect(sent["email"] as? String == "owner@example.com")
+    #expect(sent["device"] == nil)
+    #expect(sent["key"] as? String == key.base64EncodedString())
+    #expect(sent["signature"] as? String == signature.base64EncodedString())
+}
+
+@Test func askingOneOfYourOwnMacsNamesTheDevice() async throws {
+    let service = Service(200, #"{"id": "req1", "expires_in": 120}"#)
+    _ = try await service.client.ask(token: "T", target: .device("mac1"), key: Data(count: 32), signature: Data(count: 64))
+    #expect(try service.sentBody()["device"] as? String == "mac1")
+    #expect(try service.sentBody()["email"] == nil)
+}
+
+@Test func aMacReadsTheRequestsWaitingForIt() async throws {
+    let deviceKey = Data(repeating: 1, count: 32), key = Data(repeating: 4, count: 32), signature = Data(repeating: 5, count: 64)
+    let service = Service(200, """
+        {"requests": [
+          {"id": "req1", "email": "guest@example.com", "device_name": "Guest iPhone", "device_key": "\(deviceKey.base64EncodedString())",
+           "key": "\(key.base64EncodedString())", "signature": "\(signature.base64EncodedString())", "own": false},
+          {"id": "broken", "email": "x@example.com"}
+        ]}
+        """)
+    let requests = try await service.client.incoming(token: "T", wait: 20)
+    #expect(service.last?.url?.absoluteString == "https://accounts.test/v1/requests/incoming?wait=20")
+    #expect((service.last?.timeoutInterval ?? 0) > 20)
+    #expect(requests == [ConnectionRequest(id: "req1", email: "guest@example.com", deviceName: "Guest iPhone",
+                                           deviceKey: deviceKey, key: key, signature: signature, own: false)])
+}
+
+@Test func aMacAnswersWithSomethingSealedOrWithANo() async throws {
+    let service = Service()
+    let sealed = Data(repeating: 9, count: 80)
+    try await service.client.answer(token: "T", id: "req1", sealed: sealed)
+    #expect(service.last?.url?.path == "/v1/requests/req1/answer")
+    #expect(try service.sentBody()["accept"] as? Bool == true)
+    #expect(try service.sentBody()["sealed"] as? String == sealed.base64EncodedString())
+    try await service.client.answer(token: "T", id: "req1", sealed: nil)
+    #expect(try service.sentBody()["accept"] as? Bool == false)
+    #expect(try service.sentBody()["sealed"] == nil)
+}
+
+@Test func theAskerReadsHowItsRequestStands() async throws {
+    let sealed = Data(repeating: 9, count: 80)
+    let cases: [(String, RequestState)] = [
+        (#"{"state": "pending"}"#, .pending),
+        (#"{"state": "denied", "device_name": "Owner Mac"}"#, .denied),
+        (#"{"state": "expired"}"#, .expired),
+        (#"{"state": "accepted", "device_name": "Owner Mac", "sealed": "\#(sealed.base64EncodedString())"}"#,
+         .accepted(sealed: sealed, deviceName: "Owner Mac")),
+    ]
+    for (body, expected) in cases {
+        let service = Service(200, body)
+        #expect(try await service.client.state(token: "T", id: "req1", wait: 15) == expected)
+        #expect(service.last?.url?.absoluteString == "https://accounts.test/v1/requests/req1?wait=15")
+    }
+    await #expect(throws: AccountError.server) { try await Service(200, #"{"state": "accepted"}"#).client.state(token: "T", id: "r", wait: 0) }
+    await #expect(throws: AccountError.server) { try await Service(200, #"{"state": "odd"}"#).client.state(token: "T", id: "r", wait: 0) }
+}
+
+@Test func aRequestSomeoneAlreadyAnsweredSaysSo() async {
+    await #expect(throws: AccountError.answered) {
+        try await Service(409, #"{"error": "answered"}"#).client.answer(token: "T", id: "req1", sealed: nil)
+    }
+}

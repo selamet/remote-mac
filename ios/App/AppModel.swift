@@ -26,7 +26,11 @@ private final class FramePipeline: @unchecked Sendable {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen: Equatable { case welcome, scanning, connecting, awaitingApproval(String), session, reconnecting, ended(String) }
+    enum Screen: Equatable {
+        case welcome, scanning, connecting, awaitingApproval(String), session, reconnecting, ended(String)
+        /// Waiting for a Mac reached through the account to answer; carries who was asked.
+        case asking(String)
+    }
 
     private static let keychainService = "com.selametsamli.remotemac.ios"
     private static let nameKey = "pairing.name", addressKey = "pairing.address"
@@ -166,10 +170,57 @@ final class AppModel: ObservableObject {
         video.onDelete = { [weak self] in self?.press(.delete) }
     }
 
-    var hostName: String { current?.name ?? saved?.name ?? "" }
+    var hostName: String { current?.name ?? lastAsk?.label ?? saved?.name ?? "" }
+    /// True when the last attempt never got as far as a session.
+    var neverConnected: Bool { current == nil && lastAsk != nil }
+
+    // MARK: - Connecting through the account
+
+    private var asking: Task<Void, Never>?
+    private var lastAsk: (target: RequestTarget, label: String)?
+
+    /// Asks the person with this address to let this device in.
+    func ask(email: String) {
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !email.isEmpty else { return }
+        ask(.email(email), label: email)
+    }
+
+    /// Asks one of the Macs on this account.
+    func ask(device: AccountDevice) { ask(.device(device.id), label: device.name) }
+
+    private func ask(_ target: RequestTarget, label: String) {
+        guard let token = account.token,
+              let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else { return }
+        forgetSession()
+        current = nil
+        lastAsk = (target, label)
+        screen = .asking(label)
+        asking?.cancel()
+        asking = Task { [weak self] in
+            let outcome = await IntroductionRequester(device: device).ask(token: token, target: target)
+            guard let self, !Task.isCancelled else { return }
+            switch outcome {
+            case .granted(let grant, _):
+                self.lastAsk = nil
+                self.connect(to: grant.code)
+            case .cancelled: break
+            case .denied: self.screen = .ended("İstek reddedildi")
+            case .unanswered: self.screen = .ended("Yanıt gelmedi")
+            case .failed(.tooMany): self.screen = .ended("Bu kişiye çok istek gönderildi")
+            case .failed(.unreachable): self.screen = .ended("Sunucuya ulaşılamadı")
+            case .failed(.signedOut):
+                await self.account.refresh()
+                self.screen = .ended("Hesaptan çıkılmış")
+            case .failed: self.screen = .ended("İstek gönderilemedi")
+            }
+        }
+    }
 
     func startScanning() { screen = .scanning }
     func cancel() {
+        asking?.cancel()
+        lastAsk = nil
         forgetSession()
         transport?.disconnect()
         stop()
@@ -223,7 +274,7 @@ final class AppModel: ObservableObject {
     }
 
     func reconnect() {
-        if let current { connect(to: current) }
+        if let current { connect(to: current) } else if let lastAsk { ask(lastAsk.target, label: lastAsk.label) }
     }
 
     func connect(to code: PairingCode) {

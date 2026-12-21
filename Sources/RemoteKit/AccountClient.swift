@@ -73,6 +73,47 @@ public struct AccountCredential: Equatable, Sendable {
     }
 }
 
+/// A device asking, through the account service, to connect to this Mac.
+public struct ConnectionRequest: Equatable, Identifiable, Sendable {
+    public var id: String
+    /// The address of the person asking, as the service knows it.
+    public var email: String
+    public var deviceName: String
+    /// The public half of the asking device's signing key.
+    public var deviceKey: Data
+    /// The one-time key the answer is sealed to, and the device's signature over it.
+    public var key: Data
+    public var signature: Data
+    /// True when the device is on the same account as this Mac.
+    public var own: Bool
+
+    public init(id: String, email: String, deviceName: String, deviceKey: Data, key: Data, signature: Data, own: Bool) {
+        self.id = id
+        self.email = email
+        self.deviceName = deviceName
+        self.deviceKey = deviceKey
+        self.key = key
+        self.signature = signature
+        self.own = own
+    }
+}
+
+/// Who a request to connect is for.
+public enum RequestTarget: Equatable, Sendable {
+    /// Another person, by the address of their account.
+    case email(String)
+    /// One of the Macs on the asker's own account, by its id.
+    case device(String)
+}
+
+public enum RequestState: Equatable, Sendable {
+    case pending
+    case accepted(sealed: Data, deviceName: String)
+    case denied
+    /// Nobody answered in time; also what a request to an address nobody uses ends as.
+    case expired
+}
+
 public enum AccountError: Error, Equatable, Sendable {
     case badEmail
     case wrongCode
@@ -83,6 +124,8 @@ public enum AccountError: Error, Equatable, Sendable {
     /// The token no longer belongs to a device; the account was left or deleted elsewhere.
     case signedOut
     case notFound
+    /// Another Mac of the same person answered the request first.
+    case answered
     case unreachable
     case server
 }
@@ -136,13 +179,64 @@ public struct AccountClient: Sendable {
     }
 
     public func removeDevice(token: String, id: String) async throws {
-        let escaped = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? id
-        _ = try await call("DELETE", "/v1/devices/\(escaped)", token: token)
+        _ = try await call("DELETE", "/v1/devices/\(Self.escaped(id))", token: token)
     }
 
     /// Deletes the account and everything the service keeps about it.
     public func deleteAccount(token: String) async throws {
         _ = try await call("DELETE", "/v1/me", token: token)
+    }
+
+    /// Asks to connect; returns the request's id.
+    public func ask(token: String, target: RequestTarget, key: Data, signature: Data) async throws -> String {
+        var body: [String: Any] = ["key": key.base64EncodedString(), "signature": signature.base64EncodedString()]
+        switch target {
+        case .email(let email): body["email"] = email
+        case .device(let id): body["device"] = id
+        }
+        guard let id = try await call("POST", "/v1/requests", token: token, body: body)["id"] as? String else {
+            throw AccountError.server
+        }
+        return id
+    }
+
+    /// The requests waiting for this Mac. With none, the service holds the call up to `wait` seconds for one.
+    public func incoming(token: String, wait: TimeInterval) async throws -> [ConnectionRequest] {
+        let answer = try await call("GET", "/v1/requests/incoming?wait=\(Int(wait))", token: token, timeout: wait + 10)
+        guard let requests = answer["requests"] as? [[String: Any]] else { throw AccountError.server }
+        return requests.compactMap { fields in
+            func data(_ name: String) -> Data? { (fields[name] as? String).flatMap { Data(base64Encoded: $0) } }
+            guard let id = fields["id"] as? String, let email = fields["email"] as? String,
+                  let name = fields["device_name"] as? String, let deviceKey = data("device_key"),
+                  let key = data("key"), let signature = data("signature") else { return nil }
+            return ConnectionRequest(id: id, email: email, deviceName: name, deviceKey: deviceKey, key: key,
+                                     signature: signature, own: fields["own"] as? Bool ?? false)
+        }
+    }
+
+    /// Answers a request: something sealed to its key to accept, nil to refuse.
+    public func answer(token: String, id: String, sealed: Data?) async throws {
+        var body: [String: Any] = ["accept": sealed != nil]
+        if let sealed { body["sealed"] = sealed.base64EncodedString() }
+        _ = try await call("POST", "/v1/requests/\(Self.escaped(id))/answer", token: token, body: body)
+    }
+
+    /// How a request this device made stands. While pending, the service holds the call up to `wait` seconds.
+    public func state(token: String, id: String, wait: TimeInterval) async throws -> RequestState {
+        let answer = try await call("GET", "/v1/requests/\(Self.escaped(id))?wait=\(Int(wait))", token: token, timeout: wait + 10)
+        switch answer["state"] as? String {
+        case "pending": return .pending
+        case "denied": return .denied
+        case "expired": return .expired
+        case "accepted":
+            guard let sealed = (answer["sealed"] as? String).flatMap({ Data(base64Encoded: $0) }) else { throw AccountError.server }
+            return .accepted(sealed: sealed, deviceName: answer["device_name"] as? String ?? "Mac")
+        default: throw AccountError.server
+        }
+    }
+
+    private static func escaped(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? id
     }
 
     private static func device(_ fields: [String: Any]) -> AccountDevice? {
@@ -157,11 +251,12 @@ public struct AccountClient: Sendable {
             seen: Date(timeIntervalSince1970: seen), current: fields["current"] as? Bool ?? false)
     }
 
-    private func call(_ method: String, _ path: String, token: String? = nil, body: [String: Any]? = nil) async throws -> [String: Any] {
+    private func call(_ method: String, _ path: String, token: String? = nil, body: [String: Any]? = nil,
+                      timeout: TimeInterval = 15) async throws -> [String: Any] {
         guard let url = URL(string: base.absoluteString + path) else { throw AccountError.server }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 15
+        request.timeoutInterval = timeout
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -191,6 +286,7 @@ public struct AccountClient: Sendable {
         case "too_many_devices": return .tooManyDevices
         case "signed_out": return .signedOut
         case "not_found": return .notFound
+        case "answered": return .answered
         default: return .server
         }
     }

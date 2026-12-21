@@ -9,6 +9,11 @@ Signing in: POST /v1/auth/start {email} mails a six-digit code; POST /v1/auth/ve
 "Authorization: Bearer <token>". One token belongs to one device; signing out takes
 the device off the account.
 
+Asking to connect: POST /v1/requests names a person by email, or one of the caller's own
+Macs, and carries a one-time public key. The Mac asked sees it at GET /v1/requests/incoming
+and answers with POST /v1/requests/<id>/answer; what it sends back is sealed to that key, so
+the service passes it on without being able to read it. Requests live two minutes, in memory.
+
 Meant to listen on localhost behind a TLS proxy, which is why the caller's address
 is read from X-Forwarded-For.
 """
@@ -23,6 +28,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -33,6 +39,11 @@ CODES_PER_ADDRESS_PER_HOUR = 20
 DEVICES_PER_ACCOUNT = 20
 NAME_LIMIT = 60
 BODY_LIMIT = 16 * 1024
+DISCARD_LIMIT = 1024 * 1024
+REQUEST_LIFETIME = 120
+REQUESTS_PER_PERSON_PER_HOUR = 6
+SEALED_LIMIT = 2048
+WAIT_LIMIT = 25
 KINDS = {"mac-host", "mac", "iphone", "ipad"}
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -101,20 +112,29 @@ def _digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _size(text):
+    """How many bytes text is base64 for; None when it is not base64."""
+    if not isinstance(text, str):
+        return None
+    try:
+        return len(base64.b64decode(text, validate=True))
+    except (binascii.Error, ValueError):
+        return None
+
+
 def _blob(text, length):
     """Whether text is base64 for exactly `length` bytes."""
-    if not isinstance(text, str):
-        return False
-    try:
-        return len(base64.b64decode(text, validate=True)) == length
-    except (binascii.Error, ValueError):
-        return False
+    return _size(text) == length
 
 
 class Accounts:
     def __init__(self, path, mailer, clock=time.time):
         self.mailer, self.clock = mailer, clock
         self.lock = threading.Lock()
+        # Wakes the calls that wait for a request or for its answer.
+        self.changed = threading.Condition(self.lock)
+        self.requests = {}
+        self.asked_people = {}
         # Codes live ten minutes, so a secret that changes with each start is enough.
         self.secret = secrets.token_bytes(32)
         self.asked = {}
@@ -126,6 +146,7 @@ class Accounts:
     def close(self):
         with self.lock:
             self.db.close()
+            self.changed.notify_all()
 
     # Signing in
 
@@ -219,11 +240,13 @@ class Accounts:
         with self.lock:
             _, current = self._signed_in(token)
             self.db.execute("DELETE FROM devices WHERE id = ?", (current,))
+            self._drop_requests(lambda r: current in (r["from_device"], r["to_device"]))
 
     def remove_device(self, token, identifier):
         with self.lock:
             account, _ = self._signed_in(token)
             removed = self.db.execute("DELETE FROM devices WHERE id = ? AND account = ?", (identifier, account)).rowcount
+            self._drop_requests(lambda r: identifier in (r["from_device"], r["to_device"]))
         if not removed:
             raise Refusal(404, "not_found")
 
@@ -233,6 +256,133 @@ class Accounts:
             email = self.db.execute("SELECT email FROM accounts WHERE id = ?", (account,)).fetchone()[0]
             self.db.execute("DELETE FROM codes WHERE email = ?", (email,))
             self.db.execute("DELETE FROM accounts WHERE id = ?", (account,))
+            self._drop_requests(lambda r: account in (r["from_account"], r["to_account"]))
+
+    # Asking to connect
+
+    def ask(self, token, email, device, key, signature):
+        if not _blob(key, 32) or not _blob(signature, 64) or (email is None) == (device is None):
+            raise Refusal(400, "bad_request")
+        if email is not None:
+            email = self._email(email)
+        now = self.clock()
+        with self.lock:
+            account, current = self._signed_in(token)
+            name, device_key = self.db.execute("SELECT name, key FROM devices WHERE id = ?", (current,)).fetchone()
+            from_email = self.db.execute("SELECT email FROM accounts WHERE id = ?", (account,)).fetchone()[0]
+            if device is not None:
+                row = self.db.execute(
+                    "SELECT 1 FROM devices WHERE id = ? AND account = ? AND kind = 'mac-host'", (device, account)
+                ).fetchone()
+                if row is None:
+                    raise Refusal(404, "not_found")
+                to_account, target = account, ("device", device)
+            else:
+                row = self.db.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()
+                # An address nobody uses gets a request nobody will see, so asking tells nothing about who has an account.
+                to_account, target = (row[0] if row else None), ("email", email)
+            own = to_account == account
+            if not own:
+                who = (account, email)
+                recent = [at for at in self.asked_people.get(who, []) if now - at < 3600]
+                if len(recent) >= REQUESTS_PER_PERSON_PER_HOUR:
+                    raise Refusal(429, "too_many")
+                self.asked_people[who] = recent + [now]
+            self._drop_requests(lambda r: r["from_device"] == current and r["target"] == target)
+            self._drop_requests(lambda r: now - r["created"] > 2 * REQUEST_LIFETIME)
+            identifier = secrets.token_urlsafe(12)
+            self.requests[identifier] = {
+                "id": identifier,
+                "from_account": account,
+                "from_device": current,
+                "to_account": to_account,
+                "to_device": device,
+                "target": target,
+                "email": from_email,
+                "device_name": name,
+                "device_key": device_key,
+                "key": key,
+                "signature": signature,
+                "own": own,
+                "created": now,
+                "state": "pending",
+            }
+            self.changed.notify_all()
+        return {"id": identifier, "expires_in": REQUEST_LIFETIME}
+
+    def incoming(self, token, wait):
+        """The requests waiting for this Mac's answer; with none, waits up to `wait` seconds for one."""
+        deadline = time.monotonic() + min(max(wait, 0), WAIT_LIMIT)
+        with self.lock:
+            account, current = self._signed_in(token)
+            kind = self.db.execute("SELECT kind FROM devices WHERE id = ?", (current,)).fetchone()[0]
+            while True:
+                now = self.clock()
+                found = [
+                    r for r in self.requests.values()
+                    if kind == "mac-host" and self._is_for(r, account, current) and self._pending(r, now)
+                ]
+                remaining = deadline - time.monotonic()
+                if found or remaining <= 0 or kind != "mac-host":
+                    break
+                self.changed.wait(remaining)
+        shown = ("id", "email", "device_name", "device_key", "key", "signature", "own")
+        return {"requests": [{field: r[field] for field in shown} for r in sorted(found, key=lambda r: r["created"])]}
+
+    def answer(self, token, identifier, accept, sealed):
+        if not isinstance(accept, bool):
+            raise Refusal(400, "bad_request")
+        if accept and not 0 < (_size(sealed) or 0) <= SEALED_LIMIT:
+            raise Refusal(400, "bad_request")
+        with self.lock:
+            account, current = self._signed_in(token)
+            name, kind = self.db.execute("SELECT name, kind FROM devices WHERE id = ?", (current,)).fetchone()
+            request = self.requests.get(identifier)
+            if request is None or kind != "mac-host" or not self._is_for(request, account, current):
+                raise Refusal(404, "not_found")
+            if request["state"] != "pending":
+                raise Refusal(409, "answered")
+            if not self._pending(request, self.clock()):
+                raise Refusal(404, "not_found")
+            request["state"] = "accepted" if accept else "denied"
+            request["answered_by"] = name
+            if accept:
+                request["sealed"] = sealed
+            self.changed.notify_all()
+
+    def status(self, token, identifier, wait):
+        """How a request made by this device stands; while it is pending, waits up to `wait` seconds for an answer."""
+        deadline = time.monotonic() + min(max(wait, 0), WAIT_LIMIT)
+        with self.lock:
+            _, current = self._signed_in(token)
+            while True:
+                request = self.requests.get(identifier)
+                if request is None or request["from_device"] != current:
+                    raise Refusal(404, "not_found")
+                remaining = deadline - time.monotonic()
+                if not self._pending(request, self.clock()) or remaining <= 0:
+                    break
+                self.changed.wait(remaining)
+            if request["state"] == "pending":
+                return {"state": "expired" if not self._pending(request, self.clock()) else "pending"}
+            body = {"state": request["state"], "device_name": request["answered_by"]}
+            if "sealed" in request:
+                body["sealed"] = request["sealed"]
+            return body
+
+    @staticmethod
+    def _pending(request, now):
+        return request["state"] == "pending" and now - request["created"] <= REQUEST_LIFETIME
+
+    @staticmethod
+    def _is_for(request, account, device):
+        return request["to_account"] == account and request["to_device"] in (None, device)
+
+    def _drop_requests(self, matches):
+        """Call with the lock held."""
+        for identifier in [i for i, r in self.requests.items() if matches(r)]:
+            del self.requests[identifier]
+        self.changed.notify_all()
 
     # Pieces
 
@@ -291,8 +441,11 @@ class Handler(BaseHTTPRequestHandler):
         self._answer("DELETE")
 
     def _answer(self, method):
+        self.body_left = True
         try:
-            status, body = 200, self._route(method, self.path.split("?")[0]) or {}
+            path, _, query = self.path.partition("?")
+            self.query = urllib.parse.parse_qs(query)
+            status, body = 200, self._route(method, path) or {}
         except Refusal as refusal:
             status, body = refusal.status, refusal.body
         except Exception as error:  # A fault of ours must not take the connection down with it.
@@ -302,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
-        if status == 413:
+        if status == 413 and getattr(self, "body_left", True):
             # The body was left unread, so the connection cannot be used again.
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -330,7 +483,25 @@ class Handler(BaseHTTPRequestHandler):
             return service.update_device(token, self._body())
         if method == "DELETE" and path.startswith("/v1/devices/"):
             return service.remove_device(self._token(), path[len("/v1/devices/"):])
+        if (method, path) == ("POST", "/v1/requests"):
+            body = self._body()
+            return service.ask(self._token(), body.get("email"), body.get("device"), body.get("key"), body.get("signature"))
+        if (method, path) == ("GET", "/v1/requests/incoming"):
+            return service.incoming(self._token(), self._wait())
+        if path.startswith("/v1/requests/"):
+            identifier, _, action = path[len("/v1/requests/"):].partition("/")
+            if method == "GET" and not action:
+                return service.status(self._token(), identifier, self._wait())
+            if method == "POST" and action == "answer":
+                body = self._body()
+                return service.answer(self._token(), identifier, body.get("accept"), body.get("sealed"))
         raise Refusal(404, "not_found")
+
+    def _wait(self):
+        try:
+            return float(self.query.get("wait", ["0"])[0])
+        except ValueError:
+            raise Refusal(400, "bad_request")
 
     def _token(self):
         header = self.headers.get("Authorization", "")
@@ -347,6 +518,15 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise Refusal(400, "bad_request")
         if length > BODY_LIMIT:
+            # Read a modestly oversized body anyway, so the caller gets the answer instead of a reset.
+            if 0 < length <= DISCARD_LIMIT:
+                remaining = length
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                self.body_left = remaining > 0
             raise Refusal(413, "too_large")
         try:
             body = json.loads(self.rfile.read(length) or b"{}")

@@ -35,6 +35,11 @@ struct RootView: View {
                     SoftBackground()
                     ApprovalWaitCard(code: code) { model.cancel() }.padding(24)
                 }
+            case let .asking(who):
+                ZStack {
+                    SoftBackground()
+                    AskWaitCard(who: who) { model.cancel() }.padding(24)
+                }
             case .session: SessionView(model: model)
             case let .ended(reason): EndedView(model: model, reason: reason)
             }
@@ -280,14 +285,14 @@ struct EndedView: View {
                 Spacer()
                 VStack(alignment: .leading, spacing: 14) {
                     LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 72, height: 72)
-                    Eyebrow("Oturum bitti")
+                    Eyebrow(model.neverConnected ? "Bağlanılamadı" : "Oturum bitti")
                     Text(reason).font(Theme.display(34, .bold)).tracking(-1).foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(model.hostName).font(Theme.mono(13)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
                 }
                 .riseIn()
                 VStack(spacing: 12) {
-                    Button { model.reconnect() } label: { Label("Yeniden bağlan", systemImage: "arrow.clockwise") }
+                    Button { model.reconnect() } label: { Label(model.neverConnected ? "Yeniden dene" : "Yeniden bağlan", systemImage: "arrow.clockwise") }
                         .buttonStyle(PillButtonStyle(primary: true, large: true))
                     Button("Vazgeç") { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false, large: true))
                 }

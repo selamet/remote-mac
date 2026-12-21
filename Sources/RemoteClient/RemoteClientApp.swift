@@ -36,6 +36,11 @@ struct RootView: View {
                 SoftBackground()
                 ApprovalWaitCard(code: code) { model.disconnect() }
             }
+        case let .asking(who):
+            ZStack {
+                SoftBackground()
+                AskWaitCard(who: who) { model.cancelAsking() }
+            }
         case .session:
             SessionView(model: model)
         case .reconnecting:
@@ -86,6 +91,7 @@ struct ConnectView: View {
                         field("Anahtar", text: $model.keyText, prompt: "Diğer Mac'te “Anahtarı göster”")
                         if let error = model.formError {
                             Text(error).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
                             Button { model.connect() } label: { Label(busy ? "Bağlanıyor…" : "Bağlan", systemImage: "arrow.right") }
@@ -102,6 +108,7 @@ struct ConnectView: View {
                         }
                         .buttonStyle(PillButtonStyle(primary: false))
                         .disabled(busy)
+                        EmailConnect(account: model.account, busy: busy) { model.ask(email: $0) }
                     }
                     .frame(width: 320)
                 }
@@ -124,6 +131,38 @@ struct ConnectView: View {
                 .background(Color.white.opacity(0.75), in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
                 .disabled(busy)
+        }
+    }
+}
+
+/// Asking someone by their address, offered only while signed in.
+struct EmailConnect: View {
+    @ObservedObject var account: AccountModel
+    let busy: Bool
+    let ask: (String) -> Void
+    @State private var email = ""
+
+    var body: some View {
+        if account.signedIn {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Başka birinin Mac'i").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                HStack(spacing: 8) {
+                    TextField("onun@eposta.com", text: $email)
+                        .textFieldStyle(.plain)
+                        .font(Theme.font(14))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Color.white.opacity(0.75), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
+                        .textContentType(.emailAddress)
+                        .accessibilityLabel("Bağlanmak istediğin kişinin e-posta adresi")
+                        .onSubmit { ask(email) }
+                    Button("İste") { ask(email) }
+                        .buttonStyle(PillButtonStyle(primary: false))
+                        .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .disabled(busy)
         }
     }
 }
