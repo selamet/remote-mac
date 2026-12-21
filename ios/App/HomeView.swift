@@ -28,8 +28,12 @@ struct HomeView: View {
         .sheet(isPresented: $settingsShown) { SettingsSheet(model: model) }
         .task {
             // Keeps the cards honest while this screen is up.
+            var tick = 0
             while !Task.isCancelled {
                 model.refreshPresence()
+                // The account's device list changes rarely; every half minute is plenty.
+                if tick % 3 == 0 { await model.account.refresh() }
+                tick += 1
                 try? await Task.sleep(for: .seconds(10))
             }
         }
@@ -288,6 +292,7 @@ struct HomeView: View {
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
             }
             EmailConnectButton(account: model.account) { askingByEmail = true }
+            AccountMacs(account: model.account, saved: model.hosts.all.map(\.code)) { model.ask(device: $0) }
         }
     }
 
@@ -443,6 +448,39 @@ private struct EmailConnectButton: View {
         if account.signedIn {
             Button(action: action) { Label("E-postayla bağlan", systemImage: "envelope") }
                 .buttonStyle(PillButtonStyle(primary: false, large: true))
+        }
+    }
+}
+
+/// The Macs on the account this device has not connected to yet; one tap asks the Mac to let it in.
+private struct AccountMacs: View {
+    @ObservedObject var account: AccountModel
+    let saved: [PairingCode]
+    let ask: (AccountDevice) -> Void
+
+    var body: some View {
+        let macs = account.profile?.hostsNotSaved(in: saved) ?? []
+        if !macs.isEmpty {
+            SoftCard(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Eyebrow("Hesabındaki Mac'ler")
+                    ForEach(macs) { mac in
+                        HStack(spacing: 12) {
+                            StepBadge(symbol: "desktopcomputer").frame(width: 40, height: 40)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(mac.name).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text("İlk bağlantıda Mac'te bir kez onay istenir")
+                                    .font(Theme.font(12)).foregroundStyle(Theme.muted)
+                            }
+                            Spacer(minLength: 8)
+                            Button("Bağlan") { ask(mac) }
+                                .buttonStyle(PillButtonStyle(primary: false))
+                                .accessibilityLabel("\(mac.name) ile bağlan")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import RemoteClientCore
+import RemoteKit
 import RemoteUI
 import SwiftUI
 
@@ -109,6 +110,7 @@ struct ConnectView: View {
                         .buttonStyle(PillButtonStyle(primary: false))
                         .disabled(busy)
                         EmailConnect(account: model.account, busy: busy) { model.ask(email: $0) }
+                        AccountMacs(account: model.account, savedKey: model.keyText, busy: busy) { model.ask(device: $0) }
                     }
                     .frame(width: 320)
                 }
@@ -131,6 +133,36 @@ struct ConnectView: View {
                 .background(Color.white.opacity(0.75), in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
                 .disabled(busy)
+        }
+    }
+}
+
+/// The Macs on the account other than the one whose key is in the form; one click asks the Mac to let this one in.
+struct AccountMacs: View {
+    @ObservedObject var account: AccountModel
+    let savedKey: String
+    let busy: Bool
+    let ask: (AccountDevice) -> Void
+
+    var body: some View {
+        let saved = (try? SharedKey(displayString: savedKey)).map { [PairingCode(name: "", address: nil, key: $0)] } ?? []
+        let macs = account.profile?.hostsNotSaved(in: saved) ?? []
+        if !macs.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Hesabındaki Mac'ler").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                ForEach(macs) { mac in
+                    HStack(spacing: 8) {
+                        Image(systemName: "desktopcomputer").foregroundStyle(Theme.ink).accessibilityHidden(true)
+                        Text(mac.name).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button("Bağlan") { ask(mac) }
+                            .buttonStyle(PillButtonStyle(primary: false))
+                            .accessibilityLabel("\(mac.name) ile bağlan")
+                    }
+                }
+            }
+            .disabled(busy)
+            .task { await account.refresh() }
         }
     }
 }

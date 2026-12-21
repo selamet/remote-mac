@@ -150,7 +150,15 @@ final class ClientModel: ObservableObject {
     /// Asks the person with this address to let this Mac in; on a yes, connects with what their Mac sent.
     func ask(email: String) {
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !email.isEmpty, let token = account.token else { return }
+        guard !email.isEmpty else { return }
+        ask(.email(email), label: email)
+    }
+
+    /// Asks one of the Macs on this account.
+    func ask(device: AccountDevice) { ask(.device(device.id), label: device.name) }
+
+    private func ask(_ target: RequestTarget, label email: String) {
+        guard let token = account.token else { return }
         guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
             formError = "Bu Mac'in kimliği Anahtar Zinciri'ne kaydedilemedi"
             return
@@ -159,7 +167,7 @@ final class ClientModel: ObservableObject {
         screen = .asking(email)
         asking?.cancel()
         asking = Task { [weak self] in
-            let outcome = await IntroductionRequester(device: device).ask(token: token, target: .email(email))
+            let outcome = await IntroductionRequester(device: device).ask(token: token, target: target)
             guard let self, !Task.isCancelled else { return }
             switch outcome {
             case .granted(let grant, _):
