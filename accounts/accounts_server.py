@@ -28,6 +28,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -103,9 +104,18 @@ class ResendMailer:
         request = urllib.request.Request(
             "https://api.resend.com/emails",
             data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                # The mail service turns away Python's default agent.
+                "User-Agent": "remote-mac-accounts/1.0",
+            },
         )
-        urllib.request.urlopen(request, timeout=10).close()
+        try:
+            urllib.request.urlopen(request, timeout=10).close()
+        except urllib.error.HTTPError as error:
+            # Its answer says why: an unverified domain, a key without the right to send, and so on.
+            raise OSError(f"{error.code} {error.read(500).decode(errors='replace')}") from None
 
 
 def _digest(text):
@@ -168,7 +178,14 @@ class Accounts:
             if len(self.asked) > 10_000:
                 self.asked = {who: times for who, times in self.asked.items() if now - times[-1] < 3600}
             self.asked[address] = recent + [now]
-        self.mailer.send_code(email, code)
+        try:
+            self.mailer.send_code(email, code)
+        except Exception as error:
+            # Nothing reached the person, so the minute's wait and the code itself are taken back.
+            print(f"error: mail to {email} failed: {error}", flush=True)
+            with self.lock:
+                self.db.execute("DELETE FROM codes WHERE email = ?", (email,))
+            raise Refusal(502, "mail_failed")
 
     def verify(self, email, code, device):
         email = self._email(email)

@@ -172,6 +172,18 @@ class AccountTests(unittest.TestCase):
             status, body = self.call("POST", "/v1/auth/verify", {"email": email, "code": self.outbox.code(email), "device": bad})
             self.assertEqual((status, body["error"]), (400, "bad_device"), bad)
 
+    def test_a_code_that_could_not_be_mailed_is_not_held_against_the_person(self):
+        def fail(email, code):
+            raise OSError("mail service said no")
+
+        self.outbox.send_code = fail
+        status, body = self.call("POST", "/v1/auth/start", {"email": "a@example.com"})
+        self.assertEqual((status, body["error"]), (502, "mail_failed"))
+        del self.outbox.send_code
+        status, _ = self.call("POST", "/v1/auth/start", {"email": "a@example.com"})
+        self.assertEqual(status, 200)
+        self.assertEqual(len(self.outbox.sent), 1)
+
     # What is kept
 
     def test_neither_the_code_nor_the_token_is_stored_as_sent(self):

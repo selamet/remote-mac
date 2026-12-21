@@ -126,6 +126,8 @@ public enum AccountError: Error, Equatable, Sendable {
     case notFound
     /// Another Mac of the same person answered the request first.
     case answered
+    /// The service could not mail the code.
+    case mailFailed
     case unreachable
     case server
 }
@@ -287,6 +289,7 @@ public struct AccountClient: Sendable {
         case "signed_out": return .signedOut
         case "not_found": return .notFound
         case "answered": return .answered
+        case "mail_failed": return .mailFailed
         default: return .server
         }
     }

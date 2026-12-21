@@ -169,6 +169,7 @@ public final class AccountModel: ObservableObject {
         case .tooSoon(let seconds): return "Az önce kod gönderdik. \(seconds) saniye sonra yeniden isteyebilirsin."
         case .tooMany: return "Çok fazla kod istendi. Bir süre sonra yeniden dene."
         case .tooManyDevices: return "Hesapta en fazla 20 cihaz olabilir. Önce birini çıkar."
+        case .mailFailed: return "Kod e-postası gönderilemedi. Biraz sonra yeniden dene."
         case .unreachable: return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
         case .signedOut, .notFound, .answered, .server: return "Bir şeyler ters gitti. Biraz sonra yeniden dene."
         }

@@ -108,6 +108,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
         (400, #"{"error": "bad_email"}"#, "Bu bir e-posta adresi gibi görünmüyor."),
         (429, #"{"error": "too_soon", "retry_after": 42}"#, "Az önce kod gönderdik. 42 saniye sonra yeniden isteyebilirsin."),
         (429, #"{"error": "too_many"}"#, "Çok fazla kod istendi. Bir süre sonra yeniden dene."),
+        (502, #"{"error": "mail_failed"}"#, "Kod e-postası gönderilemedi. Biraz sonra yeniden dene."),
         (500, #"{"error": "server"}"#, "Bir şeyler ters gitti. Biraz sonra yeniden dene."),
     ]
     for (status, body, words) in cases {

@@ -128,6 +128,7 @@ private final class Service: @unchecked Sendable {
         (409, #"{"error": "too_many_devices"}"#, .tooManyDevices),
         (401, #"{"error": "signed_out"}"#, .signedOut),
         (404, #"{"error": "not_found"}"#, .notFound),
+        (502, #"{"error": "mail_failed"}"#, .mailFailed),
         (500, #"{"error": "server"}"#, .server),
         (502, "<html>Bad Gateway</html>", .server),
         (418, #"{"error": "something_new"}"#, .server),
