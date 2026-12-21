@@ -38,6 +38,7 @@ public final class IntroductionResponder: @unchecked Sendable {
     private let service: Service
     private let code: @Sendable () -> PairingCode?
     private let trusted: TrustedDeviceStore
+    private let guests: GuestPasses?
     private let wait: TimeInterval
     private let retryDelay: Duration
 
@@ -55,11 +56,12 @@ public final class IntroductionResponder: @unchecked Sendable {
     public var onSignedOut: (@Sendable () -> Void)?
 
     /// `code` is what an allowed device is given; nil while the Mac cannot be connected to.
-    public init(service: Service, code: @escaping @Sendable () -> PairingCode?, trusted: TrustedDeviceStore,
+    public init(service: Service, code: @escaping @Sendable () -> PairingCode?, trusted: TrustedDeviceStore, guests: GuestPasses? = nil,
                 wait: TimeInterval = 20, retryDelay: Duration = .seconds(5)) {
         self.service = service
         self.code = code
         self.trusted = trusted
+        self.guests = guests
         self.wait = wait
         self.retryDelay = retryDelay
     }
@@ -81,15 +83,16 @@ public final class IntroductionResponder: @unchecked Sendable {
         ids.forEach { onClosed?($0) }
     }
 
-    /// The person's decision on a shown request. Allowing trusts the device from now on.
-    public func answer(_ id: String, allow: Bool) async {
+    /// The person's decision on a shown request. Allowing trusts the device from now on, unless
+    /// `once` is set: then it gets a pass that ends with its session.
+    public func answer(_ id: String, allow: Bool, once: Bool = false) async {
         let request: ConnectionRequest? = lock.withLock {
             guard let request = open.removeValue(forKey: id) else { return nil }
             done.insert(id)
             return request
         }
         guard let request else { return }
-        await send(request, allow: allow)
+        await send(request, allow: allow, once: once && guests != nil)
         onClosed?(id)
     }
 
@@ -138,12 +141,18 @@ public final class IntroductionResponder: @unchecked Sendable {
         }
     }
 
-    private func send(_ request: ConnectionRequest, allow: Bool) async {
+    private func send(_ request: ConnectionRequest, allow: Bool, once: Bool = false) async {
         var sealed: Data?
         if allow, let code = code() {
-            sealed = try? IntroductionGrant(code: code, once: false).sealed(to: request.key)
+            sealed = try? IntroductionGrant(code: code, once: once).sealed(to: request.key)
         }
-        if sealed != nil { trusted.add(DeviceInfo(publicKey: request.deviceKey, name: request.deviceName)) }
+        if sealed != nil {
+            if once {
+                guests?.grant(request.deviceKey)
+            } else {
+                trusted.add(DeviceInfo(publicKey: request.deviceKey, name: request.deviceName))
+            }
+        }
         // If this fails the asker sees the request run out and asks again.
         try? await service.answer(request.id, sealed)
     }

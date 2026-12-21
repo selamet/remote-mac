@@ -48,6 +48,8 @@ final class HostModel: ObservableObject {
     @Published private(set) var approvals: [ApprovalRequest] = []
 
     private var server: HostServer?
+    /// Devices let in for one session; forgotten when it ends.
+    private let guests = GuestPasses()
     private var responder: IntroductionResponder?
     /// The token and key the responder was started with; a change to either starts a new one.
     private var responderIdentity: String?
@@ -120,7 +122,7 @@ final class HostModel: ObservableObject {
         do {
             let key = try KeyStore.loadOrCreate(service: Self.keychainService)
             self.key = key
-            let server = HostServer(shared: key, trusted: trustedStore, pasteboard: SystemPasteboard(),
+            let server = HostServer(shared: key, trusted: trustedStore, guests: guests, pasteboard: SystemPasteboard(),
                                     focusProbe: AccessibilityFocusProbe(), statusSource: SystemStatusSource(), appLister: WorkspaceAppLister())
             server.onApprovalRequest = { [weak self] request in
                 Task { @MainActor in self?.approvalArrived(request) }
@@ -202,6 +204,7 @@ final class HostModel: ObservableObject {
         key = nil
         // A fresh code starts from nothing: every device scans again and is approved again.
         trustedStore.removeAll()
+        guests.revokeAll()
         approvals = []
         approvalWindow?.orderOut(nil)
         startServer()
@@ -310,7 +313,7 @@ final class HostModel: ObservableObject {
         let responder = IntroductionResponder(
             service: .init(incoming: { try await client.incoming(token: token, wait: $0) },
                            answer: { try await client.answer(token: token, id: $0, sealed: $1) }),
-            code: { Self.pairingCode(for: key) }, trusted: trustedStore)
+            code: { Self.pairingCode(for: key) }, trusted: trustedStore, guests: guests)
         responder.onPrompt = { [weak self] prompt in
             Task { @MainActor in
                 self?.introductions.append(prompt)
@@ -333,9 +336,10 @@ final class HostModel: ObservableObject {
         if approvals.isEmpty && introductions.isEmpty { approvalWindow?.orderOut(nil) }
     }
 
-    func answer(_ prompt: IntroductionPrompt, allow: Bool) {
+    /// `once` lets the device in for this session only.
+    func answer(_ prompt: IntroductionPrompt, allow: Bool, once: Bool = false) {
         let responder = responder
-        Task { await responder?.answer(prompt.id, allow: allow) }
+        Task { await responder?.answer(prompt.id, allow: allow, once: once) }
         introductionClosed(prompt.id)
     }
 

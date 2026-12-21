@@ -215,3 +215,31 @@ private func responder(_ desk: Desk, _ seen: Seen, trusted: TrustedDeviceStore =
     try? await Task.sleep(for: .milliseconds(100))
     #expect(desk.pollCount <= polls + 1)
 }
+
+@Test func allowingOnceGivesAPassInsteadOfTrust() async throws {
+    let desk = Desk(), seen = Seen(), asker = Asker(), trusted = TrustedDeviceStore(url: nil), guests = GuestPasses()
+    desk.script(.success([asker.request()]))
+    let responder = IntroductionResponder(service: desk.service, code: { pairing }, trusted: trusted, guests: guests,
+                                          retryDelay: .milliseconds(20))
+    responder.onPrompt = seen.show
+    responder.start()
+    defer { responder.stop() }
+    #expect(await eventually { !seen.prompts.isEmpty })
+    await responder.answer("req1", allow: true, once: true)
+    #expect(guests.allows(asker.device.publicKey))
+    #expect(trusted.all.isEmpty)
+    #expect(try asker.offer.open(try #require(desk.answers.first?.1)) == IntroductionGrant(code: pairing, once: true))
+}
+
+@Test func aDeviceHoldingAPassIsStillAskedAboutWhenItAsksAgain() async {
+    let desk = Desk(), seen = Seen(), asker = Asker(), guests = GuestPasses()
+    guests.grant(asker.device.publicKey)
+    desk.script(.success([asker.request()]))
+    let responder = IntroductionResponder(service: desk.service, code: { pairing }, trusted: TrustedDeviceStore(url: nil),
+                                          guests: guests, retryDelay: .milliseconds(20))
+    responder.onPrompt = seen.show
+    responder.start()
+    defer { responder.stop() }
+    #expect(await eventually { !seen.prompts.isEmpty })
+    #expect(desk.answers.isEmpty)
+}

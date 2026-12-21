@@ -137,6 +137,15 @@ final class ClientModel: ObservableObject {
     // MARK: - Connecting through the account
 
     private var asking: Task<Void, Never>?
+    /// What the connect fields held before a one-session visit; set only during such a visit.
+    private var beforeGuest: (host: String, key: String)?
+
+    private func leaveGuestVisit() {
+        guard let beforeGuest else { return }
+        host = beforeGuest.host
+        keyText = beforeGuest.key
+        self.beforeGuest = nil
+    }
 
     /// Asks the person with this address to let this Mac in; on a yes, connects with what their Mac sent.
     func ask(email: String) {
@@ -154,6 +163,8 @@ final class ClientModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             switch outcome {
             case .granted(let grant, _):
+                // A Mac that said yes for one session is not kept: the fields go back afterwards.
+                if grant.once { self.beforeGuest = (self.host, self.keyText) }
                 self.host = grant.code.name
                 self.keyText = grant.code.key.displayString
                 self.connect()
@@ -191,8 +202,10 @@ final class ClientModel: ObservableObject {
             return
         }
         formError = nil
-        UserDefaults.standard.set(name, forKey: Self.hostDefaultsKey)
-        try? KeyStore.save(key, service: Self.keychainService)
+        if beforeGuest == nil {
+            UserDefaults.standard.set(name, forKey: Self.hostDefaultsKey)
+            try? KeyStore.save(key, service: Self.keychainService)
+        }
 
         let pipeline = FramePipeline()
         self.pipeline = pipeline
@@ -303,12 +316,14 @@ final class ClientModel: ObservableObject {
         reconnect.reset()
         transport?.disconnect()
         stop()
+        leaveGuestVisit()
         screen = .connect
     }
 
     func giveUp() {
         retry?.cancel()
         reconnect.reset()
+        leaveGuestVisit()
         screen = .connect
     }
 

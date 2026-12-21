@@ -129,15 +129,18 @@ public struct IntroductionPromptCard: View {
     private let email: String
     private let deviceName: String
     private let own: Bool
-    private let allow: () -> Void
+    private let allowOnce: () -> Void
+    private let allowAlways: () -> Void
     private let deny: () -> Void
 
     /// `own` is true when the device is signed in to the same account as this Mac.
-    public init(email: String, deviceName: String, own: Bool, allow: @escaping () -> Void, deny: @escaping () -> Void) {
+    public init(email: String, deviceName: String, own: Bool, allowOnce: @escaping () -> Void,
+                allowAlways: @escaping () -> Void, deny: @escaping () -> Void) {
         self.email = email
         self.deviceName = deviceName
         self.own = own
-        self.allow = allow
+        self.allowOnce = allowOnce
+        self.allowAlways = allowAlways
         self.deny = deny
     }
 
@@ -156,14 +159,27 @@ public struct IntroductionPromptCard: View {
                 .accessibilityLabel("Cihaz: \(deviceName)")
             Text(own
                  ? "Bu cihaz senin hesabınla giriş yapmış. İzin verirsen bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin."
-                 : "Bu kişi ekranını görecek, klavyeni ve fareni kullanacak. Tanımıyorsan ya da beklemiyorsan reddet. İzin verdiğin cihaz bundan sonra sormadan bağlanır; Ayarlar'dan kaldırabilirsin.")
+                 : "Bu kişi ekranını görecek, klavyeni ve fareni kullanacak. Tanımıyorsan ya da beklemiyorsan reddet. Bu seferlik izin, oturum bitince sona erer.")
                 .font(Theme.font(13)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
-                    .keyboardShortcut(.cancelAction)
-                Button(action: allow) { Label("İzin ver", systemImage: "checkmark") }
-                    .buttonStyle(PillButtonStyle(primary: true, large: true))
+            if own {
+                HStack(spacing: 10) {
+                    Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                        .keyboardShortcut(.cancelAction)
+                    Button(action: allowAlways) { Label("İzin ver", systemImage: "checkmark") }
+                        .buttonStyle(PillButtonStyle(primary: true, large: true))
+                }
+            } else {
+                VStack(spacing: 10) {
+                    Button(action: allowOnce) { Label("Bu seferlik izin ver", systemImage: "checkmark") }
+                        .buttonStyle(PillButtonStyle(primary: true, large: true))
+                    HStack(spacing: 10) {
+                        Button("Reddet", action: deny).buttonStyle(PillButtonStyle(primary: false, large: true))
+                            .keyboardShortcut(.cancelAction)
+                        Button("Her zaman izin ver", action: allowAlways)
+                            .buttonStyle(PillButtonStyle(primary: false, large: true))
+                    }
+                }
             }
         }
         .padding(32)

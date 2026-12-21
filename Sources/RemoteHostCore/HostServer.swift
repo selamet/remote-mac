@@ -60,6 +60,7 @@ public final class HostServer: @unchecked Sendable {
     private let displayBounds: @Sendable () -> CGRect
     private let handshakeTimeout: Duration
     private let trusted: TrustedDeviceStore?
+    private let guests: GuestPasses?
     private let approvalTimeout: Duration
     private let pasteboard: TextPasteboard?
     private let focusProbe: FocusProbe?
@@ -100,7 +101,7 @@ public final class HostServer: @unchecked Sendable {
                 inputSink: InputSink = CGEventInputSink(),
                 displayBounds: @escaping @Sendable () -> CGRect = { CGDisplayBounds(CGMainDisplayID()) },
                 handshakeTimeout: Duration = .seconds(5),
-                trusted: TrustedDeviceStore? = nil, approvalTimeout: Duration = .seconds(60),
+                trusted: TrustedDeviceStore? = nil, guests: GuestPasses? = nil, approvalTimeout: Duration = .seconds(60),
                 pasteboard: TextPasteboard? = nil, focusProbe: FocusProbe? = nil,
                 statusSource: HostStatusSource? = nil, appLister: AppLister? = nil) {
         self.shared = shared
@@ -111,6 +112,7 @@ public final class HostServer: @unchecked Sendable {
         self.displayBounds = displayBounds
         self.handshakeTimeout = handshakeTimeout
         self.trusted = trusted
+        self.guests = guests
         self.approvalTimeout = approvalTimeout
         self.pasteboard = pasteboard
         self.focusProbe = focusProbe
@@ -224,10 +226,16 @@ public final class HostServer: @unchecked Sendable {
                 self?.onStateChange?(true)
             },
             onEnded: { [weak self] in self?.sessionEnded(id) },
-            onDevice: { [weak self] device in self?.onClientChange?(device) },
+            onDevice: { [weak self, guests] device in
+                guests?.sessionBegan(device.publicKey)
+                self?.onClientChange?(device)
+            },
             admit: { [weak self] in self?.admit(id) ?? false },
             // Without a store every device that knows the key is let in (used by tests only).
-            isTrusted: { [trusted] device in trusted?.contains(device.publicKey) ?? true },
+            isTrusted: { [trusted, guests] device in
+                // A guest pass stands in for trust for one session and is never written down.
+                (trusted?.contains(device.publicKey) ?? true) || (guests?.allows(device.publicKey) ?? false)
+            },
             approve: { [weak self] device, code in await self?.askForApproval(id, device, code) ?? false },
             approvalTimeout: approvalTimeout, pasteboard: pasteboard, focusProbe: focusProbe, statusSource: statusSource, appLister: appLister)
         sessions[id] = (session, channel)
@@ -314,6 +322,7 @@ public final class HostServer: @unchecked Sendable {
             self.active = nil
             self.power.release()
             self.onStateChange?(false)
+            self.guests?.sessionEnded()
             self.onClientChange?(nil)
         }
     }

@@ -309,7 +309,8 @@ struct ApprovalWindowView: View {
             SoftBackground(motif: false)
             if let prompt = model.introductions.first {
                 IntroductionPromptCard(email: prompt.email, deviceName: prompt.deviceName, own: prompt.own,
-                                       allow: { model.answer(prompt, allow: true) },
+                                       allowOnce: { model.answer(prompt, allow: true, once: true) },
+                                       allowAlways: { model.answer(prompt, allow: true) },
                                        deny: { model.answer(prompt, allow: false) })
                     .id(prompt.id)
             } else if let request = model.approvals.first {

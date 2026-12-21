@@ -203,7 +203,7 @@ final class AppModel: ObservableObject {
             switch outcome {
             case .granted(let grant, _):
                 self.lastAsk = nil
-                self.connect(to: grant.code)
+                self.connect(to: grant.code, remembering: !grant.once)
             case .cancelled: break
             case .denied: self.screen = .ended("İstek reddedildi")
             case .unanswered: self.screen = .ended("Yanıt gelmedi")
@@ -274,11 +274,13 @@ final class AppModel: ObservableObject {
     }
 
     func reconnect() {
-        if let current { connect(to: current) } else if let lastAsk { ask(lastAsk.target, label: lastAsk.label) }
+        if let current { connect(to: current, remembering: !guestSession) } else if let lastAsk { ask(lastAsk.target, label: lastAsk.label) }
     }
 
-    func connect(to code: PairingCode) {
+    /// `remembering` is false for a Mac that let this device in for one session only.
+    func connect(to code: PairingCode, remembering: Bool = true) {
         forgetSession()
+        guestSession = !remembering
         current = code
         remainingHosts = code.hosts + [Self.relayMarker]
         screen = .connecting
@@ -406,8 +408,11 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// True while connected on a permission that ends with the session; such a Mac is not saved.
+    private var guestSession = false
+
     private func remember() {
-        guard let current else { return }
+        guard let current, !guestSession else { return }
         hosts.remember(current)
         storeHosts()
     }
