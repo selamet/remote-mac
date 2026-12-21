@@ -95,7 +95,7 @@ MAIL_HTML = """<!DOCTYPE html>
 <meta name="color-scheme" content="light only">
 <title>Remote Mac giriş kodun</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F4FBCF;">
+<body style="margin:0;padding:0;background-color:#FDDDD7;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Giriş kodun: {code}. 10 dakika geçerli.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4FBCF;background-image:linear-gradient(160deg,#C7E5BB 0%,#F4FBCF 45%,#FBF3EC 75%,#FDDDD7 100%);">
 <tr><td align="center" style="padding:40px 16px;">
@@ -121,7 +121,8 @@ MAIL_HTML = """<!DOCTYPE html>
 <td style="background-color:#F7FA9E;border-radius:16px;padding:8px 14px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:17px;font-weight:600;color:#111111;">Kodu kimseyle paylaşma; biz de sormayız.</td>
 </tr></table>
 </td></tr>
-<tr><td align="center" style="padding:22px 24px 0 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#565B50;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.<br><br>by <a href="https://selamet.dev" style="color:#111111;font-weight:700;text-decoration:none;">selamet.dev</a></td></tr>
+<tr><td align="center" style="padding:22px 24px 0 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#565B50;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.</td></tr>
+<tr><td align="center" style="padding:20px 24px 8px 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:22px;color:#565B50;">by&nbsp;<a href="https://selamet.dev" title="selamet.dev" style="text-decoration:none;font-family:'New York',Georgia,'Times New Roman',serif;font-size:18px;color:#111111;"><span style="font-weight:300;color:#B4B4B4;">/</span><span>s</span><span style="font-weight:300;color:#399E8E;">.{9}</span><span>v</span><span style="font-weight:300;color:#B4B4B4;">/</span></a></td></tr>
 </table>
 </td></tr>
 </table>
@@ -141,7 +142,7 @@ def code_message(sender, email, code):
             "Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.\n"
             "Kodu kimseyle paylaşma; biz de sormayız.\n\n"
             "Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.\n\n"
-            "by selamet.dev"
+            "selamet.dev"
         ),
         # The code is six digits made here, so nothing from outside ends up in the markup.
         "html": MAIL_HTML.replace("{code}", code),

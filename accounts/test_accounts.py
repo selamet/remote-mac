@@ -50,6 +50,19 @@ class MailTests(unittest.TestCase):
             self.assertNotIn(unwanted, html)
         self.assertIn('lang="tr"', html)
 
+    def test_the_mail_is_signed_with_the_sites_regex_mark(self):
+        html = accounts.code_message("x@selamet.dev", "a@example.com", "123456")["html"]
+        self.assertIn(">.{9}<", html)
+        self.assertIn('href="https://selamet.dev"', html)
+        self.assertNotIn(">selamet.dev<", html)
+
+    def test_the_page_below_the_mail_continues_in_the_colour_the_background_ends_on(self):
+        import re
+
+        html = accounts.code_message("x@selamet.dev", "a@example.com", "123456")["html"]
+        last = re.search(r"linear-gradient\([^)]*(#[0-9A-F]{6}) 100%\)", html).group(1)
+        self.assertIn(f'<body style="margin:0;padding:0;background-color:{last};">', html)
+
     def test_the_mail_has_no_emoji(self):
         message = accounts.code_message("x@selamet.dev", "a@example.com", "123456")
         for text in (message["subject"], message["text"], message["html"]):
