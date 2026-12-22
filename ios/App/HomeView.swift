@@ -68,7 +68,7 @@ struct HomeView: View {
             Spacer(minLength: 18)
             VStack(alignment: .leading, spacing: 12) {
                 Eyebrow(L("Uzaktan masaüstü"))
-                Headline(L("Mac'in\n"), "cebinde", size: 44)
+                Headline(L("Mac'in\n"), L("cebinde"), size: 44)
             }
             .riseIn(delay: 0.06)
             Spacer(minLength: 18)
@@ -300,7 +300,7 @@ struct HomeView: View {
         SoftCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 Text(L("Nasıl çalışır")).font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-                step("macwindow", L("Mac'te Remote Mac'i aç"), L("Menü çubuğundaki simgeden kodu göster."))
+                step("macwindow", L("Mac'te Remote Mac'i aç"), L("“Bu Mac'i paylaş” sekmesinde kod hazır."))
                 step("qrcode.viewfinder", L("Kodu tara"), L("Bir kez; sonra tek dokunuş yeter."))
                 step("lock.shield", L("Mac'te onayla"), L("Yeni cihazı ilk seferde sen içeri alırsın."))
             }

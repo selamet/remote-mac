@@ -260,7 +260,7 @@
 "Kodu tara" = "Kodu tara";
 "Nasıl çalışır" = "Nasıl çalışır";
 "Mac'te Remote Mac'i aç" = "Mac'te Remote Mac'i aç";
-"Menü çubuğundaki simgeden kodu göster." = "Menü çubuğundaki simgeden kodu göster.";
+"“Bu Mac'i paylaş” sekmesinde kod hazır." = "“Bu Mac'i paylaş” sekmesinde kod hazır.";
 "Bir kez; sonra tek dokunuş yeter." = "Bir kez; sonra tek dokunuş yeter.";
 "Mac'te onayla" = "Mac'te onayla";
 "Yeni cihazı ilk seferde sen içeri alırsın." = "Yeni cihazı ilk seferde sen içeri alırsın.";
@@ -316,3 +316,5 @@
 "Kamera izni yok. Ayarlar → Remote Mac → Kamera'dan izin verin." = "Kamera izni yok. Ayarlar → Remote Mac → Kamera'dan izin verin.";
 "Kamera açılamadı." = "Kamera açılamadı.";
 "ya da" = "ya da";
+"uzaktan" = "uzaktan";
+"cebinde" = "cebinde";

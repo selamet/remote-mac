@@ -1,0 +1,1 @@
+acesso remoto,área de trabalho remota,compartilhar tela,controle remoto,vnc,rdp,trackpad,teclado,dev

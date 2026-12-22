@@ -1,0 +1,33 @@
+Remote Mac bringt den Bildschirm deines Mac auf dein iPad oder iPhone. Builds, Renderings und schwere Aufgaben laufen auf dem Mac zu Hause; du siehst den Bildschirm und steuerst ihn, von wo auch immer du bist.
+
+SO FUNKTIONIERT'S
+• Installiere die kostenlose Remote Mac App auf deinem Mac und schalte die Freigabe ein.
+• Scanne den Code auf dem Bildschirm des Mac mit deinem iPad oder iPhone.
+• Bestätige das neue Gerät einmal am Mac. Danach verbindest du dich mit einem einzigen Tipp.
+
+ZUHAUSE UND UNTERWEGS
+Im selben Netzwerk verbindet sich dein Gerät direkt mit dem Mac. Unterwegs findet es von selbst einen Weg übers Internet; du musst keinen Router einrichten.
+
+EIN ECHTER MAC AUF DEM TOUCHSCREEN
+• Eine Tastenleiste für den Mac über der Bildschirmtastatur: Command, Option, Control, Shift, Escape, Tab und Spotlight.
+• Eine angeschlossene Tastatur und Maus oder ein Trackpad funktionieren mit ihren Tastenkombinationen.
+• Die Gesten, die du kennst: Zwei Finger scrollen, drei Finger wechseln den Schreibtisch und öffnen Mission Control, vier Finger zeigen deine Apps.
+• Wechsle zwischen den Displays, die am Mac angeschlossen sind.
+• Auf der einen Seite kopieren, auf der anderen einsetzen.
+• Höre den Ton des Mac auf deinem Gerät.
+• Dunkle den eigenen Bildschirm des Mac ab, während du aus der Ferne arbeitest.
+• Wähle scharfe, flüssige oder datensparende Bildqualität.
+• Sieh Prozessor, Speicher und Temperatur des Mac auf einen Blick und wechsle zwischen seinen geöffneten Apps.
+• Erhalte eine Mitteilung, wenn eine lange Aufgabe auf dem Mac fertig ist.
+
+DEIN BILDSCHIRM GEHÖRT NUR DIR
+• Bild, Ton und Tastatureingaben sind zwischen deinen Geräten Ende-zu-Ende-verschlüsselt. Wenn du dich übers Internet verbindest, transportiert der Relay-Server nur verschlüsselte Pakete und kann sie nicht lesen.
+• Ein neues Gerät verbindet sich erst, nachdem du es am Mac bestätigt hast.
+• Erneuere den Verbindungscode, wann immer du willst; der alte funktioniert dann nicht mehr.
+
+DER ACCOUNT IST OPTIONAL
+Um dich mit deinem eigenen Mac zu verbinden, brauchst du keinen Account. Mit einem Account erscheinen deine Macs auf allen deinen Geräten, und du kannst per E-Mail jemanden bitten, dich mit seinem Mac verbinden zu lassen; die Person bestätigt das an ihrem Mac.
+
+Keine Werbung, keine Analysen, kein Tracking.
+
+Die Remote Mac App wird auf dem Mac benötigt, mit dem du dich verbindest (macOS 26 oder neuer), erhältlich auf remotemac.selamet.dev.

@@ -1,0 +1,1 @@
+mac,uzak masaüstü,ekran paylaşımı,uzaktan erişim,uzaktan kontrol,vnc,rdp,klavye,geliştirici

@@ -215,10 +215,13 @@ struct SessionView: View {
             Color.black.ignoresSafeArea()
             // The picture keeps its size when the keyboard comes up; only the bars move.
             VideoSurface(view: model.video).ignoresSafeArea()
+            if let picture = model.demoPicture {
+                Image(uiImage: picture).resizable().scaledToFill().ignoresSafeArea().allowsHitTesting(false)
+            }
             VStack(spacing: 0) {
                 if barShown {
                     HStack(spacing: 8) {
-                        StatusPill((model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? L("Bağlı")) + (model.relayed ? " · uzaktan" : ""), active: true)
+                        StatusPill((model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? L("Bağlı")) + (model.relayed ? " · " + L("uzaktan") : ""), active: true)
                         // The extras show only where there is room for them; held upright there is not.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {

@@ -1,0 +1,1 @@
+fernzugriff,bildschirmfreigabe,fernsteuerung,desktop,vnc,rdp,trackpad,tastatur,entwickler,zuhause

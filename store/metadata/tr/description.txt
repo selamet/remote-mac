@@ -1,0 +1,33 @@
+Remote Mac, Mac'inin ekranını iPad'ine ya da iPhone'una getirir. Derlemeler, render'lar ve ağır işler evdeki Mac'te çalışır; sen nerede olursan ol ekranı görür ve kontrol edersin.
+
+NASIL ÇALIŞIR
+• Mac'ine ücretsiz Remote Mac uygulamasını kur ve paylaşımı aç.
+• Mac'in ekranındaki kodu iPad ya da iPhone'unla tara.
+• Yeni cihazı Mac'te bir kez onayla. Sonrasında tek dokunuşla bağlanırsın.
+
+EVDE DE DIŞARIDA DA
+Aynı ağdaysan cihazın Mac'e doğrudan bağlanır. Dışarıdaysan kendiliğinden internet üzerinden yol bulur; yönlendirici ayarı gerekmez.
+
+DOKUNMATİK EKRANDA GERÇEK BİR MAC
+• Ekran klavyesinin üstünde Mac'e özel tuş çubuğu: Command, Option, Control, Shift, Escape, Tab ve Spotlight.
+• Bağlı klavye, fare ya da izleme dörtgeni kısayollarıyla birlikte çalışır.
+• Alıştığın hareketler: iki parmak kaydırır, üç parmak masaüstü değiştirir ve Mission Control'ü açar, dört parmak uygulamaları gösterir.
+• Mac'e bağlı ekranlar arasında geçiş yap.
+• Bir tarafta kopyala, diğer tarafta yapıştır.
+• Mac'in sesini cihazından duy.
+• Uzaktan çalışırken Mac'in kendi ekranını karart.
+• Keskin, akıcı ya da tasarruflu görüntü kalitesini seç.
+• Mac'in işlemci, bellek ve ısı durumunu bir bakışta gör; açık uygulamaları arasında geç.
+• Mac'teki uzun bir iş bitince bildirim al.
+
+EKRANIN YALNIZCA SENİN
+• Görüntü, ses ve tuşlar cihazların arasında uçtan uca şifrelenir. İnternet üzerinden bağlanırken aktarma sunucusu yalnızca şifreli paketleri taşır, içini okuyamaz.
+• Yeni bir cihaz ancak sen Mac'te onayladıktan sonra bağlanır.
+• Bağlantı kodunu istediğin an yenile; eskisi çalışmaz.
+
+HESAP İSTEĞE BAĞLI
+Kendi Mac'ine bağlanmak için hesap gerekmez. Hesap açarsan Mac'lerin tüm cihazlarında görünür ve birinden e-postayla Mac'ine bağlanma izni isteyebilirsin; izni o kendi Mac'inde verir.
+
+Reklam, analiz ve izleme yok.
+
+Bağlanacağın Mac'te Remote Mac uygulaması gerekir (macOS 26 ve sonrası): remotemac.selamet.dev

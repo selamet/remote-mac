@@ -1,0 +1,1 @@
+accès à distance,bureau à distance,partage d'écran,vnc,rdp,trackpad,clavier,développeur

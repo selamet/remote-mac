@@ -1,0 +1,11 @@
+Remote Mac shows and controls a Mac's screen from an iPhone or iPad. It needs its companion app on a Mac.
+
+To try it:
+1. On a Mac running macOS 26 or later, download https://remotemac.selamet.dev/RemoteMac.dmg (notarized, Developer ID), drag Remote Mac to Applications and open it.
+2. On the "Share this Mac" tab, grant Screen Recording and Accessibility when asked; a QR code appears.
+3. On the iPhone or iPad, open Remote Mac, tap "Scan code" and scan the QR code. On first connection the Mac asks to allow the device; choose Allow.
+4. The Mac's screen appears and can be controlled by touch.
+
+No account is needed for any of this. The account (email one-time code or Sign in with Apple) is optional; it lists your own Macs across devices. It can be deleted in the app under Settings > Account > Delete account.
+
+The camera is used only to scan the pairing QR code. Local network access is used to reach a Mac on the same network.

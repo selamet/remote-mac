@@ -1,0 +1,33 @@
+Remote Mac lleva la pantalla de tu Mac a tu iPad o iPhone. Las compilaciones, los renders y las tareas pesadas se ejecutan en el Mac de casa; tú ves la pantalla y la controlas estés donde estés.
+
+CÓMO FUNCIONA
+• Instala la app gratuita Remote Mac en tu Mac y activa el uso compartido.
+• Escanea con tu iPad o iPhone el código que aparece en la pantalla del Mac.
+• Aprueba el nuevo dispositivo en el Mac una sola vez. Después te conectas con un solo toque.
+
+EN CASA Y FUERA
+En la misma red, tu dispositivo se conecta directamente al Mac. Cuando estás fuera, encuentra solo el camino por internet; no hay que configurar ningún router.
+
+UN MAC DE VERDAD EN UNA PANTALLA TÁCTIL
+• Una barra de teclas hecha para el Mac sobre el teclado en pantalla: Command, Option, Control, Shift, Escape, Tab y Spotlight.
+• Un teclado y un ratón o trackpad conectados funcionan con sus atajos.
+• Los gestos que ya conoces: dos dedos para desplazarte, tres para cambiar de escritorio y abrir Mission Control, cuatro para ver tus apps.
+• Cambia entre las pantallas conectadas al Mac.
+• Copia en un lado y pega en el otro.
+• Escucha el sonido del Mac en tu dispositivo.
+• Oscurece la pantalla del propio Mac mientras trabajas en remoto.
+• Elige una calidad de imagen nítida, fluida o de bajo consumo de datos.
+• Consulta de un vistazo el procesador, la memoria y la temperatura del Mac, y cambia entre sus apps abiertas.
+• Recibe una notificación cuando termine una tarea larga en el Mac.
+
+TU PANTALLA ES SOLO TUYA
+• La imagen, el sonido y las pulsaciones de teclas están cifrados de extremo a extremo entre tus dispositivos. Cuando te conectas por internet, el servidor de retransmisión solo transporta paquetes cifrados y no puede leerlos.
+• Un dispositivo nuevo solo se conecta después de que lo apruebes en el Mac.
+• Renueva el código de conexión cuando quieras; el anterior deja de funcionar.
+
+LA CUENTA ES OPCIONAL
+No necesitas una cuenta para conectarte a tu propio Mac. Con una cuenta, tus Mac aparecen en todos tus dispositivos y puedes pedir por correo electrónico que alguien te deje conectarte a su Mac; esa persona lo aprueba en su Mac.
+
+Sin anuncios, sin analíticas, sin seguimiento.
+
+Se necesita la app Remote Mac en el Mac al que te conectas (macOS 26 o posterior), disponible en remotemac.selamet.dev.

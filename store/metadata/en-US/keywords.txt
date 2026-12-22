@@ -1,0 +1,1 @@
+mac,remote desktop,screen sharing,vnc,rdp,remote control,trackpad,keyboard,developer,home,access

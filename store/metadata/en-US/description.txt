@@ -1,0 +1,33 @@
+Remote Mac puts your Mac's screen on your iPad or iPhone. Builds, renders and heavy jobs run on the Mac at home; you see the screen and control it from wherever you are.
+
+HOW IT WORKS
+• Install the free Remote Mac app on your Mac and turn on sharing.
+• Scan the code on the Mac's screen with your iPad or iPhone.
+• Approve the new device on the Mac once. After that you connect with a single tap.
+
+AT HOME AND AWAY
+On the same network your device connects to the Mac directly. When you are out, it finds its own way over the internet; there is no router to set up.
+
+A REAL MAC ON A TOUCH SCREEN
+• A key bar made for the Mac above the on-screen keyboard: Command, Option, Control, Shift, Escape, Tab and Spotlight.
+• A connected keyboard and mouse or trackpad work with their shortcuts.
+• The gestures you know: two fingers scroll, three fingers switch desktops and open Mission Control, four fingers show your apps.
+• Switch between the displays connected to the Mac.
+• Copy on one side, paste on the other.
+• Hear the Mac's sound on your device.
+• Black out the Mac's own screen while you work remotely.
+• Choose sharp, smooth or data-saving picture quality.
+• See the Mac's processor, memory and heat at a glance, and switch between its open apps.
+• Get a notification when a long job on the Mac finishes.
+
+YOUR SCREEN IS YOURS ALONE
+• Picture, sound and keystrokes are end-to-end encrypted between your devices. When you connect over the internet, the relay server only carries encrypted packets and cannot read them.
+• A new device connects only after you approve it on the Mac.
+• Renew the connection code whenever you like; the old one stops working.
+
+THE ACCOUNT IS OPTIONAL
+You do not need an account to connect to your own Mac. With one, your Macs show up on all your devices, and you can ask someone to let you connect to their Mac by email; they approve it on their Mac.
+
+No ads, no analytics, no tracking.
+
+Requires the Remote Mac app on the Mac you connect to (macOS 26 or later), available at remotemac.selamet.dev.

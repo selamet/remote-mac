@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- A made-up Mac desktop that stands in for the remote screen in the store pictures (scripts/store-shots.sh). -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Text",sans-serif}
+body{background:radial-gradient(120% 90% at 15% 10%,#C7E5BB 0%,transparent 55%),radial-gradient(110% 90% at 90% 95%,#F9C9C0 0%,transparent 60%),linear-gradient(135deg,#2f6f66,#1c3d44 55%,#3a2f55)}
+.menu{position:absolute;inset:0 0 auto 0;height:3.4vh;background:rgba(255,255,255,.22);backdrop-filter:blur(20px);display:flex;align-items:center;gap:2.2vh;padding:0 2vh;color:#fff;font-size:1.55vh;font-weight:500}
+.menu b{font-weight:700}.menu .r{margin-left:auto}
+.win{position:absolute;border-radius:1.4vh;overflow:hidden;box-shadow:0 4vh 9vh rgba(0,0,0,.45);background:#1e2127;color:#d7dae0}
+.bar{height:4.4vh;background:#2b2f37;display:flex;align-items:center;gap:.9vh;padding:0 1.6vh;font-size:1.5vh;color:#9aa1ad}
+.bar i{width:1.35vh;height:1.35vh;border-radius:50%;background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
+.bar span{margin:0 auto;transform:translateX(-3vh)}
+.editor{left:5%;top:9%;width:58%;height:70%;display:flex;flex-direction:column}
+.cols{flex:1;display:flex}
+.side{width:24%;background:#23272e;padding:1.8vh 1.6vh;font-size:1.55vh;line-height:2.5vh;color:#8d95a3}
+.side p.on{color:#fff;background:#39404c;border-radius:.6vh;margin:0 -.8vh;padding:0 .8vh}
+pre{font-family:"SF Mono",Menlo,monospace;font-size:1.72vh;line-height:2.75vh;padding:2vh 2.4vh;white-space:pre}
+.k{color:#f08bb0}.t{color:#7fd6c4}.s{color:#e7d37a}.c{color:#6b7482}.f{color:#8fb7ff}
+.term{right:4%;top:36%;width:40%;height:46%;background:#14171c}
+.term pre{color:#cfd5dd}.g{color:#7fd6c4}.y{color:#e7d37a}
+.dock{position:absolute;left:50%;bottom:1.6vh;transform:translateX(-50%);display:flex;gap:1.3vh;padding:1.1vh 1.4vh;border-radius:2.4vh;background:rgba(255,255,255,.24);backdrop-filter:blur(20px)}
+.dock i{width:5.4vh;height:5.4vh;border-radius:1.3vh;background:linear-gradient(160deg,var(--a),var(--b))}
+</style></head><body>
+<div class="menu"><b>Code</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span><span class="r">Tue 22 Dec  14:32</span></div>
+<div class="win editor"><div class="bar"><i></i><i></i><i></i><span>Renderer.swift — orbit</span></div><div class="cols">
+<div class="side"><p>▾ orbit</p><p>&nbsp;&nbsp;▾ Sources</p><p>&nbsp;&nbsp;&nbsp;&nbsp;App.swift</p><p>&nbsp;&nbsp;&nbsp;&nbsp;Camera.swift</p><p class="on">&nbsp;&nbsp;&nbsp;&nbsp;Renderer.swift</p><p>&nbsp;&nbsp;&nbsp;&nbsp;Scene.swift</p><p>&nbsp;&nbsp;&nbsp;&nbsp;Shaders.metal</p><p>&nbsp;&nbsp;▸ Tests</p><p>&nbsp;&nbsp;Package.swift</p><p>&nbsp;&nbsp;README.md</p></div>
+<pre><span class="k">import</span> <span class="t">Metal</span>
+
+<span class="c">/// Draws one frame of the scene into the given texture.</span>
+<span class="k">final class</span> <span class="t">Renderer</span> {
+    <span class="k">private let</span> device: <span class="t">MTLDevice</span>
+    <span class="k">private var</span> samples = <span class="s">64</span>
+
+    <span class="k">func</span> <span class="f">draw</span>(_ scene: <span class="t">Scene</span>, into target: <span class="t">MTLTexture</span>) {
+        <span class="k">let</span> pass = <span class="f">makePass</span>(for: target)
+        <span class="k">for</span> mesh <span class="k">in</span> scene.meshes {
+            pass.<span class="f">setVertexBuffer</span>(mesh.vertices, offset: <span class="s">0</span>, index: <span class="s">0</span>)
+            pass.<span class="f">drawPrimitives</span>(type: .triangle, count: mesh.count)
+        }
+        pass.<span class="f">endEncoding</span>()
+    }
+
+    <span class="k">func</span> <span class="f">resize</span>(to size: <span class="t">CGSize</span>) {
+        <span class="k">guard</span> size.width > <span class="s">0</span>, size.height > <span class="s">0</span> <span class="k">else</span> { <span class="k">return</span> }
+        samples = size.width > <span class="s">3000</span> ? <span class="s">32</span> : <span class="s">64</span>
+    }
+}</pre></div></div>
+<div class="win term"><div class="bar"><i></i><i></i><i></i><span>orbit — zsh</span></div>
+<pre><span class="g">~/orbit</span> swift build -c release
+<span class="y">Compiling</span> orbit Camera.swift
+<span class="y">Compiling</span> orbit Scene.swift
+<span class="y">Compiling</span> orbit Renderer.swift
+<span class="y">Linking</span> orbit
+Build complete! (48.21s)
+<span class="g">~/orbit</span> swift test
+Test run with 212 tests passed after 3.4 seconds.
+<span class="g">~/orbit</span> ▌</pre></div>
+<div class="dock"><i style="--a:#6fb6ff;--b:#2f6fe0"></i><i style="--a:#7fd6c4;--b:#2f8f80"></i><i style="--a:#ffd27a;--b:#f08a3c"></i><i style="--a:#f7a1c0;--b:#c94f87"></i><i style="--a:#c5b6ff;--b:#6f58d6"></i><i style="--a:#e9edf2;--b:#aab3c0"></i><i style="--a:#8be08f;--b:#2f9a4a"></i></div>
+</body></html>

@@ -180,8 +180,42 @@ final class AppModel: ObservableObject {
             screen = .session
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keysShown = true }
         }
+        startDemo()
         #endif
     }
+
+    /// A still picture standing in for the Mac's screen in a demo; nil in every real run.
+    @Published private(set) var demoPicture: UIImage?
+    private var demo = false
+
+    #if DEBUG
+    /// For the store pictures (scripts/store-shots.sh). Everything shown is made up and nothing is saved:
+    ///   -demo home      two saved Macs on the home screen
+    ///   -demo session   a session, over the picture at -demoPicture <path>
+    ///   -demo keys      the same with the key bar up
+    private func startDemo() {
+        guard let kind = UserDefaults.standard.string(forKey: "demo") else { return }
+        demo = true
+        func key(_ seed: UInt8) -> SharedKey { try! SharedKey(raw: Data((0..<32).map { UInt8(truncatingIfNeeded: $0 &* 37 &+ Int(seed)) })) }
+        let mini = PairingCode(name: "mac-mini.local", address: "192.168.1.20", key: key(11))
+        let studio = PairingCode(name: "mac-studio.local", address: nil, key: key(97))
+        var made = SavedHosts()
+        made.remember(studio, at: Date().addingTimeInterval(-2 * 86_400))
+        made.noteSession(studio, latencyMs: 38, relayed: true)
+        made.remember(mini, at: Date().addingTimeInterval(-1_800))
+        made.noteSession(mini, latencyMs: 9, relayed: false)
+        hosts = made
+        presence = [mini.key.raw: .local, studio.key.raw: .remote]
+        guard kind != "home" else { return }
+        current = mini
+        screen = .session
+        latencyMs = 9
+        framesPerSecond = 60
+        hostStatus = HostStatus(cpu: 23, memory: 48, thermal: 0)
+        demoPicture = UserDefaults.standard.string(forKey: "demoPicture").flatMap(UIImage.init(contentsOfFile:))
+        if kind == "keys" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.keysShown = true } }
+    }
+    #endif
 
     var hostName: String { current?.name ?? lastAsk?.label ?? saved?.name ?? "" }
     /// True when the last attempt never got as far as a session.
@@ -273,6 +307,7 @@ final class AppModel: ObservableObject {
 
     /// Looks for every saved Mac, on this network and at the relay.
     func refreshPresence() {
+        guard !demo else { return }
         for host in hosts.all {
             let code = host.code
             Task { [weak self] in
@@ -283,6 +318,7 @@ final class AppModel: ObservableObject {
     }
 
     private func storeHosts() {
+        guard !demo else { return }
         try? KeyStore.saveData(hosts.data, service: Self.keychainService, account: Self.hostsAccount)
     }
 

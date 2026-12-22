@@ -260,7 +260,7 @@
 "Kodu tara" = "코드 스캔";
 "Nasıl çalışır" = "사용 방법";
 "Mac'te Remote Mac'i aç" = "Mac에서 Remote Mac 열기";
-"Menü çubuğundaki simgeden kodu göster." = "메뉴 막대의 아이콘에서 코드를 표시하세요.";
+"“Bu Mac'i paylaş” sekmesinde kod hazır." = "“이 Mac 공유” 탭에 코드가 있습니다.";
 "Bir kez; sonra tek dokunuş yeter." = "처음 한 번만요. 그다음부터는 한 번 탭하면 돼요.";
 "Mac'te onayla" = "Mac에서 승인";
 "Yeni cihazı ilk seferde sen içeri alırsın." = "새 기기는 처음에 내가 직접 허용해요.";
@@ -316,3 +316,5 @@
 "Kamera izni yok. Ayarlar → Remote Mac → Kamera'dan izin verin." = "카메라 권한이 없어요. 설정 → Remote Mac → 카메라에서 허용하세요.";
 "Kamera açılamadı." = "카메라를 열 수 없었어요.";
 "ya da" = "또는";
+"uzaktan" = "원격";
+"cebinde" = "주머니 속에";

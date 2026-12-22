@@ -33,9 +33,12 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Remote Mac
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        # Encryption comes only from the system (CryptoKit, TLS), which is exempt from export paperwork.
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
         CFBundleURLTypes:
           - CFBundleURLName: com.selametsamli.remotemac.pair
             CFBundleURLSchemes: [remotemac]

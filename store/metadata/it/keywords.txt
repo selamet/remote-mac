@@ -1,0 +1,1 @@
+accesso remoto,desktop remoto,condivisione schermo,vnc,rdp,trackpad,tastiera,sviluppatore
