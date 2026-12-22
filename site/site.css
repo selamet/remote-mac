@@ -302,10 +302,31 @@ footer .by { margin-left: auto; display: inline-flex; align-items: baseline; gap
 .doc ul { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
 .doc li strong { color: var(--ink); }
 
+/* ---------- Install ---------- */
+.install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.command { padding: 28px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.command > p { color: var(--muted); font-size: 17px; margin-bottom: 8px; }
+.command .line { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 10px 10px 18px; border-radius: 18px; background: var(--ink-soft); color: #cfd8cf; }
+.command code { flex: 1; min-width: 0; font: 500 14px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.command .line code::-webkit-scrollbar { display: none; }
+.command code s { color: var(--teal); text-decoration: none; margin-right: 0.6em; user-select: none; }
+.command button { flex: none; border: 0; border-radius: 12px; padding: 8px 14px; font: 700 14px var(--body); background: rgba(255, 255, 255, 0.92); color: var(--ink); cursor: pointer; transition: transform 0.2s; }
+.command button:hover { transform: translateY(-1px); }
+.command button.done { background: var(--status); }
+.command.run { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; background: rgba(244, 251, 207, 0.85); }
+.command.run .line { margin: 0; padding-right: 22px; }
+.command.run .line code { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.command.run .hint { color: var(--muted); font-size: 17px; }
+.command.run a { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.command.run a:hover { text-decoration: underline; }
+
 @media (max-width: 900px) {
   .hero, .safe { grid-template-columns: 1fr; }
   .why, .steps { grid-template-columns: 1fr; }
   .feature, .feature.wide { grid-column: span 12; }
+  .install { grid-template-columns: minmax(0, 1fr); }
+  .command.run { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .command.run .line { justify-self: start; }
   .top nav a:not(.keep) { display: none; }
   .shot, .shot.wide, .shot.tall { grid-column: 1 / -1; }
   .shot.tall img { max-width: 420px; margin: 0 auto; }

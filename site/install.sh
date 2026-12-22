@@ -7,8 +7,12 @@
 # Remote Mac's developer team, copies the app to /Applications (or ~/Applications) and links the command
 # onto the PATH. Asks for no password. Run it again to update.
 #
+# For zsh and bash it adds a marked block to ~/.zshrc or ~/.bash_profile that puts the command on the PATH and
+# turns on its tab completion; fish picks up ~/.config/fish/completions by itself.
+#
 # Overrides: REMOTE_MAC_APP_DIR (where the app goes), REMOTE_MAC_BIN_DIR (where the command is linked),
-# REMOTE_MAC_DMG (a disk image already on this Mac, checked the same way).
+# REMOTE_MAC_DMG (a disk image already on this Mac, checked the same way), REMOTE_MAC_NO_MODIFY_RC=1 (leave shell
+# startup files alone).
 
 # Everything is inside main, so a download cut short runs nothing.
 main() {
@@ -93,10 +97,38 @@ main() {
     mkdir -p "$bin_dir"
     ln -sf "$command" "$bin_dir/remote-mac"
     say "Linked $bin_dir/remote-mac"
-    case ":$PATH:" in
-      *":$bin_dir:"*) ;;
-      *) say "" ; say "$bin_dir is not on your PATH. Add it, for example:" ; say "  echo 'export PATH=\"$bin_dir:\$PATH\"' >> ~/.zprofile" ;;
+    completions="$target/Contents/Resources/completions"
+    marker="# Added by the Remote Mac installer"
+    shell_name="$(basename "${SHELL:-}")"
+    on_path=""
+    case ":$PATH:" in *":$bin_dir:"*) on_path="yes" ;; esac
+
+    if [ -d "$completions" ] && [ -d "$HOME/.config/fish" ]; then
+      mkdir -p "$HOME/.config/fish/completions"
+      cp "$completions/remote-mac.fish" "$HOME/.config/fish/completions/remote-mac.fish"
+    fi
+
+    case "$shell_name" in
+      zsh) rc="$HOME/.zshrc" ;;
+      bash) rc="$HOME/.bash_profile" ;;
+      *) rc="" ;;
     esac
+    if [ -n "$rc" ] && [ -z "${REMOTE_MAC_NO_MODIFY_RC:-}" ] && ! grep -qs "$marker" "$rc"; then
+      {
+        printf '\n%s\n' "$marker"
+        [ -n "$on_path" ] || printf 'export PATH="%s:$PATH"\n' "$bin_dir"
+        if [ "$shell_name" = "zsh" ]; then
+          printf 'fpath=("%s" $fpath)\nautoload -Uz compinit && compinit -i\n' "$completions"
+        else
+          printf 'command -v remote-mac >/dev/null && eval "$(remote-mac completion bash)"\n'
+        fi
+      } >> "$rc"
+      say "Added the command and its tab completion to $rc; open a new terminal to use them."
+    elif [ -z "$on_path" ]; then
+      say ""
+      say "$bin_dir is not on your PATH. Add it, for example:"
+      say "  echo 'export PATH=\"$bin_dir:\$PATH\"' >> ~/.zprofile"
+    fi
   else
     say "This release of the app has no remote-mac command yet."
   fi
@@ -106,7 +138,7 @@ main() {
   say ""
   say "Run remote-mac to share this Mac from a terminal, or open Remote Mac from Applications."
   say "The first time, macOS asks for Screen Recording and Accessibility in the app's window."
-  say "To uninstall: rm -rf \"$target\" and remove the remote-mac link."
+  say "To uninstall: rm -rf \"$target\", remove the remote-mac link and the block marked \"Added by the Remote Mac installer\"."
 }
 
 main "$@"

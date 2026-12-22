@@ -7,6 +7,40 @@
     }).catch(function () {});
   }
 
+  // Install commands copy with one click; the button says so for a moment. Without the clipboard API (or its
+  // permission) the older copy command does it from a hidden text field.
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () { return fallback(text); });
+    }
+    return fallback(text);
+  }
+  function fallback(text) {
+    return new Promise(function (resolve, reject) {
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (error) {}
+      document.body.removeChild(field);
+      done ? resolve() : reject();
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (button) {
+    var label = button.textContent;
+    button.addEventListener("click", function () {
+      copyText(button.getAttribute("data-copy")).then(function () {
+        button.textContent = button.getAttribute("data-copied");
+        button.classList.add("done");
+        setTimeout(function () { button.textContent = label; button.classList.remove("done"); }, 1600);
+      }).catch(function () {});
+    });
+  });
+
   // A language picked by hand is remembered; without one, the front page follows the browser once.
   var links = document.querySelectorAll(".lang a[hreflang]");
   var remembered = null;

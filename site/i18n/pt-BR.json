@@ -113,5 +113,16 @@
  "t112": "Para dúvidas:",
  "t113": "Última atualização: 22 de dezembro de 2026",
  "t114": "Privacidade — Remote Mac",
- "t115": "Quais dados o Remote Mac guarda e quais não guarda."
+ "t115": "Quais dados o Remote Mac guarda e quais não guarda.",
+ "t116": "Terminal",
+ "t117": "Instale em ⟦uma linha⟧",
+ "t118": "Homebrew ou um único comando instala o app e adiciona o remote-mac ao seu terminal. Digite remote-mac e compartilhe este Mac, até por SSH: o código de pareamento aparece no próprio terminal.",
+ "t119": "Com Homebrew",
+ "t120": "Atualiza com brew upgrade.",
+ "t121": "Sem Homebrew",
+ "t122": "Só instala um download autenticado pela Apple e com a nossa assinatura. Não pede senha.",
+ "t123": "Copiar",
+ "t124": "Copiado",
+ "t125": "Como o comando funciona",
+ "t126": "O código QR aparece no terminal; libere um dispositivo com uma única tecla."
 }

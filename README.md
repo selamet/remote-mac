@@ -39,15 +39,45 @@ that device can see and use the Mac from anywhere.
 
 ## Get it
 
-- **Mac:** download the signed and notarized disk image from [remotemac.selamet.dev](https://remotemac.selamet.dev).
-  The same app shares this Mac and connects to other Macs.
-- **Mac, from a terminal:** `brew install --cask selamet/tap/remote-mac`, or without Homebrew
-  `curl -fsSL https://remotemac.selamet.dev/install.sh | sh`. Then `remote-mac` shares the Mac from the terminal, over
-  SSH too. See [docs/cli.md](docs/cli.md).
-- **iPhone and iPad:** on the App Store (in review).
-- **From source:** see [docs/building.md](docs/building.md).
-
 Requires macOS 26 and iOS / iPadOS 26.
+
+### Mac
+
+Download the signed and notarized disk image from **[remotemac.selamet.dev](https://remotemac.selamet.dev)**.
+One app does both jobs: it shares this Mac and connects to other Macs.
+
+### Mac, from a terminal
+
+With Homebrew:
+
+```bash
+brew install --cask selamet/tap/remote-mac
+```
+
+Without Homebrew:
+
+```bash
+curl -fsSL https://remotemac.selamet.dev/install.sh | sh
+```
+
+The script installs only an image that Apple notarized and that carries the project's signature, and it asks for no
+password. Then share the Mac straight from the terminal, over SSH too:
+
+```bash
+remote-mac
+```
+
+The pairing QR code shows up in the terminal, and you answer devices that ask to connect with a single key. Tab
+completes commands and device names in zsh, bash and fish. See
+[docs/cli.md](docs/cli.md).
+
+### iPhone and iPad
+
+On the App Store (in review).
+
+### From source
+
+See [docs/building.md](docs/building.md).
 
 ## Repository
 

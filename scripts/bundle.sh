@@ -27,6 +27,11 @@ bundle() {
   cp -R Localization/*.lproj "$app/Contents/Resources/"
   # The remote-mac command lives next to the app's own executable; Homebrew links it onto the PATH.
   cp "$BIN/remote-mac" "$app/Contents/MacOS/remote-mac"
+  # Tab completion for its shells, written by the command itself; Homebrew and install.sh put them in place.
+  mkdir -p "$app/Contents/Resources/completions"
+  "$BIN/remote-mac" completion zsh > "$app/Contents/Resources/completions/_remote-mac"
+  "$BIN/remote-mac" completion bash > "$app/Contents/Resources/completions/remote-mac.bash"
+  "$BIN/remote-mac" completion fish > "$app/Contents/Resources/completions/remote-mac.fish"
   codesign --force --options runtime --timestamp=none --identifier com.selametsamli.remotemac.cli --sign "$SIGN_IDENTITY" "$app/Contents/MacOS/remote-mac"
   # Sign in with Apple needs a profile that grants it. With one in signing/ (scripts/fetch-signing-profiles.sh gets them) the app
   # is signed with that capability; without one it is signed as before and does not offer the button.

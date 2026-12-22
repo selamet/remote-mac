@@ -67,6 +67,14 @@ case .version:
     let version = (try? ControlClient()).flatMap { try? $0.send(ControlRequest(.status)).status.version }
     print("remote-mac " + (version.map { "(Remote Mac \($0))" } ?? "(Remote Mac not running)"))
 
+case .completion(let shell):
+    print(Completions.script(for: shell), terminator: "")
+
+case .complete(let topic):
+    // Quiet when the app is not running: the shell then simply offers nothing.
+    guard let client = try? ControlClient(), let reply = try? client.send(ControlRequest(.status)) else { exit(Exit.ok) }
+    Completions.candidates(topic, from: reply.status).forEach { print($0) }
+
 case .open:
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")

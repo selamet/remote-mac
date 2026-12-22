@@ -14,6 +14,10 @@ public enum CLIAction: Equatable, Sendable {
     case open
     case help
     case version
+    /// Print the tab completion script for a shell.
+    case completion(Shell)
+    /// For the completion scripts: list devices from the running app, one per line.
+    case complete(CompletionTopic)
 }
 
 public struct CLIInvocation: Equatable, Sendable {
@@ -54,6 +58,7 @@ public enum CLIParser {
       link                Print the pairing link
       qr                  Print the pairing QR code
       open                Open the Remote Mac window
+      completion <shell>  Print tab completion for zsh, bash or fish
 
     Options:
       --json              Print the app's answer as JSON (status, devices and the commands that change something)
@@ -93,6 +98,16 @@ public enum CLIParser {
         case "link": action = try noArgument(.link)
         case "qr": action = try noArgument(.qr)
         case "open": action = try noArgument(.open)
+        case "completion":
+            guard rest.count == 1, let shell = Shell(rawValue: rest[0]) else {
+                throw CLIUsageError("completion needs a shell: zsh, bash or fish")
+            }
+            action = .completion(shell)
+        case "__complete":
+            guard rest.count == 1, let topic = CompletionTopic(rawValue: rest[0]) else {
+                throw CLIUsageError("__complete needs devices or pending")
+            }
+            action = .complete(topic)
         case "allow", "deny":
             guard rest.count <= 1 else { throw CLIUsageError("\(command) takes at most one id") }
             action = .request(ControlRequest(command == "allow" ? .allow : .deny, argument: rest.first))

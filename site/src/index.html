@@ -27,7 +27,7 @@
 <div class="wrap">
 <header class="top">
   <a class="brand" href="{{base}}"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="11" y="27" width="78" height="46" rx="23" fill="none" stroke="#399E8E" stroke-width="13" stroke-dasharray="2.3 3.1"/><rect x="37" y="43" width="26" height="14" rx="7" fill="#111"/></svg><span>Remote Mac</span></a>
-  <nav><a href="#nasil">{{t001}}</a><a href="#ozellikler">{{t002}}</a><a href="#guvenlik">{{t003}}</a><a class="keep" href="{{base}}privacy.html">{{t004}}</a></nav>
+  <nav><a href="#nasil">{{t001}}</a><a href="#ozellikler">{{t002}}</a><a href="#guvenlik">{{t003}}</a><a href="#kurulum">{{t116}}</a><a class="keep" href="{{base}}privacy.html">{{t004}}</a></nav>
   {{languages}}
 </header>
 <main>
@@ -102,6 +102,27 @@
     <div class="card feature"><h3>{{t062}}</h3><p>{{t063}}</p></div>
     <div class="card feature wide"><h3>{{t064}}</h3><p>{{t065}}</p></div>
     <div class="card feature wide"><h3>{{t066}}</h3><p>{{t067}}</p></div>
+  </div>
+</section>
+
+<section id="kurulum">
+  <div class="head"><span class="eyebrow">{{t116}}</span><h2>{{t117}}</h2><p class="lede">{{t118}}</p></div>
+  <div class="install">
+    <div class="card command">
+      <h3>{{t119}}</h3>
+      <p>{{t120}}</p>
+      <div class="line"><code><s>$</s> brew install --cask selamet/tap/remote-mac</code><button type="button" data-copy="brew install --cask selamet/tap/remote-mac" data-copied="{{t124}}">{{t123}}</button></div>
+    </div>
+    <div class="card command">
+      <h3>{{t121}}</h3>
+      <p>{{t122}}</p>
+      <div class="line"><code><s>$</s> curl -fsSL https://remotemac.selamet.dev/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://remotemac.selamet.dev/install.sh | sh" data-copied="{{t124}}">{{t123}}</button></div>
+    </div>
+    <div class="card command run">
+      <div class="line"><code><s>$</s> remote-mac</code></div>
+      <p class="hint">{{t126}}</p>
+      <a href="https://github.com/selamet/remote-mac/blob/main/docs/cli.md">{{t125}} <span aria-hidden="true">&rarr;</span></a>
+    </div>
   </div>
 </section>
 

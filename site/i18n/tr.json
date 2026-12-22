@@ -113,5 +113,16 @@
  "t112": "Soruların için:",
  "t113": "Son güncelleme: 22 Aralık 2026",
  "t114": "Gizlilik — Remote Mac",
- "t115": "Remote Mac hangi veriyi saklar, hangisini saklamaz."
+ "t115": "Remote Mac hangi veriyi saklar, hangisini saklamaz.",
+ "t116": "Terminal",
+ "t117": "Tek satırla ⟦kur⟧",
+ "t118": "Homebrew ya da tek bir komut uygulamayı kurar ve terminale remote-mac komutunu ekler. remote-mac yaz, bu Mac'i SSH üzerinden bile paylaş: eşleşme kodu doğrudan terminalde çıkar.",
+ "t119": "Homebrew ile",
+ "t120": "brew upgrade ile güncellenir.",
+ "t121": "Homebrew olmadan",
+ "t122": "Yalnızca Apple'ın onayladığı ve bizim imzamızı taşıyan dosyayı kurar. Şifre sormaz.",
+ "t123": "Kopyala",
+ "t124": "Kopyalandı",
+ "t125": "Komut nasıl çalışır",
+ "t126": "QR kodu terminalde çıkar, bağlanmak isteyen cihaza tek tuşla izin verirsin."
 }

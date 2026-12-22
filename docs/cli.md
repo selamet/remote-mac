@@ -26,6 +26,9 @@ The script downloads the disk image and installs it only if Apple notarized it a
 writable. It asks for no password. Running it again updates the app. You can read
 [the script](../site/install.sh) before you run it.
 
+For zsh and bash the script also adds a marked block to `~/.zshrc` or `~/.bash_profile`. The block puts the command on
+the PATH and turns on tab completion. Set `REMOTE_MAC_NO_MODIFY_RC=1` to leave those files alone.
+
 Either way the command lives inside the app at `Remote Mac.app/Contents/MacOS/remote-mac`.
 
 ## Use
@@ -74,6 +77,22 @@ remote-mac open                  # the app's window
 | 1 | The app refused, for example because no device was waiting |
 | 2 | Wrong usage |
 | 3 | The app is not running or not installed |
+
+## Tab completion
+
+Press Tab after `remote-mac` to see every command with what it does. After `forget`, Tab offers the names of your
+trusted devices. After `allow` or `deny`, it offers the devices waiting for an answer. The names come from the running
+app, so the list is always current.
+
+Homebrew and the install script set this up. Otherwise load it yourself:
+
+```bash
+eval "$(remote-mac completion zsh)"      # in ~/.zshrc, after compinit
+eval "$(remote-mac completion bash)"     # in ~/.bash_profile
+remote-mac completion fish | source      # in ~/.config/fish/config.fish
+```
+
+The same files are in the app at `Remote Mac.app/Contents/Resources/completions`.
 
 ## What it can't do
 
