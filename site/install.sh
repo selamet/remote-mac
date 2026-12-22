@@ -124,7 +124,7 @@ main() {
         fi
       } >> "$rc"
       say "Added the command and its tab completion to $rc; open a new terminal to use them."
-    elif [ -z "$on_path" ]; then
+    elif [ -z "$on_path" ] && ! grep -qs "$marker" "${rc:-/nonexistent}"; then
       say ""
       say "$bin_dir is not on your PATH. Add it, for example:"
       say "  echo 'export PATH=\"$bin_dir:\$PATH\"' >> ~/.zprofile"
