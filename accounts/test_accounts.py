@@ -18,9 +18,11 @@ class Outbox:
 
     def __init__(self):
         self.sent = []
+        self.languages = []
 
-    def send_code(self, email, code):
+    def send_code(self, email, code, language="en"):
         self.sent.append((email, code))
+        self.languages.append(language)
 
     def code(self, email):
         return [c for e, c in self.sent if e == email.strip().lower()][-1]
@@ -210,7 +212,7 @@ class AppleTests(unittest.TestCase):
 
 class MailTests(unittest.TestCase):
     def test_the_mail_carries_the_code_as_text_and_in_the_apps_look(self):
-        message = accounts.code_message("Remote Mac <remotemac@selamet.dev>", "a@example.com", "048213")
+        message = accounts.code_message("Remote Mac <remotemac@selamet.dev>", "a@example.com", "048213", "tr")
         self.assertEqual(message["from"], "Remote Mac <remotemac@selamet.dev>")
         self.assertEqual(message["to"], ["a@example.com"])
         self.assertIn("048213", message["subject"])
@@ -239,9 +241,54 @@ class MailTests(unittest.TestCase):
         self.assertIn(f'<body style="margin:0;padding:0;background-color:{last};">', html)
 
     def test_the_mail_has_no_emoji(self):
-        message = accounts.code_message("x@selamet.dev", "a@example.com", "123456")
-        for text in (message["subject"], message["text"], message["html"]):
-            self.assertFalse(any(ord(c) >= 0x1F000 or 0x2600 <= ord(c) <= 0x27BF for c in text))
+        for language in accounts.MAIL_LANGUAGES:
+            message = accounts.code_message("x@selamet.dev", "a@example.com", "123456", language)
+            for text in (message["subject"], message["text"], message["html"]):
+                self.assertFalse(any(ord(c) >= 0x1F000 or 0x2600 <= ord(c) <= 0x27BF for c in text), language)
+
+    def test_the_mail_is_written_in_each_of_the_apps_languages(self):
+        self.assertEqual(
+            set(accounts.MAIL_LANGUAGES),
+            {"en", "tr", "de", "es", "fr", "it", "pt-BR", "ru", "ja", "ko", "zh-Hans"},
+        )
+        turkish = accounts.code_message("x@selamet.dev", "a@example.com", "048213", "tr")
+        for language in accounts.MAIL_LANGUAGES:
+            message = accounts.code_message("x@selamet.dev", "a@example.com", "048213", language)
+            for part in ("subject", "text", "html"):
+                self.assertIn("048213", message[part], language)
+            self.assertIn(f'<html lang="{language}">', message["html"])
+            self.assertIn("10", message["text"], language)
+            self.assertNotIn("{", message["subject"] + message["text"], language)
+            if language != "tr":
+                self.assertNotEqual(message["subject"], turkish["subject"], language)
+                self.assertNotIn("giriş", message["html"], language)
+
+    def test_a_language_nobody_offers_gets_the_english_mail(self):
+        english = accounts.code_message("x@selamet.dev", "a@example.com", "123456", "en")
+        self.assertEqual(accounts.code_message("x@selamet.dev", "a@example.com", "123456", "xx"), english)
+
+    def test_the_mail_language_is_the_one_picked_in_the_app_first(self):
+        self.assertEqual(accounts.mail_language("de", "fr-FR,fr;q=0.9"), "de")
+        self.assertEqual(accounts.mail_language("zh-Hans", None), "zh-Hans")
+        self.assertEqual(accounts.mail_language("PT-br", None), "pt-BR")
+
+    def test_without_a_pick_the_mail_follows_the_devices_languages(self):
+        self.assertEqual(accounts.mail_language(None, "fr-FR,fr;q=0.9,en;q=0.8"), "fr")
+        self.assertEqual(accounts.mail_language(None, "en;q=0.5, ja-JP;q=0.9"), "ja")
+        self.assertEqual(accounts.mail_language(None, "tr-TR"), "tr")
+        self.assertEqual(accounts.mail_language(None, "pt-PT"), "pt-BR")
+        self.assertEqual(accounts.mail_language(None, "zh-Hans-CN"), "zh-Hans")
+        self.assertEqual(accounts.mail_language(None, "zh-CN"), "zh-Hans")
+        self.assertEqual(accounts.mail_language("xx", "ko-KR"), "ko")
+
+    def test_traditional_chinese_is_not_mistaken_for_simplified(self):
+        self.assertEqual(accounts.mail_language(None, "zh-Hant-TW,zh-TW;q=0.9"), "en")
+        self.assertEqual(accounts.mail_language(None, "zh-TW,ja;q=0.5"), "ja")
+
+    def test_nothing_usable_means_english(self):
+        for header in (None, "", "*", "xx-YY", ";;;q=,", "de;q=0", 7):
+            self.assertEqual(accounts.mail_language(None, header), "en", header)
+        self.assertEqual(accounts.mail_language(12, None), "en")
 
 
 class AccountTests(unittest.TestCase):
@@ -260,9 +307,11 @@ class AccountTests(unittest.TestCase):
         self.service.close()
         self.dir.cleanup()
 
-    def call(self, method, path, body=None, token=None, raw=None, address=None):
+    def call(self, method, path, body=None, token=None, raw=None, address=None, language=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         headers = {}
+        if language:
+            headers["Accept-Language"] = language
         if token:
             headers["Authorization"] = "Bearer " + token
         if address:
@@ -383,8 +432,18 @@ class AccountTests(unittest.TestCase):
             status, body = self.call("POST", "/v1/auth/verify", {"email": email, "code": self.outbox.code(email), "device": bad})
             self.assertEqual((status, body["error"]), (400, "bad_device"), bad)
 
+    def test_the_code_is_mailed_in_the_language_the_app_asked_for(self):
+        self.call("POST", "/v1/auth/start", {"email": "a@example.com", "language": "ja"})
+        self.assertEqual(self.outbox.languages[-1], "ja")
+
+    def test_the_code_mail_follows_the_request_languages_without_a_pick(self):
+        self.call("POST", "/v1/auth/start", {"email": "b@example.com"}, language="de-DE,de;q=0.9")
+        self.assertEqual(self.outbox.languages[-1], "de")
+        self.call("POST", "/v1/auth/start", {"email": "c@example.com"})
+        self.assertEqual(self.outbox.languages[-1], "en")
+
     def test_a_code_that_could_not_be_mailed_is_not_held_against_the_person(self):
-        def fail(email, code):
+        def fail(email, code, language):
             raise OSError("mail service said no")
 
         self.outbox.send_code = fail

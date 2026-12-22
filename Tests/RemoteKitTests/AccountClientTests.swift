@@ -38,6 +38,13 @@ private final class Service: @unchecked Sendable {
     #expect(request.url?.absoluteString == "https://accounts.test/v1/auth/start")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     #expect(try service.sentBody()["email"] as? String == "selamet@example.com")
+    #expect(try service.sentBody()["language"] == nil)
+}
+
+@Test func theCodeMailIsAskedForInTheAppsLanguage() async throws {
+    let service = Service(200, "{}")
+    try await service.client.start(email: "selamet@example.com", language: "ja")
+    #expect(try service.sentBody()["language"] as? String == "ja")
 }
 
 @Test func theCodeIsTradedForACredential() async throws {

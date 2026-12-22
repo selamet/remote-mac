@@ -149,9 +149,11 @@ public struct AccountClient: Sendable {
         self.send = send
     }
 
-    /// Mails a sign-in code to the address.
-    public func start(email: String) async throws {
-        _ = try await call("POST", "/v1/auth/start", body: ["email": email])
+    /// Mails a sign-in code to the address, written in `language` when one is given.
+    public func start(email: String, language: String? = nil) async throws {
+        var body: [String: Any] = ["email": email]
+        if let language { body["language"] = language }
+        _ = try await call("POST", "/v1/auth/start", body: body)
     }
 
     public func verify(email: String, code: String, deviceName: String, kind: DeviceKind, key: Data) async throws -> AccountCredential {

@@ -4,8 +4,9 @@ An account is an email address and the devices signed in to it. The service only
 introduces devices to each other: it never holds a key that opens a session, and
 a Mac still asks its owner before letting a new device in.
 
-Signing in: POST /v1/auth/start {email} mails a six-digit code; POST /v1/auth/verify
-{email, code, device} trades it for a token. Every other call carries the token as
+Signing in: POST /v1/auth/start {email, language?} mails a six-digit code, in the
+language picked in the app, else the request's Accept-Language, else English;
+POST /v1/auth/verify {email, code, device} trades it for a token. Every other call carries the token as
 "Authorization: Bearer <token>". One token belongs to one device; signing out takes
 the device off the account.
 
@@ -25,6 +26,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import html
 import json
 import os
 import re
@@ -92,20 +94,20 @@ class Refusal(Exception):
 class LogMailer:
     """Writes the code to the log instead of mailing it. For development only."""
 
-    def send_code(self, email, code):
-        print(f"code for {email}: {code}", flush=True)
+    def send_code(self, email, code, language="en"):
+        print(f"code for {email} ({language}): {code}", flush=True)
 
 
 MAIL_HTML = """<!DOCTYPE html>
-<html lang="tr">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<title>Remote Mac giriş kodun</title>
+<title>{html_title}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#FDDDD7;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Giriş kodun: {code}. 10 dakika geçerli.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{preheader}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4FBCF;background-image:linear-gradient(160deg,#C7E5BB 0%,#F4FBCF 45%,#FBF3EC 75%,#FDDDD7 100%);">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;">
@@ -120,17 +122,17 @@ MAIL_HTML = """<!DOCTYPE html>
 </tr></table>
 </td></tr>
 <tr><td style="background-color:#FFFFFF;border-radius:32px;padding:36px 30px 32px 30px;box-shadow:0 18px 40px rgba(17,17,17,0.08);" align="center">
-<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#565B50;">Giriş kodu</div>
-<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;line-height:34px;letter-spacing:-0.8px;color:#111111;padding:10px 0 22px 0;"><span style="font-weight:300;">Hesabına </span><span style="font-weight:700;">giriş yap</span></div>
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#565B50;">{eyebrow}</div>
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;line-height:34px;letter-spacing:-0.8px;color:#111111;padding:10px 0 22px 0;"><span style="font-weight:300;">{title_light}</span><span style="font-weight:700;">{title_bold}</span></div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="background-color:#F3F4EE;border-radius:22px;padding:16px 26px;font-family:'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:34px;line-height:40px;font-weight:600;letter-spacing:8px;color:#111111;">{code}</td>
 </tr></table>
-<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#565B50;padding:22px 6px 0 6px;">Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.</div>
+<div style="font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#565B50;padding:22px 6px 0 6px;">{body}</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;"><tr>
-<td style="background-color:#F7FA9E;border-radius:16px;padding:8px 14px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:17px;font-weight:600;color:#111111;">Kodu kimseyle paylaşma; biz de sormayız.</td>
+<td style="background-color:#F7FA9E;border-radius:16px;padding:8px 14px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:17px;font-weight:600;color:#111111;">{warning}</td>
 </tr></table>
 </td></tr>
-<tr><td align="center" style="padding:22px 24px 0 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#565B50;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.</td></tr>
+<tr><td align="center" style="padding:22px 24px 0 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#565B50;">{ignore}</td></tr>
 <tr><td align="center" style="padding:20px 24px 8px 24px;font-family:Urbanist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:22px;color:#565B50;">by&nbsp;<a href="https://selamet.dev" title="selamet.dev" style="text-decoration:none;font-family:'New York',Georgia,'Times New Roman',serif;font-size:18px;color:#111111;"><span style="font-weight:300;color:#B4B4B4;">/</span><span>s</span><span style="font-weight:300;color:#399E8E;">.{9}</span><span>v</span><span style="font-weight:300;color:#B4B4B4;">/</span></a></td></tr>
 </table>
 </td></tr>
@@ -140,21 +142,197 @@ MAIL_HTML = """<!DOCTYPE html>
 """
 
 
-def code_message(sender, email, code):
+# The sign-in mail in every language the apps speak. Each line is plain text; the markup escapes it.
+MAIL_TEXTS = {
+    "en": {
+        "subject": "Your Remote Mac sign-in code: {code}",
+        "html_title": "Your Remote Mac sign-in code",
+        "preheader": "Your sign-in code: {code}. Valid for 10 minutes.",
+        "eyebrow": "Sign-in code",
+        "title_light": "Sign in to ",
+        "title_bold": "your account",
+        "body": "Enter this code on the Remote Mac sign-in screen. It is valid for 10 minutes and works once.",
+        "warning": "Don't share this code with anyone; we will never ask for it.",
+        "ignore": "If you didn't ask for this, you can ignore this email; no one can get into your account without the code.",
+    },
+    "tr": {
+        "subject": "Remote Mac giriş kodun: {code}",
+        "html_title": "Remote Mac giriş kodun",
+        "preheader": "Giriş kodun: {code}. 10 dakika geçerli.",
+        "eyebrow": "Giriş kodu",
+        "title_light": "Hesabına ",
+        "title_bold": "giriş yap",
+        "body": "Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.",
+        "warning": "Kodu kimseyle paylaşma; biz de sormayız.",
+        "ignore": "Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.",
+    },
+    "de": {
+        "subject": "Dein Anmeldecode für Remote Mac: {code}",
+        "html_title": "Dein Anmeldecode für Remote Mac",
+        "preheader": "Dein Anmeldecode: {code}. 10 Minuten gültig.",
+        "eyebrow": "Anmeldecode",
+        "title_light": "Bei deinem Konto ",
+        "title_bold": "anmelden",
+        "body": "Gib diesen Code im Anmeldebildschirm von Remote Mac ein. Er ist 10 Minuten gültig und nur einmal verwendbar.",
+        "warning": "Teile den Code mit niemandem; wir fragen nie danach.",
+        "ignore": "Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren; ohne den Code kommt niemand in dein Konto.",
+    },
+    "es": {
+        "subject": "Tu código de acceso a Remote Mac: {code}",
+        "html_title": "Tu código de acceso a Remote Mac",
+        "preheader": "Tu código de acceso: {code}. Válido durante 10 minutos.",
+        "eyebrow": "Código de acceso",
+        "title_light": "Inicia sesión ",
+        "title_bold": "en tu cuenta",
+        "body": "Introduce este código en la pantalla de inicio de sesión de Remote Mac. Es válido durante 10 minutos y solo se puede usar una vez.",
+        "warning": "No compartas este código con nadie; nunca te lo pediremos.",
+        "ignore": "Si no lo has solicitado, puedes ignorar este correo; nadie puede entrar en tu cuenta sin el código.",
+    },
+    "fr": {
+        "subject": "Ton code de connexion Remote Mac\u00a0: {code}",
+        "html_title": "Ton code de connexion Remote Mac",
+        "preheader": "Ton code de connexion\u00a0: {code}. Valable 10 minutes.",
+        "eyebrow": "Code de connexion",
+        "title_light": "Connecte-toi ",
+        "title_bold": "à ton compte",
+        "body": "Saisis ce code sur l’écran de connexion de Remote Mac. Il est valable 10 minutes et ne sert qu’une fois.",
+        "warning": "Ne partage ce code avec personne\u00a0; nous ne te le demanderons jamais.",
+        "ignore": "Si tu n’as rien demandé, ignore cet e-mail\u00a0; personne ne peut accéder à ton compte sans le code.",
+    },
+    "it": {
+        "subject": "Il tuo codice di accesso a Remote Mac: {code}",
+        "html_title": "Il tuo codice di accesso a Remote Mac",
+        "preheader": "Il tuo codice di accesso: {code}. Valido per 10 minuti.",
+        "eyebrow": "Codice di accesso",
+        "title_light": "Accedi ",
+        "title_bold": "al tuo account",
+        "body": "Inserisci questo codice nella schermata di accesso di Remote Mac. È valido per 10 minuti e si può usare una sola volta.",
+        "warning": "Non condividere il codice con nessuno; non te lo chiederemo mai.",
+        "ignore": "Se non l'hai richiesto tu, puoi ignorare questa email; senza il codice nessuno può entrare nel tuo account.",
+    },
+    "pt-BR": {
+        "subject": "Seu código de acesso ao Remote Mac: {code}",
+        "html_title": "Seu código de acesso ao Remote Mac",
+        "preheader": "Seu código de acesso: {code}. Válido por 10 minutos.",
+        "eyebrow": "Código de acesso",
+        "title_light": "Entre ",
+        "title_bold": "na sua conta",
+        "body": "Digite este código na tela de entrada do Remote Mac. Ele vale por 10 minutos e só pode ser usado uma vez.",
+        "warning": "Não compartilhe este código com ninguém; nós nunca vamos pedi-lo.",
+        "ignore": "Se não foi você que pediu, ignore este e-mail; ninguém entra na sua conta sem o código.",
+    },
+    "ru": {
+        "subject": "Твой код для входа в Remote Mac: {code}",
+        "html_title": "Твой код для входа в Remote Mac",
+        "preheader": "Код для входа: {code}. Действует 10 минут.",
+        "eyebrow": "Код для входа",
+        "title_light": "Войди ",
+        "title_bold": "в учётную запись",
+        "body": "Введи этот код на экране входа в Remote Mac. Он действует 10 минут и подходит только один раз.",
+        "warning": "Никому не сообщай этот код; мы никогда его не спрашиваем.",
+        "ignore": "Если ты не запрашивал код, просто не обращай внимания на это письмо: без кода никто не войдёт в твою учётную запись.",
+    },
+    "ja": {
+        "subject": "Remote Mac のサインインコード: {code}",
+        "html_title": "Remote Mac のサインインコード",
+        "preheader": "サインインコード: {code}（有効期限 10 分）",
+        "eyebrow": "サインインコード",
+        "title_light": "アカウントに",
+        "title_bold": "サインイン",
+        "body": "Remote Mac のサインイン画面にこのコードを入力してください。有効期限は 10 分で、1 回だけ使えます。",
+        "warning": "このコードは誰にも教えないでください。こちらから尋ねることはありません。",
+        "ignore": "心当たりがない場合は、このメールを無視してください。コードがなければ誰もアカウントにサインインできません。",
+    },
+    "ko": {
+        "subject": "Remote Mac 로그인 코드: {code}",
+        "html_title": "Remote Mac 로그인 코드",
+        "preheader": "로그인 코드: {code}. 10분 동안 유효해요.",
+        "eyebrow": "로그인 코드",
+        "title_light": "계정에 ",
+        "title_bold": "로그인",
+        "body": "Remote Mac 로그인 화면에 이 코드를 입력하세요. 코드는 10분 동안 유효하고 한 번만 쓸 수 있어요.",
+        "warning": "이 코드는 누구에게도 알려 주지 마세요. 저희는 코드를 절대 묻지 않아요.",
+        "ignore": "직접 요청하지 않았다면 이 이메일은 무시해도 돼요. 코드 없이는 누구도 계정에 들어갈 수 없어요.",
+    },
+    "zh-Hans": {
+        "subject": "你的 Remote Mac 登录验证码：{code}",
+        "html_title": "你的 Remote Mac 登录验证码",
+        "preheader": "登录验证码：{code}，10 分钟内有效。",
+        "eyebrow": "登录验证码",
+        "title_light": "登录",
+        "title_bold": "你的账户",
+        "body": "请在 Remote Mac 的登录界面输入此验证码。验证码 10 分钟内有效，仅可使用一次。",
+        "warning": "请勿将验证码告诉任何人，我们绝不会向你索要。",
+        "ignore": "如果这不是你本人的操作，可以忽略此邮件；没有验证码，任何人都无法登录你的账户。",
+    },
+}
+MAIL_LANGUAGES = tuple(MAIL_TEXTS)
+
+
+def _offered(tag):
+    """The mail language a language tag such as de-DE or zh-Hans-CN asks for, or None."""
+    if not isinstance(tag, str):
+        return None
+    parts = tag.strip().replace("_", "-").lower().split("-")
+    if not parts or not parts[0]:
+        return None
+    if parts[0] == "zh":
+        # Only simplified script is written; Taiwan, Hong Kong and Macau read traditional.
+        rest = set(parts[1:])
+        if "hant" in rest or rest & {"tw", "hk", "mo"}:
+            return None
+        return "zh-Hans"
+    if parts[0] == "pt":
+        return "pt-BR"
+    return parts[0] if parts[0] in MAIL_TEXTS else None
+
+
+def mail_language(chosen, accept_language):
+    """The language the sign-in mail goes out in: the one picked in the app, else the best the
+    request's Accept-Language offers, else English."""
+    picked = _offered(chosen)
+    if picked:
+        return picked
+    if isinstance(accept_language, str):
+        ranked = []
+        for position, item in enumerate(accept_language.split(",")[:20]):
+            tag, _, params = item.partition(";")
+            quality = 1.0
+            params = params.strip()
+            if params.startswith("q="):
+                try:
+                    quality = float(params[2:])
+                except ValueError:
+                    continue
+            if quality > 0:
+                ranked.append((-quality, position, tag))
+        for _, _, tag in sorted(ranked):
+            offered = _offered(tag)
+            if offered:
+                return offered
+    return "en"
+
+
+def code_message(sender, email, code, language="en"):
     """The sign-in mail: plain text for every program, and the same in the app's look for those that show it."""
+    texts = MAIL_TEXTS.get(language) or MAIL_TEXTS["en"]
+    language = language if language in MAIL_TEXTS else "en"
+    page = MAIL_HTML.replace("{lang}", language)
+    for name, value in texts.items():
+        if name != "subject":
+            page = page.replace("{" + name + "}", html.escape(value, quote=False))
     return {
         "from": sender,
         "to": [email],
-        "subject": f"Remote Mac giriş kodun: {code}",
+        "subject": texts["subject"].replace("{code}", code),
         "text": (
-            f"Remote Mac giriş kodun: {code}\n\n"
-            "Bu kodu Remote Mac'teki giriş ekranına yaz. Kod 10 dakika geçerli ve bir kez kullanılır.\n"
-            "Kodu kimseyle paylaşma; biz de sormayız.\n\n"
-            "Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod olmadan kimse hesabına giremez.\n\n"
+            f"{texts['subject'].replace('{code}', code)}\n\n"
+            f"{texts['body']}\n{texts['warning']}\n\n"
+            f"{texts['ignore']}\n\n"
             "selamet.dev"
         ),
         # The code is six digits made here, so nothing from outside ends up in the markup.
-        "html": MAIL_HTML.replace("{code}", code),
+        "html": page.replace("{code}", code),
     }
 
 
@@ -162,10 +340,10 @@ class ResendMailer:
     def __init__(self, api_key, sender):
         self.api_key, self.sender = api_key, sender
 
-    def send_code(self, email, code):
+    def send_code(self, email, code, language="en"):
         request = urllib.request.Request(
             "https://api.resend.com/emails",
-            data=json.dumps(code_message(self.sender, email, code)).encode(),
+            data=json.dumps(code_message(self.sender, email, code, language)).encode(),
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
@@ -316,7 +494,7 @@ class Accounts:
 
     # Signing in
 
-    def start(self, email, address):
+    def start(self, email, address, language="en"):
         email = self._email(email)
         now = self.clock()
         with self.lock:
@@ -335,7 +513,7 @@ class Accounts:
                 self.asked = {who: times for who, times in self.asked.items() if now - times[-1] < 3600}
             self.asked[address] = recent + [now]
         try:
-            self.mailer.send_code(email, code)
+            self.mailer.send_code(email, code, language)
         except Exception as error:
             # Nothing reached the person, so the minute's wait and the code itself are taken back.
             print(f"error: mail to {email} failed: {error}", flush=True)
@@ -688,7 +866,9 @@ class Handler(BaseHTTPRequestHandler):
         if (method, path) == ("GET", "/health"):
             return {"ok": True}
         if (method, path) == ("POST", "/v1/auth/start"):
-            return service.start(self._body().get("email"), self._address())
+            body = self._body()
+            language = mail_language(body.get("language"), self.headers.get("Accept-Language"))
+            return service.start(body.get("email"), self._address(), language)
         if (method, path) == ("POST", "/v1/auth/verify"):
             body = self._body()
             return service.verify(body.get("email"), body.get("code"), body.get("device"))

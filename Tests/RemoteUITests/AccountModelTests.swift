@@ -8,9 +8,14 @@ private final class Service: @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String: (Int, String)] = [:]
     private var asked: [String] = []
+    private var bodies: [String: Data] = [:]
     private var down = false
 
     var paths: [String] { lock.withLock { asked } }
+
+    func body(_ path: String) -> [String: Any]? {
+        lock.withLock { bodies[path] }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
 
     func answer(_ path: String, _ status: Int = 200, _ body: String = "{}") {
         lock.withLock { answers[path] = (status, body) }
@@ -23,6 +28,7 @@ private final class Service: @unchecked Sendable {
             let path = "\(request.httpMethod ?? "") \(request.url!.path)"
             let (isDown, answer) = self.lock.withLock {
                 self.asked.append(path)
+                if let body = request.httpBody { self.bodies[path] = body }
                 return (self.down, self.answers[path] ?? (200, "{}"))
             }
             if isDown { throw URLError(.notConnectedToInternet) }
@@ -79,6 +85,12 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     #expect(account.stage == .awaitingCode(email: "selamet@example.com"))
     #expect(account.message == nil)
     #expect(service.paths == ["POST /v1/auth/start"])
+}
+
+@MainActor @Test func theCodeMailIsAskedForInTheLanguageInUse() async {
+    let service = Service()
+    await model(service).requestCode(email: "selamet@example.com")
+    #expect(service.body("POST /v1/auth/start")?["language"] as? String == L10n.current.language)
 }
 
 @MainActor @Test func theRightCodeSignsInAndIsKept() async {

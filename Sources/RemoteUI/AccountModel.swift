@@ -78,7 +78,7 @@ public final class AccountModel: ObservableObject {
             return
         }
         await attempt {
-            try await self.client.start(email: email)
+            try await self.client.start(email: email, language: L10n.current.language)
             self.stage = .awaitingCode(email: email)
         }
     }
