@@ -15,6 +15,9 @@ LANGUAGES = [("en", "English"), ("tr", "Türkçe"), ("de", "Deutsch"), ("es", "E
              ("it", "Italiano"), ("pt-BR", "Português (Brasil)"), ("ru", "Русский"), ("ja", "日本語"),
              ("ko", "한국어"), ("zh-Hans", "简体中文")]
 PAGES = ["index.html", "privacy.html"]
+# The locale link previews expect for each language.
+LOCALES = {"en": "en_US", "tr": "tr_TR", "de": "de_DE", "es": "es_ES", "fr": "fr_FR", "it": "it_IT",
+           "pt-BR": "pt_BR", "ru": "ru_RU", "ja": "ja_JP", "ko": "ko_KR", "zh-Hans": "zh_CN"}
 
 
 def base(code):
@@ -42,14 +45,53 @@ def render(template, texts, code, page, offered):
             f'<path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span>{name}</span></summary>'
             f'<div>{links}</div></details>')
     shots = code if (ROOT / "shots" / code).is_dir() else "en"
+    plain = html.escape(texts["t082"], quote=True)
+    social = "\n".join([
+        '<meta property="og:site_name" content="Remote Mac">',
+        f'<meta property="og:locale" content="{LOCALES[code]}">',
+        *(f'<meta property="og:locale:alternate" content="{LOCALES[other]}">' for other, _ in offered if other != code),
+        f'<meta property="og:image" content="{ORIGIN}/shots/{shots}/og.jpg">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        f'<meta property="og:image:alt" content="{plain}">',
+        '<meta name="twitter:card" content="summary_large_image">',
+    ])
+    schema = json.dumps({
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Remote Mac",
+        "description": texts["t083"],
+        "url": ORIGIN + address(code, page),
+        "image": f"{ORIGIN}/shots/{shots}/og.jpg",
+        "inLanguage": code,
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 26, iOS 26, iPadOS 26",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    }, ensure_ascii=False, indent=1).replace("</", "<\\/")
     page_html = template.replace("/shots/{{lang}}/", f"/shots/{shots}/")
     for mark, value in [("{{lang}}", code), ("{{base}}", base(code)), ("{{url}}", ORIGIN + address(code, page)),
-                        ("{{alternates}}", alternates), ("{{languages}}", menu)]:
+                        ("{{alternates}}", alternates), ("{{languages}}", menu), ("{{social}}", social),
+                        ("{{schema}}", f'<script type="application/ld+json">\n{schema}\n</script>')]:
         page_html = page_html.replace(mark, value)
     page_html = re.sub(r"\{\{(t\d+)\}\}", text, page_html)
     left = re.findall(r"\{\{[^}]*\}\}", page_html)
     assert not left, f"{code}/{page}: unfilled {left[:3]}"
     return page_html
+
+
+def sitemap(offered):
+    """Every page once, each naming its copies in the other languages."""
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    for page in PAGES:
+        others = "".join(
+            f'\n    <xhtml:link rel="alternate" hreflang="{other}" href="{ORIGIN}{address(other, page)}"/>'
+            for other, _ in offered)
+        others += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{ORIGIN}{address("en", page)}"/>'
+        for code, _ in offered:
+            lines.append(f"  <url>\n    <loc>{ORIGIN}{address(code, page)}</loc>{others}\n  </url>")
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
 
 
 def main():
@@ -79,7 +121,9 @@ def main():
             target.write_text(render(template, table, code, page, offered), encoding="utf-8")
     # The address the privacy page had while the site was Turkish only; the apps' store listing points at it.
     shutil.copy(OUT / "tr/privacy.html", OUT / "gizlilik.html")
-    for name in ["site.css", "site.js", "favicon.svg"]:
+    (OUT / "sitemap.xml").write_text(sitemap(offered), encoding="utf-8")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n", encoding="utf-8")
+    for name in ["site.css", "site.js", "favicon.svg", "apple-touch-icon.png"]:
         shutil.copy(ROOT / name, OUT / name)
     shutil.copytree(ROOT / "shots", OUT / "shots")
     if (ROOT / "RemoteMac.dmg").exists():

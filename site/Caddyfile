@@ -1,0 +1,11 @@
+# The site as the container serves it; the server's own Caddy sits in front and adds HTTPS.
+:47830 {
+	root * /site
+	encode zstd gzip
+	# Pictures keep their names when they change only with a new build, so browsers may keep them a week.
+	@pictures path /shots/* /apple-touch-icon.png /favicon.svg
+	header @pictures Cache-Control "public, max-age=604800"
+	@styles path /site.css /site.js
+	header @styles Cache-Control "public, max-age=3600"
+	file_server
+}
