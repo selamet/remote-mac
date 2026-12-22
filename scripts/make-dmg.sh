@@ -42,6 +42,8 @@ target="$stage/Remote Mac.app"
 cp -R build/RemoteMac.app "$target"
 if [[ -z "${LOCAL_ONLY:-}" ]]; then
   rm -f "$target/Contents/embedded.provisionprofile"
+  # Nested code is signed first: signing the app seals it but does not re-sign it.
+  codesign --force --options runtime --timestamp --identifier com.selametsamli.remotemac.cli --sign "$DEVELOPER_ID" "$target/Contents/MacOS/remote-mac"
   codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID" "$target"
   codesign --verify --strict "$target"
 fi

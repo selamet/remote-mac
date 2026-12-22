@@ -135,3 +135,7 @@ public final class AppLanguage: ObservableObject {
 
 /// The text in the language in use.
 public func L(_ text: L10nKey) -> String { L10n.current.text(text) }
+
+/// Marks a text to be translated later, when it is shown; until then it stays in English. The tables and their
+/// tests find its texts the same way as those passed to `L`.
+public func LKey(_ text: L10nKey) -> L10nKey { text }

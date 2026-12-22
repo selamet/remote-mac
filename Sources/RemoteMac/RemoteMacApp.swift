@@ -26,6 +26,8 @@ struct RemoteMacApp: App {
         }
         .defaultSize(width: 1280, height: 800)
         .windowStyle(.hiddenTitleBar)
+        // Started by `remote-mac` from a terminal: no window, only the menu bar icon while sharing.
+        .defaultLaunchBehavior(Launch.background ? .suppressed : .presented)
 
         MenuBarExtra(isInserted: Binding(get: { host.sharing }, set: { _ in })) {
             HostPanel(model: host).id(language.code)
@@ -35,6 +37,12 @@ struct RemoteMacApp: App {
         }
         .menuBarExtraStyle(.window)
     }
+}
+
+/// How the app was started.
+enum Launch {
+    /// `remote-mac` starts the app with `-background YES`.
+    static let background = UserDefaults.standard.bool(forKey: "background")
 }
 
 /// `open -a "Remote Mac" --args -demo YES` shows the app with made-up details and touches nothing real:

@@ -123,7 +123,7 @@ def main():
     shutil.copy(OUT / "tr/privacy.html", OUT / "gizlilik.html")
     (OUT / "sitemap.xml").write_text(sitemap(offered), encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n", encoding="utf-8")
-    for name in ["site.css", "site.js", "favicon.svg", "apple-touch-icon.png"]:
+    for name in ["site.css", "site.js", "favicon.svg", "apple-touch-icon.png", "install.sh"]:
         shutil.copy(ROOT / name, OUT / name)
     shutil.copytree(ROOT / "shots", OUT / "shots")
     if (ROOT / "RemoteMac.dmg").exists():

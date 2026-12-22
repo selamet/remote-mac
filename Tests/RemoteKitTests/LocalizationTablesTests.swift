@@ -7,10 +7,10 @@ import Testing
     private static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// Every text passed to `L("…")`, as the key a table carries.
+    /// Every text passed to `L("…")` or `LKey("…")`, as the key a table carries.
     private static func keysInCode() throws -> Set<String> {
         let hole = #"\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"#
-        let call = try NSRegularExpression(pattern: #"\bL\("((?:[^"\\\n]|"# + hole + #"|\\.)*)"\)"#)
+        let call = try NSRegularExpression(pattern: #"\bL(?:Key)?\("((?:[^"\\\n]|"# + hole + #"|\\.)*)"\)"#)
         let holes = try NSRegularExpression(pattern: hole)
         var keys: Set<String> = []
         for folder in ["Sources", "ios/App"] {

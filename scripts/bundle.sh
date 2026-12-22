@@ -25,6 +25,9 @@ bundle() {
   cp scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
   # The texts in every language the app speaks.
   cp -R Localization/*.lproj "$app/Contents/Resources/"
+  # The remote-mac command lives next to the app's own executable; Homebrew links it onto the PATH.
+  cp "$BIN/remote-mac" "$app/Contents/MacOS/remote-mac"
+  codesign --force --options runtime --timestamp=none --identifier com.selametsamli.remotemac.cli --sign "$SIGN_IDENTITY" "$app/Contents/MacOS/remote-mac"
   # Sign in with Apple needs a profile that grants it. With one in signing/ (scripts/fetch-signing-profiles.sh gets them) the app
   # is signed with that capability; without one it is signed as before and does not offer the button.
   local profile="signing/$exe.provisionprofile"

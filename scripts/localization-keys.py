@@ -3,7 +3,7 @@
 import glob, json, re, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else "."
-call = re.compile(r'\bL\("((?:[^"\\\n]|\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\\.)*)"\)')
+call = re.compile(r'\bL(?:Key)?\("((?:[^"\\\n]|\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\\.)*)"\)')
 hole = re.compile(r'\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)')
 keys = []
 for path in sorted(glob.glob(f"{root}/Sources/**/*.swift", recursive=True) + glob.glob(f"{root}/ios/App/**/*.swift", recursive=True)):

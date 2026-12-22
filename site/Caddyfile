@@ -7,5 +7,8 @@
 	header @pictures Cache-Control "public, max-age=604800"
 	@styles path /site.css /site.js
 	header @styles Cache-Control "public, max-age=3600"
+	@installer path /install.sh
+	header @installer Content-Type "text/plain; charset=utf-8"
+	header @installer Cache-Control "public, max-age=300"
 	file_server
 }

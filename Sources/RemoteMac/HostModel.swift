@@ -46,8 +46,16 @@ final class HostModel: ObservableObject {
     }
 
     @Published private(set) var connected = false
-    @Published private(set) var problem: String? {
-        didSet { if let problem, problem != oldValue { log.error("\(problem, privacy: .public)") } }
+    /// What went wrong, in the app's language.
+    @Published private(set) var problem: String?
+    /// The same in English, for the log and the `remote-mac` command. Text keys are the English text as written.
+    private(set) var problemInEnglish: String? {
+        didSet { if let problemInEnglish, problemInEnglish != oldValue { log.error("\(problemInEnglish, privacy: .public)") } }
+    }
+
+    private func report(_ text: L10nKey?) {
+        problemInEnglish = text?.key
+        problem = text.map(L)
     }
     private let log = Logger(subsystem: "com.selametsamli.remotemac.host", category: "host")
     @Published private(set) var screenRecordingGranted = false
@@ -70,6 +78,10 @@ final class HostModel: ObservableObject {
     @Published private(set) var approvals: [ApprovalRequest] = []
 
     private var server: HostServer?
+    /// Whether the session server is up and listening.
+    var listening: Bool { server != nil }
+    /// The `remote-mac` command's way in.
+    private var control: HostControl?
     /// Devices let in for one session; forgotten when it ends.
     private let guests = GuestPasses()
     private var responder: IntroductionResponder?
@@ -142,6 +154,11 @@ final class HostModel: ObservableObject {
             }
         }
         refresh()
+        if !Demo.on {
+            let control = HostControl(model: self)
+            control.start()
+            self.control = control
+        }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -169,11 +186,11 @@ final class HostModel: ObservableObject {
             // Devices that are not on this network find the Mac here.
             server.attachRelay(.standard)
             self.server = server
-            problem = nil
+            report(nil)
         } catch is KeyStoreError {
-            problem = L("The key couldn't be written to the Keychain")
+            report(LKey("The key couldn't be written to the Keychain"))
         } catch {
-            problem = L("Ports 47800 and 47801 couldn't be opened")
+            report(LKey("Ports 47800 and 47801 couldn't be opened"))
         }
     }
 
@@ -222,7 +239,7 @@ final class HostModel: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            problem = L("Couldn't set up starting at login")
+            report(LKey("Couldn't set up starting at login"))
         }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
