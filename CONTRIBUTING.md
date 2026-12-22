@@ -33,16 +33,19 @@ Python standard library.
 
 ## Texts and languages
 
-Texts in the apps are looked up with `L("…")`. The key is the Turkish text as written, and
-`Localization/<language>.lproj/Localizable.strings` holds every language's version, Turkish included.
+Texts in the apps are looked up with `L("…")`. The key is the English text as written, and
+`Localization/<language>.lproj/Localizable.strings` holds every language's version, English included.
 
 When you add or change a text:
 
-1. Write it in the code as `L("Turkish text")`.
+1. Write it in the code in English, as `L("English text")`. Values filled in at run time go in as interpolations:
+   `L("\(name) wants to connect")` becomes the key `%@ wants to connect`.
 2. Add the same key with its translation to all eleven `Localizable.strings` files.
    `python3 scripts/localization-keys.py` prints every key the code looks up.
 3. `swift test --filter LocalizationTables` checks that no language lacks a key, that no table keeps an unused one,
    and that every translation has the same placeholders as its source.
+
+A translation may reorder what is filled in with positional placeholders such as `%2$@ %1$@`.
 
 Fixes to existing translations are very welcome; please say which language you speak natively.
 

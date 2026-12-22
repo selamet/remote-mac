@@ -66,7 +66,7 @@ Requires macOS 26 and iOS / iPadOS 26.
 ## Development
 
 ```bash
-swift test                                   # 441 tests: protocol, crypto, host, client, UI models, end to end
+swift test                                   # protocol, crypto, host, client, UI models, end to end
 cd relay && python3 -m unittest test_relay   # the relay
 cd accounts && python3 -m unittest test_accounts
 cd site && python3 -m unittest test_build
