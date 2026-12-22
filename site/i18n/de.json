@@ -138,5 +138,6 @@
  "t137": "Link kopieren",
  "t138": "Der Schlüssel steht in dieser Adresse nach dem #. Browser senden diesen Teil nie an einen Server, und diese Seite sendet nichts.",
  "t139": "Dieser Link ist unvollständig. Frag noch einmal nach dem Link oder scanne den QR-Code auf dem Mac.",
- "t140": "Der Mac"
+ "t140": "Der Mac",
+ "t141": "Die Mac-App fragt diese Website einmal am Tag nach der Nummer der neuesten Version, um dir Bescheid zu geben, wenn es eine gibt. Diese Anfrage enthält nichts über dich oder deine Geräte."
 }

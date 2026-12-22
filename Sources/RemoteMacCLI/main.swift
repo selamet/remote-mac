@@ -78,6 +78,9 @@ case .complete(let topic):
 case .uninstall:
     Uninstaller.run(yes: invocation.yes)
 
+case .update(let checkOnly):
+    Updater.run(checkOnly: checkOnly)
+
 case .open:
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")

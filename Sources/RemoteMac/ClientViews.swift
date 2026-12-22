@@ -59,6 +59,7 @@ struct RootView: View {
             }
             .padding(.top, 14).padding(.horizontal, 20)
         }
+        .overlay(alignment: .bottom) { UpdateNotice().padding(.bottom, 18) }
     }
 
     @ViewBuilder

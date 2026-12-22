@@ -143,6 +143,11 @@ def main():
         shutil.copy(ROOT / "RemoteMac.dmg", OUT / "RemoteMac.dmg")
         # The same image under its version: Homebrew's cask pins a version and the image's checksum.
         shutil.copy(ROOT / "RemoteMac.dmg", OUT / f"RemoteMac-{app_version()}.dmg")
+        # What `remote-mac update` and the app's new-version notice read.
+        import hashlib
+        digest = hashlib.sha256((ROOT / "RemoteMac.dmg").read_bytes()).hexdigest()
+        (OUT / "version.json").write_text(json.dumps({
+            "version": app_version(), "url": f"{ORIGIN}/RemoteMac-{app_version()}.dmg", "sha256": digest}) + "\n")
     print(f"built {len(tables)} languages into {OUT}")
 
 

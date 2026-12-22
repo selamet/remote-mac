@@ -138,5 +138,6 @@
  "t137": "Copiar enlace",
  "t138": "La clave va después del # en esta dirección. Los navegadores nunca envían esa parte a un servidor y esta página no envía nada.",
  "t139": "Este enlace está incompleto. Pide el enlace de nuevo o escanea el código QR del Mac.",
- "t140": "El Mac"
+ "t140": "El Mac",
+ "t141": "La app de Mac pide a este sitio una vez al día el número de la versión más reciente, para avisarte cuando haya una. Esa petición no lleva nada sobre ti ni sobre tus dispositivos."
 }

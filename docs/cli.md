@@ -70,6 +70,7 @@ remote-mac forget "Ayşe's iPad"  # by name or by id
 remote-mac disconnect
 remote-mac new-key --yes
 remote-mac permissions           # open the settings for missing permissions on this Mac's screen
+remote-mac update                # install the newest version; --check only looks
 remote-mac uninstall             # remove Remote Mac and everything it left; asks first
 remote-mac link                  # the pairing link alone, to send in a message
 remote-mac qr                    # the QR code alone
@@ -134,6 +135,19 @@ The socket offers nothing that the menu bar panel does not. The protocol is in
 
 If the app isn't running, the command starts it with `open -g` and `-background YES`, so the app opens without a
 window. Sharing shows in the menu bar as usual. The app keeps running after the command exits.
+
+## Update
+
+```bash
+remote-mac update           # install the newest version
+remote-mac update --check   # only say whether there is one
+```
+
+It reads `https://remotemac.selamet.dev/version.json`. An install made with Homebrew is upgraded with
+`brew upgrade --cask remote-mac`; any other runs the install script again, which checks the new image's
+notarization and signature, quits the running app and starts it again, and leaves the shell's startup files alone.
+The app looks for a new version when it starts and once a day after, and says so at the bottom of its window, in
+`remote-mac status` and on the live screen. It sends nothing but the request for that file.
 
 ## Uninstall
 

@@ -30,6 +30,9 @@ import Testing
         #expect(try CLIParser.parse(["--json", "status"]) == CLIInvocation(action: .request(ControlRequest(.status)), json: true))
         #expect(try CLIParser.parse(["new-key", "--yes"]).yes)
         #expect(try CLIParser.parse(["uninstall", "--yes"]) == CLIInvocation(action: .uninstall, yes: true))
+        #expect(try CLIParser.parse(["update"]).action == .update(check: false))
+        #expect(try CLIParser.parse(["update", "--check"]).action == .update(check: true))
+        #expect(throws: CLIUsageError.self) { try CLIParser.parse(["update", "now"]) }
         #expect(throws: CLIUsageError.self) { try CLIParser.parse(["uninstall", "now"]) }
         #expect(try CLIParser.parse(["status", "--help"]).action == .help)
         #expect(try CLIParser.parse(["--version"]).action == .version)

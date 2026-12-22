@@ -27,6 +27,7 @@ public enum Completions {
         ("disconnect", "End the current session"),
         ("new-key", "Make a new pairing key"),
         ("permissions", "Open the settings for missing permissions"),
+        ("update", "Install the newest version"),
         ("uninstall", "Remove Remote Mac from this Mac"),
         ("link", "Print the pairing link"),
         ("qr", "Print the pairing QR code"),

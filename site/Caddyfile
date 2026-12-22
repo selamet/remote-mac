@@ -10,6 +10,8 @@
 	@installer path /install.sh
 	header @installer Content-Type "text/plain; charset=utf-8"
 	header @installer Cache-Control "public, max-age=300"
+	@release path /version.json
+	header @release Cache-Control "public, max-age=300"
 	@association path /.well-known/apple-app-site-association
 	header @association Content-Type "application/json"
 	file_server

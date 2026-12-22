@@ -90,10 +90,13 @@ public struct HostSnapshot: Codable, Equatable, Sendable {
     public var session: Session?
     public var pending: [Pending]
     public var trusted: [Trusted]
+    /// A newer version on the site, when the app has seen one.
+    public var update: String?
 
     public init(version: String, sharing: Bool, screenRecording: Bool, accessibility: Bool, listening: Bool,
                 problem: String? = nil, name: String? = nil, address: String? = nil, link: String? = nil, qr: String? = nil,
-                session: Session? = nil, pending: [Pending] = [], trusted: [Trusted] = []) {
+                session: Session? = nil, pending: [Pending] = [], trusted: [Trusted] = [], update: String? = nil) {
+        self.update = update
         self.version = version
         self.sharing = sharing
         self.screenRecording = screenRecording

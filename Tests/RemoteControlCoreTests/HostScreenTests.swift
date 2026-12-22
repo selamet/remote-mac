@@ -73,6 +73,14 @@ private func status(sharing: Bool = true, screen: Bool = true, accessibility: Bo
         #expect(lines.contains("  [s] start sharing   [q] quit"))
     }
 
+    @Test func aNewerVersionIsMentionedOnTheScreenAndInTheStatus() {
+        var state = status()
+        state.update = "0.4.0"
+        #expect(HostScreen.render(state, now: now, color: false).contains("  ↑ Remote Mac 0.4.0 is out. Install it with: remote-mac update"))
+        #expect(HostScreen.summary(state, now: now).contains("Remote Mac 0.4.0 is out. Install it with: remote-mac update"))
+        #expect(!HostScreen.render(status(), now: now, color: false).contains { $0.contains("is out") })
+    }
+
     @Test func theKeysWrapOnANarrowTerminalAndColourAddsNoWidth() {
         let narrow = HostScreen.render(status(screen: false), now: now, color: true, width: 50)
         #expect(narrow.allSatisfy { HostScreen.visibleWidth($0) <= 78 })

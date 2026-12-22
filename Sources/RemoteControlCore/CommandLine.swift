@@ -14,6 +14,8 @@ public enum CLIAction: Equatable, Sendable {
     case open
     /// Remove the app and everything it left on this Mac.
     case uninstall
+    /// Install the newest version; with `check`, only say whether there is one.
+    case update(check: Bool)
     case help
     case version
     /// Print the tab completion script for a shell.
@@ -62,6 +64,7 @@ public enum CLIParser {
       qr                  Print the pairing QR code
       open                Open the Remote Mac window
       completion <shell>  Print tab completion for zsh, bash or fish
+      update [--check]    Install the newest version of Remote Mac, or only check for one
       uninstall           Remove Remote Mac and everything it left on this Mac
 
     Options:
@@ -81,12 +84,14 @@ public enum CLIParser {
             case "-h", "--help", "help": return CLIInvocation(action: .help)
             case "--version", "-v", "version": return CLIInvocation(action: .version)
             default:
-                if argument.hasPrefix("-") { throw CLIUsageError("Unknown option \(argument)") }
+                // `--check` belongs to `update`, which reads it from its own words.
+                if argument.hasPrefix("-") && argument != "--check" { throw CLIUsageError("Unknown option \(argument)") }
                 words.append(argument)
             }
         }
         guard let command = words.first else { return CLIInvocation(action: .screen, json: json) }
         let rest = Array(words.dropFirst())
+        if command != "update", words.contains("--check") { throw CLIUsageError("Unknown option --check") }
         func noArgument(_ action: CLIAction) throws -> CLIAction {
             guard rest.isEmpty else { throw CLIUsageError("\(command) takes no argument") }
             return action
@@ -104,6 +109,9 @@ public enum CLIParser {
         case "qr": action = try noArgument(.qr)
         case "open": action = try noArgument(.open)
         case "uninstall": action = try noArgument(.uninstall)
+        case "update":
+            guard rest.isEmpty || rest == ["--check"] else { throw CLIUsageError("update takes only --check") }
+            action = .update(check: !rest.isEmpty)
         case "completion":
             guard rest.count == 1, let shell = Shell(rawValue: rest[0]) else {
                 throw CLIUsageError("completion needs a shell: zsh, bash or fish")

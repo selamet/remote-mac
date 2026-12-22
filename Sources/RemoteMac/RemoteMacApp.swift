@@ -14,6 +14,7 @@ struct RemoteMacApp: App {
     init() {
         // Without a bundle (swift run) the process would not get a Dock icon or focus.
         NSApplication.shared.setActivationPolicy(.regular)
+        AppUpdates.shared.start()
     }
 
     var body: some Scene {

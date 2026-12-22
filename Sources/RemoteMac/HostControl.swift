@@ -25,7 +25,7 @@ final class HostControl {
         }
         self.server = server
         // Watchers hear the state shortly after each change, once the change has settled.
-        changes = model.objectWillChange
+        changes = model.objectWillChange.merge(with: AppUpdates.shared.objectWillChange)
             .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -55,7 +55,8 @@ final class HostControl {
             session: zip(model.connectedDevice, model.connectedSince).map { .init(device: $0, since: $1) },
             pending: model.approvals.map { .init(id: $0.id.uuidString.lowercased(), device: $0.device.name, code: $0.code) }
                 + model.introductions.map { .init(id: $0.id, device: "\($0.deviceName) (\($0.email))", code: "") },
-            trusted: model.trustedDevices.map { .init(id: $0.id, name: $0.name, added: $0.added) })
+            trusted: model.trustedDevices.map { .init(id: $0.id, name: $0.name, added: $0.added) },
+            update: AppUpdates.shared.available?.version)
     }
 
     func handle(_ request: ControlRequest) -> ControlReply {

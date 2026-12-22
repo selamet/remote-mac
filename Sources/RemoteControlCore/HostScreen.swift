@@ -29,6 +29,9 @@ public enum HostScreen {
         let ink = Ink(on: color)
         let inner = max(min(width, 78) - 4, 30)
         var lines = banner(status, ink: ink, inner: inner) + [""]
+        if let update = status.update {
+            lines += ["  " + ink.teal("↑") + " Remote Mac \(update) is out. " + ink.dim("Install it with: remote-mac update"), ""]
+        }
         if !status.sharing {
             lines += ["  " + ink.bold("Sharing is off."), "  " + ink.dim("Nothing on this Mac listens on the network."), ""]
             lines += keyBars([("s", "start sharing"), ("q", "quit")], ink: ink, width: width)
@@ -173,6 +176,7 @@ public enum HostScreen {
         var lines = [header(status).trimmingCharacters(in: .whitespaces)]
         if status.sharing && !status.permitted { lines += permissionSentence(status) }
         if let problem = status.problem { lines.append(problem) }
+        if let update = status.update { lines.append("Remote Mac \(update) is out. Install it with: remote-mac update") }
         if status.sharing && status.permitted { lines += details(status, now: now).map { $0.trimmingCharacters(in: .whitespaces) } }
         for pending in status.pending { lines.append("Waiting: " + request(pending) + " (remote-mac allow \(pending.id.prefix(8)))") }
         return lines

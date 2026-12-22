@@ -318,3 +318,7 @@
 "⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them." = "⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them.";
 "Last connected just now" = "Last connected just now";
 "Connect" = "Connect";
+"Remote Mac %@ is available" = "Remote Mac %@ is available";
+"Download it, or run remote-mac update in a terminal" = "Download it, or run remote-mac update in a terminal";
+"Download" = "Download";
+"Not now" = "Not now";

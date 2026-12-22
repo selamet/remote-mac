@@ -318,3 +318,7 @@
 "⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them." = "⌘Tab と ⌘Space はこの Mac で処理されます。送信するにはアクセシビリティの許可が必要です。";
 "Last connected just now" = "最終接続: たった今";
 "Connect" = "接続";
+"Remote Mac %@ is available" = "Remote Mac %@ が利用できます";
+"Download it, or run remote-mac update in a terminal" = "ダウンロードするか、ターミナルで remote-mac update を実行してください";
+"Download" = "ダウンロード";
+"Not now" = "今はしない";

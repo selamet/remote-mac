@@ -318,3 +318,7 @@
 "⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them." = "⌘Tab и ⌘Пробел остаются на этом Mac. Чтобы отправлять их, выдай разрешение «Универсальный доступ».";
 "Last connected just now" = "Последнее подключение: только что";
 "Connect" = "Подключиться";
+"Remote Mac %@ is available" = "Вышел Remote Mac %@";
+"Download it, or run remote-mac update in a terminal" = "Скачай его или выполни remote-mac update в терминале";
+"Download" = "Скачать";
+"Not now" = "Не сейчас";

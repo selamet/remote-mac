@@ -318,3 +318,7 @@
 "⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them." = "⌘Tab 和 ⌘空格键会保留在这台 Mac 上。授予辅助功能权限后才能发送。";
 "Last connected just now" = "刚刚连接过";
 "Connect" = "连接";
+"Remote Mac %@ is available" = "Remote Mac %@ 已推出";
+"Download it, or run remote-mac update in a terminal" = "下载，或在终端中运行 remote-mac update";
+"Download" = "下载";
+"Not now" = "以后再说";

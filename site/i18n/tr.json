@@ -138,5 +138,6 @@
  "t137": "Bağlantıyı kopyala",
  "t138": "Anahtar bu adreste # işaretinden sonra duruyor. Tarayıcılar bu kısmı hiçbir sunucuya göndermez, bu sayfa da hiçbir yere bir şey göndermez.",
  "t139": "Bu bağlantı eksik. Bağlantıyı yeniden iste ya da Mac'teki QR kodu okut.",
- "t140": "Mac"
+ "t140": "Mac",
+ "t141": "Mac uygulaması yeni sürüm çıktığında haber verebilmek için günde bir kez bu siteden en yeni sürümün numarasını ister. Bu istek seninle ya da cihazlarınla ilgili hiçbir bilgi taşımaz."
 }
