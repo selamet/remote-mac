@@ -72,7 +72,7 @@ remote-mac
 </p>
 
 The pairing QR code shows up in the terminal, and you answer devices that ask to connect with a single key. Tab
-completes commands and device names in zsh, bash and fish. See
+completes commands and device names in zsh, bash and fish. `remote-mac uninstall` removes it all again. See
 [docs/cli.md](docs/cli.md).
 
 ### iPhone and iPad

@@ -138,7 +138,7 @@ main() {
   say ""
   say "Run remote-mac to share this Mac from a terminal, or open Remote Mac from Applications."
   say "The first time, macOS asks for Screen Recording and Accessibility in the app's window."
-  say "To uninstall: rm -rf \"$target\", remove the remote-mac link and the block marked \"Added by the Remote Mac installer\"."
+  say "To uninstall: remote-mac uninstall"
 }
 
 main "$@"

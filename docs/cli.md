@@ -70,6 +70,7 @@ remote-mac forget "Ayşe's iPad"  # by name or by id
 remote-mac disconnect
 remote-mac new-key --yes
 remote-mac permissions           # open the settings for missing permissions on this Mac's screen
+remote-mac uninstall             # remove Remote Mac and everything it left; asks first
 remote-mac link                  # the pairing link alone, to send in a message
 remote-mac qr                    # the QR code alone
 remote-mac open                  # the app's window
@@ -133,3 +134,15 @@ The socket offers nothing that the menu bar panel does not. The protocol is in
 
 If the app isn't running, the command starts it with `open -g` and `-background YES`, so the app opens without a
 window. Sharing shows in the menu bar as usual. The app keeps running after the command exits.
+
+## Uninstall
+
+```bash
+remote-mac uninstall
+```
+
+It lists what it will remove and asks first; `--yes` skips the question. It quits the app, moves the app, its data
+and caches to the Trash (through Finder when macOS keeps a terminal out of `/Applications`), removes the command link,
+the settings, the keychain entries and the Screen Recording and Accessibility permissions, and takes the installer's
+lines out of `~/.zshrc` or `~/.bash_profile`. An install made with Homebrew is handed to
+`brew uninstall --cask remote-mac`. Devices that paired with this Mac have to pair again after a new install.

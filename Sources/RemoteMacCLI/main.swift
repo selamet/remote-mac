@@ -75,6 +75,9 @@ case .complete(let topic):
     guard let client = try? ControlClient(), let reply = try? client.send(ControlRequest(.status)) else { exit(Exit.ok) }
     Completions.candidates(topic, from: reply.status).forEach { print($0) }
 
+case .uninstall:
+    Uninstaller.run(yes: invocation.yes)
+
 case .open:
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")

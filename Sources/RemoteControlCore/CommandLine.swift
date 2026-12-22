@@ -12,6 +12,8 @@ public enum CLIAction: Equatable, Sendable {
     case qr
     /// Bring the app's window forward.
     case open
+    /// Remove the app and everything it left on this Mac.
+    case uninstall
     case help
     case version
     /// Print the tab completion script for a shell.
@@ -60,10 +62,11 @@ public enum CLIParser {
       qr                  Print the pairing QR code
       open                Open the Remote Mac window
       completion <shell>  Print tab completion for zsh, bash or fish
+      uninstall           Remove Remote Mac and everything it left on this Mac
 
     Options:
       --json              Print the app's answer as JSON (status, devices and the commands that change something)
-      --yes               Do not ask before new-key
+      --yes               Do not ask before new-key or uninstall
       -h, --help          Show this help
       --version           Show the version
     """
@@ -100,6 +103,7 @@ public enum CLIParser {
         case "link": action = try noArgument(.link)
         case "qr": action = try noArgument(.qr)
         case "open": action = try noArgument(.open)
+        case "uninstall": action = try noArgument(.uninstall)
         case "completion":
             guard rest.count == 1, let shell = Shell(rawValue: rest[0]) else {
                 throw CLIUsageError("completion needs a shell: zsh, bash or fish")
