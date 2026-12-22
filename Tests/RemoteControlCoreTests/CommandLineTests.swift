@@ -8,7 +8,7 @@ import Testing
 
     @Test(arguments: [
         ("start", ControlCommand.start), ("stop", .stop), ("status", .status), ("devices", .status),
-        ("disconnect", .disconnect), ("new-key", .newKey),
+        ("disconnect", .disconnect), ("new-key", .newKey), ("permissions", .permissions),
     ])
     func eachCommandSendsItsRequest(word: String, command: ControlCommand) throws {
         #expect(try CLIParser.parse([word]).action == .request(ControlRequest(command)))

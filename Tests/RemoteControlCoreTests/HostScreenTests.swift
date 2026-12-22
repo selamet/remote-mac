@@ -12,12 +12,13 @@ private func status(sharing: Bool = true, screen: Bool = true, accessibility: Bo
 @Suite struct HostScreenTests {
     @Test func aSharedMacShowsItsCodeLinkAndKeys() {
         let lines = HostScreen.render(status(), now: now, color: false)
-        #expect(lines[0].contains("Remote Mac · sharing"))
-        #expect(lines[0].contains("mini.local · 192.168.1.20"))
+        #expect(lines[0].contains("Remote Mac") && lines[0].contains("● sharing"))
+        #expect(lines[1].contains("mini.local · 192.168.1.20"))
         #expect(lines.contains("  remotemac://pair?n=mini.local&k=ABCD"))
         #expect(lines.contains { $0.contains("▀") || $0.contains("█") })
         #expect(lines.contains("  Session   none"))
         #expect(lines.last == "  " + HostScreen.keys)
+        #expect(lines.allSatisfy { HostScreen.visibleWidth($0) <= 80 || $0.contains("://") || $0.contains("█") || $0.contains("▀") })
     }
 
     @Test func theQRCarriesTheAppLinkWhileTheShareableLinkIsShown() {
@@ -35,14 +36,15 @@ private func status(sharing: Bool = true, screen: Bool = true, accessibility: Bo
         var state = status()
         state.pending = [.init(id: "abc", device: "iPad Pro", code: "0421")]
         let lines = HostScreen.render(state, now: now, color: false)
-        #expect(lines.contains("  iPad Pro wants to connect. Both screens show 0421.   [a] allow   [d] deny"))
+        #expect(lines.contains("  ┃ iPad Pro wants to connect. Both screens show 0421."))
+        #expect(lines.contains("  ┃ [a] allow   [d] deny"))
     }
 
     @Test func aRequestThroughTheAccountHasNoCodeToCompare() {
         var state = status()
         state.pending = [.init(id: "intro-1", device: "Ayşe's iPad (ayse@example.com)", code: "")]
         let lines = HostScreen.render(state, now: now, color: false)
-        #expect(lines.contains("  Ayşe's iPad (ayse@example.com) asks through your account to connect.   [a] allow   [d] deny"))
+        #expect(lines.contains("  ┃ Ayşe's iPad (ayse@example.com) asks through your account to connect."))
     }
 
     @Test func aSessionShowsWhoAndForHowLong() {
@@ -50,23 +52,35 @@ private func status(sharing: Bool = true, screen: Bool = true, accessibility: Bo
         state.session = .init(device: "Selamet's iPhone", since: now.addingTimeInterval(-754))
         state.trusted = [.init(id: "aa", name: "Selamet's iPhone", added: now), .init(id: "bb", name: "iPad", added: now)]
         let lines = HostScreen.render(state, now: now, color: false)
-        #expect(lines[0].contains("in use"))
+        #expect(lines[0].contains("● in use"))
         #expect(lines.contains("  Session   Selamet's iPhone · 12 min"))
         #expect(lines.contains("  Trusted   Selamet's iPhone, iPad"))
     }
 
     @Test func withoutPermissionsItSaysWhichAreMissingAndShowsNoCode() {
         let lines = HostScreen.render(status(screen: false), now: now, color: false)
-        #expect(lines.contains { $0.contains("needs Screen Recording before") })
+        #expect(lines.contains { $0.contains("✗  Screen Recording") })
+        #expect(lines.contains { $0.contains("✓  Accessibility") })
+        #expect(lines.contains { $0.hasPrefix("  [p] open the settings again") })
         #expect(!lines.contains { $0.contains("remotemac://") })
-        let both = HostScreen.render(status(screen: false, accessibility: false), now: now, color: false)
-        #expect(both.contains { $0.contains("Screen Recording and Accessibility") })
+        let summary = HostScreen.summary(status(screen: false, accessibility: false), now: now)
+        #expect(summary.contains { $0.contains("Screen Recording and Accessibility") })
     }
 
     @Test func sharingOffOffersToStart() {
         let lines = HostScreen.render(status(sharing: false), now: now, color: false)
-        #expect(lines[0].contains("sharing off"))
+        #expect(lines[0].contains("○ sharing off"))
         #expect(lines.contains("  [s] start sharing   [q] quit"))
+    }
+
+    @Test func theKeysWrapOnANarrowTerminalAndColourAddsNoWidth() {
+        let narrow = HostScreen.render(status(screen: false), now: now, color: true, width: 50)
+        #expect(narrow.allSatisfy { HostScreen.visibleWidth($0) <= 78 })
+        let keyLines = narrow.filter { $0.contains("[0m") && ($0.contains(" q ") || $0.contains(" p ")) }
+        #expect(keyLines.allSatisfy { HostScreen.visibleWidth($0) <= 50 })
+        #expect(keyLines.count >= 2)
+        let banner = HostScreen.render(status(), now: now, color: true, width: 60).prefix(3)
+        #expect(Set(banner.map(HostScreen.visibleWidth)).count == 1)
     }
 
     @Test(arguments: [(5.0, "5 s"), (59.9, "59 s"), (60, "1 min"), (3599, "59 min"), (3600, "1 h"), (7500, "2 h 5 min")])

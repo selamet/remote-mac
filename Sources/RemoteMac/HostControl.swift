@@ -73,6 +73,13 @@ final class HostControl {
             error = forget(request.argument)
         case .disconnect:
             if model.connectedDevice == nil { error = "No device is connected" } else { model.disconnectClient() }
+        case .permissions:
+            if model.ready {
+                error = "Both permissions are already on"
+            } else {
+                if !model.screenRecordingGranted { model.requestScreenRecording() }
+                if !model.accessibilityGranted { model.requestAccessibility() }
+            }
         case .newKey:
             if model.sharing && model.ready { model.regenerateKey() } else { error = "Sharing is not on" }
         }

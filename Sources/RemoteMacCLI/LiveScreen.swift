@@ -6,6 +6,7 @@ import RemoteControlCore
 final class LiveScreen {
     private let commands: ControlClient
     private let color: Bool
+    private var askedForPermissions = false
     private var status: HostSnapshot?
     /// A line under the keys: the last answer that needs saying, such as a refusal.
     private var message: String?
@@ -31,6 +32,7 @@ final class LiveScreen {
             leave("Remote Mac closed the connection", code: 3)
         }
         enterRawMode()
+        askForPermissionsOnce()
         draw()
 
         var fds = [pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0),
@@ -46,6 +48,7 @@ final class LiveScreen {
                 do {
                     try watcher.fill()
                     while let reply = try watcher.takeReply() { status = reply.status }
+                    askForPermissionsOnce()
                 } catch {
                     leave("Remote Mac quit.", code: 0)
                 }
@@ -71,6 +74,8 @@ final class LiveScreen {
             act(ControlRequest(status?.sharing == true ? .stop : .start))
         case "x":
             act(ControlRequest(.disconnect))
+        case "p":
+            if status?.permitted == false { openPermissions() }
         case "a", "d":
             act(ControlRequest(pressed == "a" ? .allow : .deny, argument: status?.pending.first?.id))
         case "n":
@@ -86,6 +91,18 @@ final class LiveScreen {
         }
     }
 
+    /// The first time sharing waits for permissions, their prompts and settings open by themselves.
+    private func askForPermissionsOnce() {
+        guard !askedForPermissions, let status, status.sharing, !status.permitted else { return }
+        askedForPermissions = true
+        openPermissions()
+    }
+
+    private func openPermissions() {
+        act(ControlRequest(.permissions))
+        message = "System Settings opened on this Mac's screen. Turn Remote Mac on there."
+    }
+
     private func act(_ request: ControlRequest) {
         guard let reply = send(request) else { return }
         status = reply.status
@@ -99,7 +116,7 @@ final class LiveScreen {
     private func draw() {
         var size = winsize()
         let columns = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 ? Int(size.ws_col) : 100
-        var lines = status.map { HostScreen.render($0, color: color) } ?? ["  Waiting for Remote Mac…"]
+        var lines = status.map { HostScreen.render($0, color: color, width: columns) } ?? ["  Waiting for Remote Mac…"]
         if let message { lines += ["", "  " + message] }
         let fitted = lines.map { line -> String in
             // QR lines carry escape codes and the link is there to be copied: those wrap, the rest fit the width.

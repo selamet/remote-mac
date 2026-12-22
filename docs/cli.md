@@ -50,6 +50,7 @@ The view shows:
 | `s` | Turn sharing off, or on again |
 | `x` | End the current session |
 | `n` | Make a new pairing key (press twice). Every device has to pair again |
+| `p` | While permissions are missing: open their settings again. They also open by themselves the first time |
 | `q` | Leave the view. Sharing stays on |
 
 The same things work as separate commands, for scripts:
@@ -64,6 +65,7 @@ remote-mac deny [id]
 remote-mac forget "Ayşe's iPad"  # by name or by id
 remote-mac disconnect
 remote-mac new-key --yes
+remote-mac permissions           # open the settings for missing permissions on this Mac's screen
 remote-mac link                  # the pairing link alone, to send in a message
 remote-mac qr                    # the QR code alone
 remote-mac open                  # the app's window

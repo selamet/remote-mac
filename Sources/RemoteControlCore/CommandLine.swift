@@ -54,6 +54,7 @@ public enum CLIParser {
       deny [id]           Turn a waiting device away
       forget <name|id>    Make a trusted device ask again next time
       disconnect          End the current session
+      permissions         Open the settings for missing permissions on this Mac
       new-key             Make a new pairing key; every device has to pair again
       link                Print the pairing link
       qr                  Print the pairing QR code
@@ -95,6 +96,7 @@ public enum CLIParser {
         case "devices": action = try noArgument(.request(ControlRequest(.status)))
         case "disconnect": action = try noArgument(.request(ControlRequest(.disconnect)))
         case "new-key": action = try noArgument(.request(ControlRequest(.newKey)))
+        case "permissions": action = try noArgument(.request(ControlRequest(.permissions)))
         case "link": action = try noArgument(.link)
         case "qr": action = try noArgument(.qr)
         case "open": action = try noArgument(.open)

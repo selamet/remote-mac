@@ -20,6 +20,9 @@ public enum ControlCommand: String, Codable, Sendable, CaseIterable {
     case disconnect
     /// Make a new pairing key: every device has to scan again and be approved again.
     case newKey = "new-key"
+    /// Ask macOS for the permissions still missing: its prompts and the matching System Settings panes open on
+    /// this Mac's screen, where someone at the Mac can turn them on.
+    case permissions
 }
 
 public struct ControlRequest: Codable, Equatable, Sendable {
