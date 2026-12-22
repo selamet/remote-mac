@@ -37,6 +37,10 @@ Either way the command lives inside the app at `Remote Mac.app/Contents/MacOS/re
 remote-mac
 ```
 
+<p align="center">
+  <img src="images/cli.svg" width="640" alt="The remote-mac view: QR code, link, session, trusted devices and a waiting request">
+</p>
+
 This opens a full-screen view. It starts the app in the background if the app isn't running and turns sharing on.
 The view shows:
 

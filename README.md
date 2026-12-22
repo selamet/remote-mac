@@ -67,6 +67,10 @@ password. Then share the Mac straight from the terminal, over SSH too:
 remote-mac
 ```
 
+<p align="center">
+  <img src="docs/images/cli.svg" width="640" alt="remote-mac in a terminal: the pairing QR code, the link to send, the current session and a device asking to connect">
+</p>
+
 The pairing QR code shows up in the terminal, and you answer devices that ask to connect with a single key. Tab
 completes commands and device names in zsh, bash and fish. See
 [docs/cli.md](docs/cli.md).
