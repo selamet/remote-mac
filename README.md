@@ -41,6 +41,9 @@ that device can see and use the Mac from anywhere.
 
 - **Mac:** download the signed and notarized disk image from [remotemac.selamet.dev](https://remotemac.selamet.dev).
   The same app shares this Mac and connects to other Macs.
+- **Mac, from a terminal:** `brew install --cask selamet/tap/remote-mac`, or without Homebrew
+  `curl -fsSL https://remotemac.selamet.dev/install.sh | sh`. Then `remote-mac` shares the Mac from the terminal, over
+  SSH too. See [docs/cli.md](docs/cli.md).
 - **iPhone and iPad:** on the App Store (in review).
 - **From source:** see [docs/building.md](docs/building.md).
 
@@ -55,6 +58,8 @@ Requires macOS 26 and iOS / iPadOS 26.
 | `Sources/RemoteClientCore` | The connecting side: transport, video decoding, touch and keyboard input |
 | `Sources/RemoteUI` | SwiftUI pieces both apps use: account, pairing card, approvals, theme |
 | `Sources/RemoteMac` | The Mac app |
+| `Sources/RemoteMacCLI` | The `remote-mac` command, shipped inside the Mac app |
+| `Sources/RemoteControlCore` | The local control socket between the command and the app, and the terminal screen |
 | `ios/` | The iPhone and iPad app (XcodeGen project using the package at the root) |
 | `relay/` | The relay server that joins two devices on different networks (Python, no dependencies) |
 | `accounts/` | The optional account service (Python, SQLite, no dependencies) |

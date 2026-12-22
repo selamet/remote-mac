@@ -79,6 +79,13 @@ def render(template, texts, code, page, offered):
     return page_html
 
 
+def app_version():
+    """The Mac app's version, as its Info.plist states it."""
+    import plistlib
+    with open(ROOT.parent / "scripts/Info.plist", "rb") as plist:
+        return plistlib.load(plist)["CFBundleShortVersionString"]
+
+
 def sitemap(offered):
     """Every page once, each naming its copies in the other languages."""
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
@@ -128,6 +135,8 @@ def main():
     shutil.copytree(ROOT / "shots", OUT / "shots")
     if (ROOT / "RemoteMac.dmg").exists():
         shutil.copy(ROOT / "RemoteMac.dmg", OUT / "RemoteMac.dmg")
+        # The same image under its version: Homebrew's cask pins a version and the image's checksum.
+        shutil.copy(ROOT / "RemoteMac.dmg", OUT / f"RemoteMac-{app_version()}.dmg")
     print(f"built {len(tables)} languages into {OUT}")
 
 

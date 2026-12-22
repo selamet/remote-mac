@@ -30,7 +30,8 @@ SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" scripts/bundle.sh
 open build/RemoteMac.app
 ```
 
-`scripts/bundle.sh` builds the release binary and assembles `build/RemoteMac.app` with its icon and every language.
+`scripts/bundle.sh` builds the release binaries and assembles `build/RemoteMac.app` with its icon, every language and
+the `remote-mac` command in `Contents/MacOS`, signed on its own first.
 Sign in with Apple needs a provisioning profile for the bundle identifier in `signing/RemoteMac.provisionprofile`;
 without one the app is built without that button and everything else works. If you build under your own Apple
 developer team, change the bundle identifier in `scripts/Info.plist` first.
@@ -47,7 +48,9 @@ xcrun notarytool store-credentials remotemac         # once; another name works 
 DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" scripts/make-dmg.sh
 ```
 
-This writes `site/RemoteMac.dmg`, stapled and ready to download.
+This writes `site/RemoteMac.dmg`, stapled and ready to download. The site build publishes it twice: as
+`RemoteMac.dmg` for the download button and the install script, and as `RemoteMac-<version>.dmg` for the Homebrew cask.
+After a release, `scripts/update-tap.sh` points the cask in `selamet/homebrew-tap` at the new version and its checksum.
 
 ## The iPhone and iPad app
 

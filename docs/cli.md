@@ -1,0 +1,105 @@
+# The `remote-mac` command
+
+Share a Mac from a terminal: over SSH to a Mac mini with no screen attached, from a script, or because a terminal is
+where you already are. Phones, iPads and other Macs connect to it exactly as they do when sharing is turned on in the
+app.
+
+## Install
+
+With Homebrew:
+
+```bash
+brew install --cask selamet/tap/remote-mac
+```
+
+Homebrew asks once whether to trust the `selamet/tap` tap. `brew upgrade` brings later releases.
+
+Without Homebrew:
+
+```bash
+curl -fsSL https://remotemac.selamet.dev/install.sh | sh
+```
+
+The script downloads the disk image and installs it only if Apple notarized it and Remote Mac's developer team
+(`9RHWLJA274`) signed both the image and the app. It copies the app to `/Applications`, or to `~/Applications` when
+`/Applications` is not writable. It links the command into `/usr/local/bin`, or `~/.local/bin` when that is not
+writable. It asks for no password. Running it again updates the app. You can read
+[the script](../site/install.sh) before you run it.
+
+Either way the command lives inside the app at `Remote Mac.app/Contents/MacOS/remote-mac`.
+
+## Use
+
+```bash
+remote-mac
+```
+
+This opens a full-screen view. It starts the app in the background if the app isn't running and turns sharing on.
+The view shows:
+
+- the pairing QR code and link;
+- the current session and the trusted devices;
+- devices waiting for an answer, each with the four digits that both screens show.
+
+| Key | Does |
+|---|---|
+| `a` / `d` | Allow or deny the device that has waited longest |
+| `s` | Turn sharing off, or on again |
+| `x` | End the current session |
+| `n` | Make a new pairing key (press twice). Every device has to pair again |
+| `q` | Leave the view. Sharing stays on |
+
+The same things work as separate commands, for scripts:
+
+```bash
+remote-mac start                 # turn sharing on
+remote-mac stop                  # turn it off; nothing listens on the network afterwards
+remote-mac status                # sharing, session, waiting devices
+remote-mac devices               # trusted devices and their ids
+remote-mac allow [id]            # let a waiting device in
+remote-mac deny [id]
+remote-mac forget "Ayşe's iPad"  # by name or by id
+remote-mac disconnect
+remote-mac new-key --yes
+remote-mac link                  # the pairing link alone
+remote-mac qr                    # the QR code alone
+remote-mac open                  # the app's window
+```
+
+`status`, `devices` and every command that changes something take `--json`. Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | The app refused, for example because no device was waiting |
+| 2 | Wrong usage |
+| 3 | The app is not running or not installed |
+
+## What it can't do
+
+- **Grant the permissions.** macOS ties Screen Recording and Accessibility to the signed app and accepts them only from
+  someone at the Mac, in System Settings. Do this once, in person or over Screen Sharing. After that everything works
+  over SSH. Until then the command says which permission is missing.
+- **Share a Mac nobody is logged in to.** Screen capture runs inside a logged-in user's session. With automatic login
+  turned on, a Mac mini comes back by itself after a power cut. "Start at login" in the app's settings keeps sharing
+  on after that.
+- **Show another Mac's screen in the terminal.** A terminal can't show video at a usable latency. Use the app's
+  **Connect** tab for that.
+
+## How it works
+
+The command never captures the screen or sends input itself. Every macOS permission belongs to the signed app.
+
+The command talks to the running app over a Unix socket at
+`~/Library/Application Support/RemoteMac/control.sock`:
+
+- Only its owner can open the socket: the file has mode `0600` and the folder `0700`. The app also checks the
+  connecting process's user id.
+- Each request and each reply is one line of JSON.
+- A `watch` request keeps the connection open, and the app sends its state again after every change.
+
+The socket offers nothing that the menu bar panel does not. The protocol is in
+`Sources/RemoteControlCore/ControlProtocol.swift`.
+
+If the app isn't running, the command starts it with `open -g` and `-background YES`, so the app opens without a
+window. Sharing shows in the menu bar as usual. The app keeps running after the command exits.

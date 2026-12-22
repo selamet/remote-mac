@@ -29,6 +29,8 @@ Remote Mac has three parts that run on devices, and two small servers that are o
 | `RemoteClientCore` | RemoteKit | The client transport, HEVC sample building and display, touch-to-mouse (`Trackpad`), keyboard composition, reconnection, presence checks |
 | `RemoteUI` | RemoteKit | SwiftUI shared by both apps: account screens, pairing card and QR code, approval cards, device lists, theme |
 | `RemoteMac` | all of the above | The Mac app: a menu bar item and one window with a **Connect** tab and a **Share this Mac** tab |
+| `RemoteControlCore` | Foundation | The local control socket (protocol, server, client), the terminal QR code and screen |
+| `remote-mac` | RemoteControlCore | The command: drives the running app over the control socket. See [cli.md](cli.md) |
 | `ios/` | RemoteKit, RemoteClientCore, RemoteUI | The iPhone and iPad app |
 
 The host and the client never import each other; everything they share is in `RemoteKit`. That is also what lets the
