@@ -16,7 +16,7 @@ live="$(curl -fsSL "https://remotemac.selamet.dev/RemoteMac-$version.dmg" | shas
 
 tap="$(mktemp -d)"
 trap 'rm -rf "$tap"' EXIT
-git clone --quiet git@github.com:selamet/homebrew-tap.git "$tap"
+gh repo clone selamet/homebrew-tap "$tap" -- --quiet
 cask="$tap/Casks/remote-mac.rb"
 sed -i '' -E "s/^  version \".*\"/  version \"$version\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" "$cask"
 if git -C "$tap" diff --quiet; then
