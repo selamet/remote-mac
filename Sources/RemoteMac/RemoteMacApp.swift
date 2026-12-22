@@ -28,6 +28,8 @@ struct RemoteMacApp: App {
         .windowStyle(.hiddenTitleBar)
         // Started by `remote-mac` from a terminal: no window, only the menu bar icon while sharing.
         .defaultLaunchBehavior(Launch.background ? .suppressed : .presented)
+        // A pairing link brings this window forward, opening it if it was closed.
+        .handlesExternalEvents(matching: ["pair"])
 
         MenuBarExtra(isInserted: Binding(get: { host.sharing }, set: { _ in })) {
             HostPanel(model: host).id(language.code)

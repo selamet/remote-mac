@@ -7,6 +7,29 @@
     }).catch(function () {});
   }
 
+  // The page a pairing link opens. Everything it needs is after the #, which never reaches a server; it is read
+  // here and only ever written into the page as text.
+  if (/\/pair\/?$/.test(location.pathname)) {
+    var fields = new URLSearchParams(location.hash.slice(1));
+    var name = fields.get("n") || "";
+    var valid = /^[A-Za-z0-9.-]{1,253}$/.test(name) && /^[A-Z2-7]{4}(-[A-Z2-7]{1,4}){9,15}$/.test(fields.get("k") || "");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-valid]"), function (element) { element.hidden = !valid; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-invalid]"), function (element) { element.hidden = valid; });
+    if (valid) {
+      var shown = document.querySelector("[data-name]");
+      if (shown) shown.textContent = name.replace(/\.local$/, "");
+      var open = document.querySelector("[data-open]");
+      if (open) open.href = "remotemac://pair?" + location.hash.slice(1);
+      var copy = document.querySelector("[data-copy-page]");
+      // The one address the apps read, whatever language this page is in.
+      if (copy) copy.setAttribute("data-copy", location.origin + "/pair#" + location.hash.slice(1));
+    }
+    // Another language keeps the link.
+    Array.prototype.forEach.call(document.querySelectorAll(".lang a[hreflang]"), function (link) {
+      link.href = link.getAttribute("href") + location.hash;
+    });
+  }
+
   // Install commands copy with one click; the button says so for a moment. Without the clipboard API (or its
   // permission) the older copy command does it from a hidden text field.
   function copyText(text) {
@@ -50,7 +73,9 @@
       try { localStorage.setItem("language", link.hreflang); } catch (error) {}
     });
   });
-  if (location.pathname !== "/" || remembered) return;
+  // The front page and the pairing page follow the browser's language once; the pairing link comes along.
+  var front = location.pathname === "/" || /^\/pair\/?$/.test(location.pathname);
+  if (!front || remembered) return;
   var wanted = navigator.languages || [navigator.language || ""];
   for (var i = 0; i < wanted.length; i++) {
     var want = wanted[i].toLowerCase();
@@ -61,7 +86,7 @@
       var same = want === code || want.indexOf(code + "-") === 0 || (code.split("-")[0] === want.split("-")[0] && !/^zh-(hant|tw|hk|mo)/.test(want));
       if (same && code !== "en") {
         try { localStorage.setItem("language", links[j].hreflang); } catch (error) {}
-        location.replace(links[j].getAttribute("href"));
+        location.replace(links[j].getAttribute("href").split("#")[0] + location.hash);
         return;
       }
     }

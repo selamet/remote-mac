@@ -92,7 +92,7 @@ case .link, .qr:
     if invocation.action == .link {
         print(link)
     } else {
-        TerminalQR(link)?.lines(color: colorful).forEach { print($0) }
+        TerminalQR(status.qr ?? link)?.lines(color: colorful).forEach { print($0) }
     }
 
 case .request(let request):

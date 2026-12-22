@@ -124,5 +124,19 @@
  "t123": "Copier",
  "t124": "Copié",
  "t125": "Comment fonctionne la commande",
- "t126": "Le code QR s'affiche dans le terminal ; autorise un appareil d'une seule touche."
+ "t126": "Le code QR s'affiche dans le terminal ; autorise un appareil d'une seule touche.",
+ "t127": "Se connecter à un Mac — Remote Mac",
+ "t128": "Quelqu'un a partagé son Mac avec toi via Remote Mac.",
+ "t129": "Lien de jumelage",
+ "t130": "Se connecter à ⟦ce Mac⟧",
+ "t131": "Quelqu'un a partagé son Mac avec toi. Ouvre ce lien dans Remote Mac pour te connecter ; le Mac demande à son propriétaire avant de te laisser entrer.",
+ "t132": "Ouvrir dans Remote Mac",
+ "t133": "Sur iPhone ou iPad",
+ "t134": "Installe Remote Mac, puis touche « Ouvrir dans Remote Mac » ci-dessus. Tu peux aussi scanner le code QR affiché sur le Mac.",
+ "t135": "Sur un Mac",
+ "t136": "Installe Remote Mac, puis clique sur « Ouvrir dans Remote Mac » ci-dessus. Ou copie le lien et colle-le dans l'onglet Se connecter.",
+ "t137": "Copier le lien",
+ "t138": "La clé se trouve après le # de cette adresse. Les navigateurs n'envoient jamais cette partie à un serveur, et cette page n'envoie rien.",
+ "t139": "Ce lien est incomplet. Redemande le lien ou scanne le code QR sur le Mac.",
+ "t140": "Le Mac"
 }

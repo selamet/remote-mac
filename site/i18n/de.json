@@ -124,5 +124,19 @@
  "t123": "Kopieren",
  "t124": "Kopiert",
  "t125": "So funktioniert der Befehl",
- "t126": "Der QR-Code erscheint im Terminal; ein Gerät lässt du mit einer Taste herein."
+ "t126": "Der QR-Code erscheint im Terminal; ein Gerät lässt du mit einer Taste herein.",
+ "t127": "Mit einem Mac verbinden — Remote Mac",
+ "t128": "Jemand hat seinen Mac über Remote Mac mit dir geteilt.",
+ "t129": "Kopplungslink",
+ "t130": "Mit ⟦diesem Mac⟧ verbinden",
+ "t131": "Jemand hat seinen Mac mit dir geteilt. Öffne diesen Link in Remote Mac, um dich zu verbinden; der Mac fragt seinen Besitzer, bevor er dich hereinlässt.",
+ "t132": "In Remote Mac öffnen",
+ "t133": "Auf iPhone oder iPad",
+ "t134": "Installiere Remote Mac und tippe dann oben auf „In Remote Mac öffnen“. Du kannst auch den QR-Code auf dem Mac scannen.",
+ "t135": "Auf einem Mac",
+ "t136": "Installiere Remote Mac und klicke dann oben auf „In Remote Mac öffnen“. Oder kopiere den Link und füge ihn im Tab „Verbinden“ ein.",
+ "t137": "Link kopieren",
+ "t138": "Der Schlüssel steht in dieser Adresse nach dem #. Browser senden diesen Teil nie an einen Server, und diese Seite sendet nichts.",
+ "t139": "Dieser Link ist unvollständig. Frag noch einmal nach dem Link oder scanne den QR-Code auf dem Mac.",
+ "t140": "Der Mac"
 }

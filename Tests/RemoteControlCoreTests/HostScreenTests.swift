@@ -20,6 +20,17 @@ private func status(sharing: Bool = true, screen: Bool = true, accessibility: Bo
         #expect(lines.last == "  " + HostScreen.keys)
     }
 
+    @Test func theQRCarriesTheAppLinkWhileTheShareableLinkIsShown() {
+        var state = status()
+        state.link = "https://remotemac.selamet.dev/pair#n=mini.local&k=ABCD"
+        state.qr = "remotemac://pair?n=mini.local&k=ABCD"
+        let lines = HostScreen.render(state, now: now, color: false)
+        #expect(lines.contains("  https://remotemac.selamet.dev/pair#n=mini.local&k=ABCD"))
+        let qr = TerminalQR("remotemac://pair?n=mini.local&k=ABCD")!.lines(color: false).map { "  " + $0 }
+        let start = lines.firstIndex(of: qr[1]).map { $0 - 1 }
+        #expect(start.map { Array(lines[$0..<($0 + qr.count)]) } == qr)
+    }
+
     @Test func aDeviceWaitingForAnAnswerIsShownWithItsCode() {
         var state = status()
         state.pending = [.init(id: "abc", device: "iPad Pro", code: "0421")]

@@ -18,9 +18,9 @@ public enum HostScreen {
         if let problem = status.problem {
             lines += ["  " + problem, ""]
         }
-        if let link = status.link, let qr = TerminalQR(link) {
+        if let link = status.link, let qr = TerminalQR(status.qr ?? link) {
             lines += qr.lines(color: color).map { "  " + $0 }
-            lines += ["", "  Scan with Remote Mac on your iPhone or iPad, or open this link on your own device:", "  " + link, ""]
+            lines += ["", "  Scan with Remote Mac on your iPhone or iPad, or send this link to the device that will connect:", "  " + link, ""]
         } else if status.listening == false {
             lines += ["  Starting…", ""]
         }

@@ -35,3 +35,34 @@ import Testing
     #expect(url.scheme == "remotemac")
     #expect(PairingCode(string: url.absoluteString) == code)
 }
+
+@Suite struct PairingWebLinkTests {
+    let code = PairingCode(name: "muhammed-macbook-air.local", address: "192.168.1.83", key: try! SharedKey(raw: Data(repeating: 7, count: 32)))
+
+    @Test func theWebLinkKeepsTheKeyAfterTheHashSoNoServerSeesIt() throws {
+        let link = code.webString
+        #expect(link.hasPrefix("https://remotemac.selamet.dev/pair#"))
+        let url = try #require(URL(string: link))
+        #expect(url.query == nil)
+        #expect(url.fragment?.contains("k=\(code.key.displayString)") == true)
+    }
+
+    @Test func bothFormsReadBackAsTheSameCode() {
+        #expect(PairingCode(string: code.webString) == code)
+        #expect(PairingCode(string: code.string) == code)
+        #expect(code.webURL.map { PairingCode(url: $0) } == code)
+    }
+
+    @Test func aLinkPastedAmongOtherWordsIsFound() {
+        #expect(PairingCode(findingIn: "Connect to my Mac: \(code.webString) thanks!") == code)
+        #expect(PairingCode(findingIn: "here:\n\(code.string)\n") == code)
+        #expect(PairingCode(findingIn: "nothing to see") == nil)
+    }
+
+    @Test func onlyOurOwnSiteCounts() {
+        let foreign = code.webString.replacingOccurrences(of: "remotemac.selamet.dev", with: "evil.example")
+        #expect(PairingCode(string: foreign) == nil)
+        let otherPath = code.webString.replacingOccurrences(of: "/pair#", with: "/other#")
+        #expect(PairingCode(string: otherPath) == nil)
+    }
+}

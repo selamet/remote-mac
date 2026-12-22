@@ -29,6 +29,8 @@ targets:
       path: App/RemoteMac.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        # https://remotemac.selamet.dev/pair#… opens the app; the site serves the matching association file.
+        com.apple.developer.associated-domains: ["applinks:remotemac.selamet.dev"]
     info:
       path: App/Info.plist
       properties:

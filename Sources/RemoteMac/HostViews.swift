@@ -84,7 +84,7 @@ struct HostPanel: View {
                         } else {
                             Button { showWindow() } label: { Label(L("Open window"), systemImage: "macwindow") }
                                 .buttonStyle(TileButtonStyle(primary: true))
-                            if let url = code.url {
+                            if let url = code.webURL {
                                 ShareLink(item: url) { Label(L("Share"), systemImage: "square.and.arrow.up") }
                                     .buttonStyle(TileButtonStyle(primary: false))
                             }

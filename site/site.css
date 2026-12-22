@@ -321,11 +321,25 @@ footer .by { margin-left: auto; display: inline-flex; align-items: baseline; gap
 .command.run a { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .command.run a:hover { text-decoration: underline; }
 
+/* ---------- The page a pairing link opens ---------- */
+.pair .pairing { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); padding-top: clamp(28px, 5vw, 64px); }
+.pair .pairing h1 { font-size: clamp(40px, 5.6vw, 76px); }
+.pair .pairing .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.pair button.pill { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.pair .home.mac { position: static; justify-self: center; transform: rotate(-2deg); max-width: 100%; }
+.pair .home.mac [data-name] { display: block; font: 600 17px var(--mono); overflow-wrap: anywhere; }
+.pair .pairing-steps { margin-top: clamp(48px, 7vw, 88px); }
+.pair .pairing-steps .pill { align-self: flex-start; margin-top: auto; }
+.pair .pairing-note { margin-top: 22px; font-size: 15px; color: var(--muted); max-width: 46em; }
+.pair [hidden] { display: none !important; }
+
 @media (max-width: 900px) {
   .hero, .safe { grid-template-columns: 1fr; }
   .why, .steps { grid-template-columns: 1fr; }
   .feature, .feature.wide { grid-column: span 12; }
   .install { grid-template-columns: minmax(0, 1fr); }
+  .pair .pairing { grid-template-columns: minmax(0, 1fr); }
+  .pair .home.mac { justify-self: start; }
   .command.run { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .command.run .line { justify-self: start; }
   .top nav a:not(.keep) { display: none; }

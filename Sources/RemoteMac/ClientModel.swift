@@ -39,8 +39,9 @@ final class ClientModel: ObservableObject {
     /// The optional account; connecting with a key works the same without it.
     let account = MacIdentity.account
 
-    @Published var host: String
-    @Published var keyText: String
+    /// A pairing link pasted into either field fills both.
+    @Published var host: String { didSet { if host != oldValue { takeLink(from: host) } } }
+    @Published var keyText: String { didSet { if keyText != oldValue { takeLink(from: keyText) } } }
     @Published private(set) var screen = Screen.connect
     @Published private(set) var formError: String?
     @Published private(set) var framesPerSecond = 0
@@ -127,6 +128,32 @@ final class ClientModel: ObservableObject {
     func connect() {
         reconnect.reset()
         open()
+    }
+
+    /// Splits a pasted pairing link (either form, alone or inside a message) into the Mac's name and key.
+    private func takeLink(from text: String) {
+        guard text.contains("pair"), let code = PairingCode(findingIn: text) else { return }
+        apply(code)
+    }
+
+    private func apply(_ code: PairingCode) {
+        // The name survives a change of address; the relay still finds the Mac when it is on another network.
+        host = code.name
+        keyText = code.key.displayString
+        formError = nil
+    }
+
+    /// A pairing link opened on this Mac, from a browser, a message or the `open` command: connect to it,
+    /// unless a session is already running.
+    func open(link url: URL) {
+        guard let code = PairingCode(url: url) else { return }
+        switch screen {
+        case .connect, .ended:
+            apply(code)
+            connect()
+        default:
+            apply(code)
+        }
     }
 
     // MARK: - Connecting through the account

@@ -15,6 +15,10 @@ LANGUAGES = [("en", "English"), ("tr", "Türkçe"), ("de", "Deutsch"), ("es", "E
              ("it", "Italiano"), ("pt-BR", "Português (Brasil)"), ("ru", "Русский"), ("ja", "日本語"),
              ("ko", "한국어"), ("zh-Hans", "简体中文")]
 PAGES = ["index.html", "privacy.html"]
+# Built in every language but kept out of the sitemap and search: the page a shared pairing link opens.
+UNLISTED = ["pair.html"]
+# Where a page is served when that differs from its file name.
+PATHS = {"index.html": "", "pair.html": "pair/"}
 # The locale link previews expect for each language.
 LOCALES = {"en": "en_US", "tr": "tr_TR", "de": "de_DE", "es": "es_ES", "fr": "fr_FR", "it": "it_IT",
            "pt-BR": "pt_BR", "ru": "ru_RU", "ja": "ja_JP", "ko": "ko_KR", "zh-Hans": "zh_CN"}
@@ -25,7 +29,7 @@ def base(code):
 
 
 def address(code, page):
-    return base(code) + ("" if page == "index.html" else page)
+    return base(code) + PATHS.get(page, page)
 
 
 def render(template, texts, code, page, offered):
@@ -118,11 +122,11 @@ def main():
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
-    for page in PAGES:
+    for page in PAGES + UNLISTED:
         template = (ROOT / "src" / page).read_text(encoding="utf-8")
         for code, table in tables.items():
-            target = OUT / address(code, "index.html" if page == "index.html" else page).lstrip("/")
-            if page == "index.html":
+            target = OUT / address(code, page).lstrip("/")
+            if address(code, page).endswith("/"):
                 target = target / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(render(template, table, code, page, offered), encoding="utf-8")
@@ -133,6 +137,8 @@ def main():
     for name in ["site.css", "site.js", "favicon.svg", "apple-touch-icon.png", "install.sh"]:
         shutil.copy(ROOT / name, OUT / name)
     shutil.copytree(ROOT / "shots", OUT / "shots")
+    # Lets the iPhone and iPad app open /pair links itself instead of the browser.
+    shutil.copytree(ROOT / "well-known", OUT / ".well-known")
     if (ROOT / "RemoteMac.dmg").exists():
         shutil.copy(ROOT / "RemoteMac.dmg", OUT / "RemoteMac.dmg")
         # The same image under its version: Homebrew's cask pins a version and the image's checksum.

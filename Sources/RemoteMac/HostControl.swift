@@ -50,7 +50,8 @@ final class HostControl {
             problem: model.problemInEnglish,
             name: code?.name,
             address: code?.address,
-            link: model.sharing && model.ready ? code?.string : nil,
+            link: model.sharing && model.ready ? code?.webString : nil,
+            qr: model.sharing && model.ready ? code?.string : nil,
             session: zip(model.connectedDevice, model.connectedSince).map { .init(device: $0, since: $1) },
             pending: model.approvals.map { .init(id: $0.id.uuidString.lowercased(), device: $0.device.name, code: $0.code) }
                 + model.introductions.map { .init(id: $0.id, device: "\($0.deviceName) (\($0.email))", code: "") },

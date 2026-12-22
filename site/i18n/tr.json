@@ -124,5 +124,19 @@
  "t123": "Kopyala",
  "t124": "Kopyalandı",
  "t125": "Komut nasıl çalışır",
- "t126": "QR kodu terminalde çıkar, bağlanmak isteyen cihaza tek tuşla izin verirsin."
+ "t126": "QR kodu terminalde çıkar, bağlanmak isteyen cihaza tek tuşla izin verirsin.",
+ "t127": "Bir Mac'e bağlan — Remote Mac",
+ "t128": "Biri Mac'ini Remote Mac ile seninle paylaştı.",
+ "t129": "Eşleşme bağlantısı",
+ "t130": "⟦Bu Mac'e⟧ bağlan",
+ "t131": "Biri Mac'ini seninle paylaştı. Bağlanmak için bu bağlantıyı Remote Mac'te aç; Mac, seni içeri almadan önce sahibine sorar.",
+ "t132": "Remote Mac'te aç",
+ "t133": "iPhone ya da iPad'de",
+ "t134": "Remote Mac'i kur, sonra yukarıdaki Remote Mac'te aç düğmesine dokun. Mac'teki QR kodu okutarak da bağlanabilirsin.",
+ "t135": "Mac'te",
+ "t136": "Remote Mac'i kur, sonra yukarıdaki Remote Mac'te aç düğmesine tıkla. Ya da bağlantıyı kopyalayıp Bağlan sekmesine yapıştır.",
+ "t137": "Bağlantıyı kopyala",
+ "t138": "Anahtar bu adreste # işaretinden sonra duruyor. Tarayıcılar bu kısmı hiçbir sunucuya göndermez, bu sayfa da hiçbir yere bir şey göndermez.",
+ "t139": "Bu bağlantı eksik. Bağlantıyı yeniden iste ya da Mac'teki QR kodu okut.",
+ "t140": "Mac"
 }

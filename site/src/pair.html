@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>{{t127}}</title>
+<meta name="description" content="{{t128}}">
+<meta property="og:title" content="{{t127}}">
+<meta property="og:description" content="{{t128}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{url}}">
+{{social}}
+{{alternates}}
+<meta name="theme-color" content="#C7E5BB">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Unbounded:wght@300;600;700;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="backdrop"></div>
+<div class="ring one"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="0.9 1.3"/></svg></div>
+<div class="ring two"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="0.9 1.3"/></svg></div>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="{{base}}"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="11" y="27" width="78" height="46" rx="23" fill="none" stroke="#399E8E" stroke-width="13" stroke-dasharray="2.3 3.1"/><rect x="37" y="43" width="26" height="14" rx="7" fill="#111"/></svg><span>Remote Mac</span></a>
+  <nav><a class="keep" href="{{base}}">{{t087}}</a></nav>
+  {{languages}}
+</header>
+<main class="pair">
+  <section class="hero pairing">
+    <div>
+      <span class="eyebrow">{{t129}}</span>
+      <h1>{{t130}}</h1>
+      <p class="lede" data-valid>{{t131}}</p>
+      <p class="lede" data-invalid hidden>{{t139}}</p>
+      <div class="actions" data-valid>
+        <a class="pill" href="#" data-open>{{t132}}</a>
+        <button type="button" class="pill quiet" data-copy-page data-copied="{{t124}}">{{t137}}</button>
+      </div>
+    </div>
+    <div class="home mac" data-valid aria-live="polite">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="11" y="27" width="78" height="46" rx="23" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="13" stroke-dasharray="2.3 3.1"/><rect x="11" y="27" width="78" height="46" rx="23" fill="none" stroke="#399E8E" stroke-width="13" stroke-dasharray="2.3 3.1"/><rect x="37" y="43" width="26" height="14" rx="7" fill="#F4FBCF"/></svg>
+      <div><small>{{t140}}</small><span data-name></span></div>
+    </div>
+  </section>
+
+  <div class="install pairing-steps" data-valid>
+    <div class="card command">
+      <h3>{{t133}}</h3>
+      <p>{{t134}}</p>
+      <span class="pill soon"><span class="dot"></span>{{t008}}</span>
+    </div>
+    <div class="card command">
+      <h3>{{t135}}</h3>
+      <p>{{t136}}</p>
+      <a class="pill quiet" href="/RemoteMac.dmg" download>{{t009}} <small>.dmg</small></a>
+    </div>
+  </div>
+  <p class="fine pairing-note">{{t138}}</p>
+</main>
+<footer>
+  <span>© 2026 Remote Mac</span>
+  <a href="{{base}}privacy.html">{{t004}}</a>
+  <span class="by">by <a class="sitemark" href="https://selamet.dev" aria-label="selamet.dev"><i>/</i>s.<em>{9}</em>v<i>/</i></a></span>
+</footer>
+</div>
+<script src="/site.js"></script>
+</body>
+</html>

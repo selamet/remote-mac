@@ -80,14 +80,16 @@ public struct HostSnapshot: Codable, Equatable, Sendable {
     /// This Mac's network name and address, as the pairing code carries them.
     public var name: String?
     public var address: String?
-    /// The pairing link: what the QR code encodes.
+    /// The pairing link to share: `https://remotemac.selamet.dev/pair#…`.
     public var link: String?
+    /// What the QR code encodes: `remotemac://pair?…`, which every version of the apps reads.
+    public var qr: String?
     public var session: Session?
     public var pending: [Pending]
     public var trusted: [Trusted]
 
     public init(version: String, sharing: Bool, screenRecording: Bool, accessibility: Bool, listening: Bool,
-                problem: String? = nil, name: String? = nil, address: String? = nil, link: String? = nil,
+                problem: String? = nil, name: String? = nil, address: String? = nil, link: String? = nil, qr: String? = nil,
                 session: Session? = nil, pending: [Pending] = [], trusted: [Trusted] = []) {
         self.version = version
         self.sharing = sharing
@@ -98,6 +100,7 @@ public struct HostSnapshot: Codable, Equatable, Sendable {
         self.name = name
         self.address = address
         self.link = link
+        self.qr = qr
         self.session = session
         self.pending = pending
         self.trusted = trusted

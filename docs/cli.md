@@ -64,10 +64,15 @@ remote-mac deny [id]
 remote-mac forget "Ayşe's iPad"  # by name or by id
 remote-mac disconnect
 remote-mac new-key --yes
-remote-mac link                  # the pairing link alone
+remote-mac link                  # the pairing link alone, to send in a message
 remote-mac qr                    # the QR code alone
 remote-mac open                  # the app's window
 ```
+
+The link looks like `https://remotemac.selamet.dev/pair#n=…&a=…&k=…`. Chat apps show it as a link. It opens a page with
+an Open in Remote Mac button, or the app itself on an iPhone or iPad whose Remote Mac knows the site. The key is after the `#`, which browsers never
+send to a server. Pasting the whole link into either field of the Connect tab on a Mac fills both. The QR code carries
+the same details as `remotemac://pair?…`.
 
 `status`, `devices` and every command that changes something take `--json`. Exit codes:
 

@@ -28,6 +28,11 @@ struct RootView: View {
     var body: some View {
         screens
         .sheet(isPresented: $host.settingsShown) { SettingsView(model: host) }
+        // remotemac://pair?… and https://remotemac.selamet.dev/pair#… land here.
+        .onOpenURL { url in
+            navigation.tab = .connect
+            model.open(link: url)
+        }
         .onAppear {
             // `open -a "Remote Mac" --args -openSettings YES` lands on the settings.
             if UserDefaults.standard.bool(forKey: "openSettings") { host.settingsShown = true }
