@@ -496,10 +496,10 @@ class AccountTests(unittest.TestCase):
     def test_a_mac_records_where_it_waits_at_the_relay(self):
         body = self.sign_in(name="Mac mini", kind="mac-host")
         relay_id = base64.b64encode(b"R" * 16).decode()
-        status, _ = self.call("PUT", "/v1/device", {"name": "Evdeki Mac", "relay_id": relay_id}, token=body["token"])
+        status, _ = self.call("PUT", "/v1/device", {"name": "Mac at home", "relay_id": relay_id}, token=body["token"])
         self.assertEqual(status, 200)
         _, me = self.call("GET", "/v1/me", token=body["token"])
-        self.assertEqual((me["devices"][0]["name"], me["devices"][0]["relay_id"]), ("Evdeki Mac", relay_id))
+        self.assertEqual((me["devices"][0]["name"], me["devices"][0]["relay_id"]), ("Mac at home", relay_id))
         status, error = self.call("PUT", "/v1/device", {"relay_id": "nope"}, token=body["token"])
         self.assertEqual((status, error["error"]), (400, "bad_device"))
 

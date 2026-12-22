@@ -103,10 +103,10 @@ private final class Service: @unchecked Sendable {
     let client = service.client
     let relay = Data(repeating: 9, count: 16)
 
-    try await client.updateDevice(token: "T", name: "Evdeki Mac", relayID: relay)
+    try await client.updateDevice(token: "T", name: "Mac at home", relayID: relay)
     #expect(service.last?.httpMethod == "PUT")
     #expect(service.last?.url?.path == "/v1/device")
-    #expect(try service.sentBody()["name"] as? String == "Evdeki Mac")
+    #expect(try service.sentBody()["name"] as? String == "Mac at home")
     #expect(try service.sentBody()["relay_id"] as? String == relay.base64EncodedString())
 
     try await client.updateDevice(token: "T", name: nil, relayID: relay)

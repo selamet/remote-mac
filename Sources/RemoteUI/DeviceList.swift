@@ -25,7 +25,7 @@ public struct CountBadge: View {
             .font(Theme.mono(11, .bold)).foregroundStyle(Theme.ink)
             .padding(.horizontal, 7).frame(minWidth: 22, minHeight: 20)
             .background(Theme.lemon, in: Capsule())
-            .accessibilityLabel(L("\(count) cihaz"))
+            .accessibilityLabel(L("\(count) devices"))
     }
 }
 
@@ -69,9 +69,9 @@ public struct DeviceList: View {
                 Text(row.detail).font(Theme.font(12)).foregroundStyle(Theme.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button(L("Kaldır")) { remove(row) }
+            Button(L("Remove")) { remove(row) }
                 .buttonStyle(PillButtonStyle(primary: false))
-                .accessibilityLabel(L("\(row.name) cihazını kaldır"))
+                .accessibilityLabel(L("Remove \(row.name)"))
         }
         .frame(height: Self.rowHeight)
     }

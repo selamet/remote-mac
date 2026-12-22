@@ -113,7 +113,7 @@ final class HostModel: ObservableObject {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "Remote Mac"
-            content.body = L("\(device.name) bu Mac'e bağlandı.")
+            content.body = L("\(device.name) connected to this Mac.")
             center.add(UNNotificationRequest(identifier: "client-connected", content: content, trigger: nil))
         }
     }
@@ -171,9 +171,9 @@ final class HostModel: ObservableObject {
             self.server = server
             problem = nil
         } catch is KeyStoreError {
-            problem = L("Anahtar Keychain'e yazılamadı")
+            problem = L("The key couldn't be written to the Keychain")
         } catch {
-            problem = L("47800 ve 47801 numaralı kapılar açılamadı")
+            problem = L("Ports 47800 and 47801 couldn't be opened")
         }
     }
 
@@ -222,7 +222,7 @@ final class HostModel: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            problem = L("Girişte başlatma ayarlanamadı")
+            problem = L("Couldn't set up starting at login")
         }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }

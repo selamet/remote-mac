@@ -37,26 +37,26 @@ struct HomeView: View {
                 try? await Task.sleep(for: .seconds(10))
             }
         }
-        .alert(L("E-postayla bağlan"), isPresented: $askingByEmail) {
-            TextField(L("ornek@eposta.com"), text: $askEmail)
+        .alert(L("Connect by email"), isPresented: $askingByEmail) {
+            TextField(L("name@email.com"), text: $askEmail)
                 .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button(L("İstek gönder")) { model.ask(email: askEmail) }
-            Button(L("Vazgeç"), role: .cancel) {}
+            Button(L("Send request")) { model.ask(email: askEmail) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("Bağlanmak istediğin kişinin Remote Mac hesabındaki e-posta adresini yaz. Onun Mac'inde onay istenir."))
+            Text(L("Type the email address of the Remote Mac account of the person you want to connect to. Approval is asked for on their Mac."))
         }
-        .alert(L("Yeniden adlandır"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(L("Ad"), text: $newName)
-            Button(L("Kaydet")) { if let renaming { model.rename(renaming.code, to: newName) } }
-            Button(L("Vazgeç"), role: .cancel) {}
+        .alert(L("Rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(L("Name"), text: $newName)
+            Button(L("Save")) { if let renaming { model.rename(renaming.code, to: newName) } }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("Boş bırakırsan Mac'in kendi adı kullanılır."))
+            Text(L("Leave it empty to use the Mac's own name."))
         }
         .confirmationDialog("\(forgetting?.title ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
-            Button(L("Unut"), role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
-            Button(L("Vazgeç"), role: .cancel) {}
+            Button(L("Forget"), role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("Yeniden bağlanmak için Mac'teki kodu bir kez daha taraman gerekir."))
+            Text(L("To connect again you'll need to scan the code on the Mac once more."))
         }
     }
 
@@ -67,8 +67,8 @@ struct HomeView: View {
             header.riseIn()
             Spacer(minLength: 18)
             VStack(alignment: .leading, spacing: 12) {
-                Eyebrow(L("Uzaktan masaüstü"))
-                Headline(L("Mac'in\n"), L("cebinde"), size: 44)
+                Eyebrow(L("Remote desktop"))
+                Headline(L("Your Mac,\n"), L("in your pocket"), size: 44)
             }
             .riseIn(delay: 0.06)
             Spacer(minLength: 18)
@@ -119,9 +119,9 @@ struct HomeView: View {
 
     private func pitch(headline: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Eyebrow(L("Uzaktan masaüstü"))
-            Headline(L("Mac'in\n"), L("her yerde\nyanında"), size: headline)
-            Text(L("Evde aynı ağdan, dışarıda internet üzerinden. Klavye ve fare bağlarsan iPad, Mac'inin ikinci ekranı gibi çalışır."))
+            Eyebrow(L("Remote desktop"))
+            Headline(L("Your Mac,\n"), L("with you\neverywhere"), size: headline)
+            Text(L("On the same network at home, over the internet when you're out. Connect a keyboard and mouse and your iPad works like your Mac's second screen."))
                 .font(Theme.font(17)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 440, alignment: .leading)
             actions.frame(maxWidth: 380).padding(.top, 10)
@@ -136,7 +136,7 @@ struct HomeView: View {
             LogoMark().frame(width: 40, height: 40)
             Text("Remote Mac").font(Theme.display(16, .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
             Spacer()
-            HeaderIconButton(symbol: "gearshape.fill", label: L("Ayarlar")) { settingsShown = true }
+            HeaderIconButton(symbol: "gearshape.fill", label: L("Settings")) { settingsShown = true }
         }
     }
 
@@ -185,20 +185,20 @@ struct HomeView: View {
 
     private func status(_ host: SavedHost) -> Status {
         switch model.presence[host.code.key.raw] {
-        case .local: Status(label: L("Çevrimiçi"), detail: L("Aynı ağda"), online: true)
-        case .remote: Status(label: L("Çevrimiçi"), detail: L("İnternet üzerinden"), online: true)
-        case .offline: Status(label: L("Çevrimdışı"), detail: L("Şu an ulaşılamıyor"), online: false)
-        case nil: Status(label: L("Aranıyor…"), detail: L("Mac aranıyor"), online: nil)
+        case .local: Status(label: L("Online"), detail: L("On the same network"), online: true)
+        case .remote: Status(label: L("Online"), detail: L("Over the internet"), online: true)
+        case .offline: Status(label: L("Offline"), detail: L("Can't be reached right now"), online: false)
+        case nil: Status(label: L("Searching…"), detail: L("Looking for the Mac"), online: nil)
         }
     }
 
     private func lastSeen(_ date: Date?) -> String? {
         guard let date else { return nil }
-        if Date().timeIntervalSince(date) < 60 { return L("Son bağlantı az önce") }
+        if Date().timeIntervalSince(date) < 60 { return L("Last connected just now") }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = L10n.current.locale
         formatter.unitsStyle = .full
-        return L("Son bağlantı ") + formatter.localizedString(for: date, relativeTo: Date())
+        return L("Last connected ") + formatter.localizedString(for: date, relativeTo: Date())
     }
 
     /// A saved Mac. A touch connects; holding it offers a new name or forgetting it.
@@ -209,7 +209,7 @@ struct HomeView: View {
                 VStack(spacing: 14) {
                     HStack(spacing: 8) {
                         LogoMark().frame(width: 22, height: 22)
-                        Text(L("KAYITLI MAC")).font(Theme.display(10, .semibold)).tracking(1.8)
+                        Text(L("SAVED MAC")).font(Theme.display(10, .semibold)).tracking(1.8)
                             .foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
                         Spacer(minLength: 8)
                         HStack(spacing: 6) {
@@ -228,7 +228,7 @@ struct HomeView: View {
                                     Text("ms").font(Theme.font(12, .semibold))
                                 }
                                 .foregroundStyle(Theme.ink)
-                                Text(L("son seferde")).font(Theme.font(10, .medium)).foregroundStyle(Theme.muted)
+                                Text(L("last time")).font(Theme.font(10, .medium)).foregroundStyle(Theme.muted)
                             }
                         } else {
                             Image(systemName: "desktopcomputer").font(.system(size: side * 0.24)).foregroundStyle(Theme.ink)
@@ -248,11 +248,11 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(L("Bağlanmak için dokun"))
+        .accessibilityHint(L("Tap to connect"))
         .contextMenu {
-            Button { model.connect(toSaved: host.code) } label: { Label(L("Bağlan"), systemImage: "arrow.right") }
-            Button { newName = host.nickname ?? ""; renaming = host } label: { Label(L("Yeniden adlandır"), systemImage: "pencil") }
-            Button(role: .destructive) { forgetting = host } label: { Label(L("Unut"), systemImage: "trash") }
+            Button { model.connect(toSaved: host.code) } label: { Label(L("Connect"), systemImage: "arrow.right") }
+            Button { newName = host.nickname ?? ""; renaming = host } label: { Label(L("Rename"), systemImage: "pencil") }
+            Button(role: .destructive) { forgetting = host } label: { Label(L("Forget"), systemImage: "trash") }
         }
     }
 
@@ -261,7 +261,7 @@ struct HomeView: View {
             VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     LogoMark().frame(width: 22, height: 22)
-                    Text(L("MAC BEKLENİYOR")).font(Theme.display(10, .semibold)).tracking(1.8)
+                    Text(L("WAITING FOR A MAC")).font(Theme.display(10, .semibold)).tracking(1.8)
                         .foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
                     Spacer(minLength: 8)
                 }
@@ -270,8 +270,8 @@ struct HomeView: View {
                 }
                 .frame(width: side, height: side * 0.62)
                 VStack(spacing: 4) {
-                    Text(L("Henüz bir Mac yok")).font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-                    Text(L("Mac'te Remote Mac'i aç, kodu tara")).font(Theme.font(13)).foregroundStyle(Theme.muted)
+                    Text(L("No Mac yet")).font(Theme.display(18, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                    Text(L("Open Remote Mac on the Mac, scan the code")).font(Theme.font(13)).foregroundStyle(Theme.muted)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -282,13 +282,13 @@ struct HomeView: View {
     private var actions: some View {
         VStack(spacing: 12) {
             if let saved = shownHost {
-                Button { model.connect(toSaved: saved.code) } label: { Label(L("Bağlan"), systemImage: "arrow.right") }
+                Button { model.connect(toSaved: saved.code) } label: { Label(L("Connect"), systemImage: "arrow.right") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
-                    .accessibilityLabel(L("\(saved.title) ile bağlan"))
-                Button { model.startScanning() } label: { Label(L("Başka bir Mac'in kodunu tara"), systemImage: "qrcode.viewfinder") }
+                    .accessibilityLabel(L("Connect to \(saved.title)"))
+                Button { model.startScanning() } label: { Label(L("Scan another Mac's code"), systemImage: "qrcode.viewfinder") }
                     .buttonStyle(PillButtonStyle(primary: false, large: true))
             } else {
-                Button { model.startScanning() } label: { Label(L("Kodu tara"), systemImage: "qrcode.viewfinder") }
+                Button { model.startScanning() } label: { Label(L("Scan code"), systemImage: "qrcode.viewfinder") }
                     .buttonStyle(PillButtonStyle(primary: true, large: true))
             }
             EmailConnectButton(account: model.account) { askingByEmail = true }
@@ -299,10 +299,10 @@ struct HomeView: View {
     private var steps: some View {
         SoftCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(L("Nasıl çalışır")).font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-                step("macwindow", L("Mac'te Remote Mac'i aç"), L("“Bu Mac'i paylaş” sekmesinde kod hazır."))
-                step("qrcode.viewfinder", L("Kodu tara"), L("Bir kez; sonra tek dokunuş yeter."))
-                step("lock.shield", L("Mac'te onayla"), L("Yeni cihazı ilk seferde sen içeri alırsın."))
+                Text(L("How it works")).font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                step("macwindow", L("Open Remote Mac on the Mac"), L("The code is waiting on the “Share this Mac” tab."))
+                step("qrcode.viewfinder", L("Scan code"), L("Once; after that a single tap is enough."))
+                step("lock.shield", L("Approve on the Mac"), L("You let a new device in yourself the first time."))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -311,10 +311,10 @@ struct HomeView: View {
     private var gestures: some View {
         SoftCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(L("Parmaklarınla")).font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-                step("hand.draw", L("İki parmak"), L("Sayfayı kaydırır."))
-                step("rectangle.3.group", L("Üç parmak"), L("Yana masaüstü değiştirir, yukarı Mission Control."))
-                step("keyboard", L("Klavye ve fare"), L("Bağlıysa kısayollarıyla birlikte Mac'e gider."))
+                Text(L("With your fingers")).font(Theme.display(15, .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
+                step("hand.draw", L("Two fingers"), L("Scroll the page."))
+                step("rectangle.3.group", L("Three fingers"), L("Sideways switches desktops, up opens Mission Control."))
+                step("keyboard", L("Keyboard and mouse"), L("If connected, they go to the Mac along with their shortcuts."))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -338,7 +338,7 @@ struct SettingsSheet: View {
     @State private var forgetting: SavedHost?
 
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("geliştirme")
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L("development")
     }
 
     var body: some View {
@@ -347,42 +347,42 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        Text(L("Ayarlar")).font(Theme.display(26, .bold)).tracking(-0.7).foregroundStyle(Theme.ink)
+                        Text(L("Settings")).font(Theme.display(26, .bold)).tracking(-0.7).foregroundStyle(Theme.ink)
                         Spacer()
-                        Button(L("Bitti")) { dismiss() }.buttonStyle(PillButtonStyle(primary: true))
+                        Button(L("Done")) { dismiss() }.buttonStyle(PillButtonStyle(primary: true))
                     }
 
-                    section(L("Hesap")) { AccountSection(model: model.account, offersApple: true) }
+                    section(L("Account")) { AccountSection(model: model.account, offersApple: true) }
 
-                    section(L("Kayıtlı Mac'ler")) {
+                    section(L("Saved Macs")) {
                         ForEach(model.hosts.all, id: \.code.key.raw) { host in
                             HStack(spacing: 12) {
                                 StepBadge(symbol: "desktopcomputer").frame(width: 40, height: 40)
                                 Text(host.title).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 8)
-                                Button(L("Unut")) { forgetting = host }
+                                Button(L("Forget")) { forgetting = host }
                                     .buttonStyle(.plain).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink)
                                     .accessibilityLabel("\(host.title) unut")
                             }
                         }
                         if model.hosts.all.isEmpty {
-                            row(L("Kayıtlı Mac yok"), L("Bir kodu taradığında Mac burada görünür."))
+                            row(L("No saved Macs"), L("A Mac shows up here once you scan a code."))
                         }
                     }
 
-                    section(L("Dokunma ve klavye")) {
-                        toggle(L("İzleme dörtgeni kipi"), L("Parmak imleci iter; kapalıyken dokunduğun yere tıklar."), $model.trackpadMode)
+                    section(L("Touch and keyboard")) {
+                        toggle(L("Trackpad mode"), L("Your finger pushes the pointer; when off, it clicks where you touch."), $model.trackpadMode)
                         Divider().opacity(0.4)
-                        toggle(L("Oto klavye"), L("Mac'te bir yazı alanına tıklayınca klavye kendiliğinden açılır."), $model.autoKeyboard)
+                        toggle(L("Auto keyboard"), L("The keyboard opens by itself when you click a text field on the Mac."), $model.autoKeyboard)
                     }
 
-                    section(L("Dil")) { LanguagePicker() }
+                    section(L("Language")) { LanguagePicker() }
 
-                    section(L("Ses ve görüntü")) {
-                        toggle(L("Mac'in sesi"), L("Mac'te çalan ses bu cihazdan duyulur."), $model.soundOn)
+                    section(L("Sound and picture")) {
+                        toggle(L("The Mac's sound"), L("Sound playing on the Mac is heard from this device."), $model.soundOn)
                         Divider().opacity(0.4)
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(L("Görüntü kalitesi")).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
+                            Text(L("Picture quality")).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
                             ForEach(StreamQuality.allCases, id: \.self) { option in
                                 Button { model.quality = option } label: {
                                     HStack(spacing: 10) {
@@ -403,7 +403,7 @@ struct SettingsSheet: View {
                     }
 
                     HStack {
-                        Text(L("Sürüm \(version)")).font(Theme.mono(11)).foregroundStyle(Theme.muted)
+                        Text(L("Version \(version)")).font(Theme.mono(11)).foregroundStyle(Theme.muted)
                         Spacer()
                         PoweredBy()
                     }
@@ -413,10 +413,10 @@ struct SettingsSheet: View {
             }
         }
         .confirmationDialog("\(forgetting?.title ?? "Bu Mac") unutulsun mu?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), titleVisibility: .visible) {
-            Button(L("Unut"), role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
-            Button(L("Vazgeç"), role: .cancel) {}
+            Button(L("Forget"), role: .destructive) { if let forgetting { model.forget(forgetting.code) } }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(L("Yeniden bağlanmak için Mac'teki kodu bir kez daha taraman gerekir."))
+            Text(L("To connect again you'll need to scan the code on the Mac once more."))
         }
     }
 
@@ -448,7 +448,7 @@ private struct EmailConnectButton: View {
 
     var body: some View {
         if account.signedIn {
-            Button(action: action) { Label(L("E-postayla bağlan"), systemImage: "envelope") }
+            Button(action: action) { Label(L("Connect by email"), systemImage: "envelope") }
                 .buttonStyle(PillButtonStyle(primary: false, large: true))
         }
     }
@@ -465,19 +465,19 @@ private struct AccountMacs: View {
         if !macs.isEmpty {
             SoftCard(padding: 18) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Eyebrow(L("Hesabındaki Mac'ler"))
+                    Eyebrow(L("Macs on your account"))
                     ForEach(macs) { mac in
                         HStack(spacing: 12) {
                             StepBadge(symbol: "desktopcomputer").frame(width: 40, height: 40)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(mac.name).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text(L("İlk bağlantıda Mac'te bir kez onay istenir"))
+                                Text(L("Approval is asked for once on the Mac at the first connection"))
                                     .font(Theme.font(12)).foregroundStyle(Theme.muted)
                             }
                             Spacer(minLength: 8)
-                            Button(L("Bağlan")) { ask(mac) }
+                            Button(L("Connect")) { ask(mac) }
                                 .buttonStyle(PillButtonStyle(primary: false))
-                                .accessibilityLabel(L("\(mac.name) ile bağlan"))
+                                .accessibilityLabel(L("Connect to \(mac.name)"))
                         }
                     }
                 }

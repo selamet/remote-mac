@@ -50,7 +50,7 @@ struct RootView: View {
                 Spacer()
             }
             .overlay(alignment: .trailing) {
-                HeaderIconButton(symbol: "gearshape.fill", label: L("Ayarlar")) { host.settingsShown = true }
+                HeaderIconButton(symbol: "gearshape.fill", label: L("Settings")) { host.settingsShown = true }
             }
             .padding(.top, 14).padding(.horizontal, 20)
         }
@@ -82,11 +82,11 @@ struct RootView: View {
                     VStack(spacing: 16) {
                         HStack(spacing: 8) {
                             PulsingDot(color: Theme.teal)
-                            Eyebrow(L("Bağlantı koptu"))
+                            Eyebrow(L("Connection dropped"))
                         }
-                        Headline(L("Yeniden "), L("bağlanıyor"), size: 28)
+                        Headline(L("Re"), L("connecting"), size: 28)
                         Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
-                        Button(L("Vazgeç")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                        Button(L("Cancel")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
                     }
                     .frame(width: 320)
                 }
@@ -105,8 +105,8 @@ struct SideTabs: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            item(.share, L("Bu Mac'i paylaş"), symbol: "display", dot: sharing)
-            item(.connect, L("Bağlan"), symbol: "arrow.up.right")
+            item(.share, L("Share this Mac"), symbol: "display", dot: sharing)
+            item(.connect, L("Connect"), symbol: "arrow.up.right")
         }
         .padding(4)
         .background(Color.white.opacity(0.85), in: Capsule())
@@ -130,7 +130,7 @@ struct SideTabs: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dot ? (connected ? L("\(title), bir cihaz bağlı") : L("\(title), açık")) : title)
+        .accessibilityLabel(dot ? (connected ? L("\(title), a device is connected") : L("\(title), on")) : title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -144,11 +144,11 @@ struct ShareOffView: View {
             SoftBackground()
             VStack(spacing: 18) {
                 StepBadge(symbol: "display").frame(width: 96, height: 96)
-                Headline(L("Bu Mac'i "), L("paylaş"), size: 36)
-                Text(L("Açınca bu Mac'e iPhone'undan, iPad'inden ya da başka bir Mac'ten bağlanabilirsin. İki izin ister, sonra bir kod gösterir. İstediğin an kapatırsın."))
+                Headline(L("Share "), L("this Mac"), size: 36)
+                Text(L("Turn it on and you can connect to this Mac from your iPhone, your iPad or another Mac. It asks for two permissions, then shows a code. Turn it off whenever you like."))
                     .font(Theme.font(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
-                Button { host.startSharing() } label: { Label(L("Paylaşımı aç"), systemImage: "arrow.right") }
+                Button { host.startSharing() } label: { Label(L("Turn on sharing"), systemImage: "arrow.right") }
                     .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
             }
             .padding(40)
@@ -169,31 +169,31 @@ struct ConnectView: View {
             HStack(spacing: 48) {
                 VStack(alignment: .leading, spacing: 18) {
                     LogoMark().frame(width: 84, height: 84)
-                    Eyebrow(L("Uzaktan masaüstü"))
-                    Headline(L("Her yerden\n"), L("Mac'ine bağlan"), size: 42)
-                    Text(L("Ekranı gör, klavye ve fareyle kullan. Ağır iş Mac'inde kalır."))
+                    Eyebrow(L("Remote desktop"))
+                    Headline(L("Connect to your Mac\n"), L("from anywhere"), size: 42)
+                    Text(L("See the screen, use it with keyboard and mouse. The heavy work stays on your Mac."))
                         .font(Theme.font(15)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) { Chip(L("Uçtan uca şifreli"), selected: true); Chip(L("Sunucu yok")); Chip(L("60 kare/sn")) }
+                    HStack(spacing: 8) { Chip(L("End-to-end encrypted"), selected: true); Chip(L("No server")); Chip(L("60 fps")) }
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .riseIn()
 
                 SoftCard {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(L("Bağlan")).font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(Theme.ink)
-                        field(L("Mac'in adı ya da adresi"), text: $model.host, prompt: "mac-mini.local")
-                        field(L("Anahtar"), text: $model.keyText, prompt: L("Diğer Mac'te “Anahtarı göster”"))
+                        Text(L("Connect")).font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(Theme.ink)
+                        field(L("The Mac's name or address"), text: $model.host, prompt: "mac-mini.local")
+                        field(L("Key"), text: $model.keyText, prompt: L("“Show key” on the other Mac"))
                         if let error = model.formError {
                             Text(error).font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
-                            Button { model.connect() } label: { Label(busy ? L("Bağlanıyor…") : L("Bağlan"), systemImage: "arrow.right") }
+                            Button { model.connect() } label: { Label(busy ? L("Connecting…") : L("Connect"), systemImage: "arrow.right") }
                                 .buttonStyle(PillButtonStyle(primary: true))
                                 .disabled(busy || !model.canConnect)
                                 .keyboardShortcut(.defaultAction)
                             if busy {
-                                Button(L("Vazgeç")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
+                                Button(L("Cancel")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: false))
                             }
                         }
                         Divider().opacity(0.4)
@@ -241,15 +241,15 @@ struct AccountMacs: View {
         let macs = account.profile?.hostsNotSaved(in: saved) ?? []
         if !macs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("Hesabındaki Mac'ler")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Text(L("Macs on your account")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                 ForEach(macs) { mac in
                     HStack(spacing: 8) {
                         Image(systemName: "desktopcomputer").foregroundStyle(Theme.ink).accessibilityHidden(true)
                         Text(mac.name).font(Theme.font(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                         Spacer(minLength: 8)
-                        Button(L("Bağlan")) { ask(mac) }
+                        Button(L("Connect")) { ask(mac) }
                             .buttonStyle(PillButtonStyle(primary: false))
-                            .accessibilityLabel(L("\(mac.name) ile bağlan"))
+                            .accessibilityLabel(L("Connect to \(mac.name)"))
                     }
                 }
             }
@@ -269,9 +269,9 @@ struct EmailConnect: View {
     var body: some View {
         if account.signedIn {
             VStack(alignment: .leading, spacing: 6) {
-                Text(L("Başka birinin Mac'i")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+                Text(L("Someone else's Mac")).font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
-                    TextField(L("onun@eposta.com"), text: $email)
+                    TextField(L("them@email.com"), text: $email)
                         .textFieldStyle(.plain)
                         .font(Theme.font(14))
                         .foregroundStyle(Theme.ink)
@@ -279,9 +279,9 @@ struct EmailConnect: View {
                         .background(Color.white.opacity(0.75), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
                         .textContentType(.emailAddress)
-                        .accessibilityLabel(L("Bağlanmak istediğin kişinin e-posta adresi"))
+                        .accessibilityLabel(L("Email address of the person you want to connect to"))
                         .onSubmit { ask(email) }
-                    Button(L("İste")) { ask(email) }
+                    Button(L("Ask")) { ask(email) }
                         .buttonStyle(PillButtonStyle(primary: false))
                         .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -296,7 +296,7 @@ struct AccountLabel: View {
     @ObservedObject var account: AccountModel
 
     var body: some View {
-        Label(account.email ?? L("Hesapla giriş yap"), systemImage: "person.crop.circle")
+        Label(account.email ?? L("Sign in with an account"), systemImage: "person.crop.circle")
     }
 }
 
@@ -308,18 +308,18 @@ struct SessionView: View {
             HStack(spacing: 10) {
                 LogoMark().frame(width: 26, height: 26)
                 Text(model.host).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                StatusPill(L("Bağlı"), active: true)
+                StatusPill(L("Connected"), active: true)
                 Spacer()
                 TickGauge(progress: GaugeMath.progress(value: model.latencyMs ?? 0, target: 60), thickness: 6) {
                     Text(model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "– ms")
                         .font(Theme.font(11, .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
                 }
                 .frame(width: 92, height: 34)
-                .help(L("Gecikme: yakalamadan bu Mac'e ulaşana kadar. 60 ms'de gösterge dolar."))
-                Chip(L("\(model.framesPerSecond) kare/sn"))
+                .help(L("Latency: from capture until it reaches this Mac. The gauge fills at 60 ms."))
+                Chip(L("\(model.framesPerSecond) fps"))
                 if let status = model.hostStatus { HostStatusChip(status) }
                 HeaderIconButton(symbol: model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                                 label: model.soundOn ? L("Sesi kapat") : L("Sesi aç")) { model.soundOn.toggle() }
+                                 label: model.soundOn ? L("Mute") : L("Unmute")) { model.soundOn.toggle() }
                 if model.displays.count > 1 {
                     Menu {
                         ForEach(model.displays, id: \.id) { display in
@@ -329,16 +329,16 @@ struct SessionView: View {
                         }
                     } label: { Image(systemName: "display.2") }
                     .menuStyle(.borderlessButton).fixedSize()
-                    .help(L("Gösterilen ekran"))
-                    .accessibilityLabel(L("Gösterilen ekran"))
+                    .help(L("Display shown"))
+                    .accessibilityLabel(L("Display shown"))
                 }
                 HeaderIconButton(symbol: model.curtainOn ? "eye.slash.fill" : "eye",
-                                 label: model.curtainOn ? L("Gizlilik perdesini kaldır") : L("Mac'in ekranını karart")) { model.curtainOn.toggle() }
+                                 label: model.curtainOn ? L("Lift the privacy curtain") : L("Black out the Mac's screen")) { model.curtainOn.toggle() }
                 QualityMenu(quality: $model.quality) { Text(model.quality.title) }
                     .menuStyle(.borderlessButton).fixedSize()
-                    .help(L("Görüntü kalitesi: ") + model.quality.detail)
-                Button(L("Tam ekran")) { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
-                Button(L("Bağlantıyı kes")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
+                    .help(L("Picture quality: ") + model.quality.detail)
+                Button(L("Full screen")) { model.toggleFullScreen() }.buttonStyle(PillButtonStyle(primary: false))
+                Button(L("Disconnect")) { model.disconnect() }.buttonStyle(PillButtonStyle(primary: true))
             }
             // Room for the window buttons, which float over this bar now that the title bar is hidden.
             .padding(.leading, 84).padding(.trailing, 16).padding(.vertical, 8)
@@ -352,8 +352,8 @@ struct SessionView: View {
                 }
                 Spacer()
                 Text(model.capturesSystemShortcuts
-                     ? L("Bu pencere öndeyken bütün kısayollar diğer Mac'e gider")
-                     : L("⌘Tab ve ⌘Boşluk bu Mac'te kalır. Göndermek için Erişilebilirlik izni verin."))
+                     ? L("While this window is in front, every shortcut goes to the other Mac")
+                     : L("⌘Tab and ⌘Space stay on this Mac. Grant Accessibility access to send them."))
                     .font(Theme.font(12)).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
@@ -381,9 +381,9 @@ struct EndedView: View {
                     Text(reason).font(Theme.display(24, .bold)).tracking(-0.7).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                     Text(model.host).font(Theme.font(13)).foregroundStyle(Theme.muted)
                     HStack(spacing: 8) {
-                        Button(L("Yeniden bağlan")) { model.connect() }
+                        Button(L("Reconnect")) { model.connect() }
                             .buttonStyle(PillButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
-                        Button(L("Vazgeç")) { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
+                        Button(L("Cancel")) { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false))
                     }
                 }
                 .frame(width: 340)

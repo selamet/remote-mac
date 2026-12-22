@@ -36,7 +36,7 @@ public struct SessionCard: View {
                     Spacer(minLength: 8)
                     HStack(spacing: 7) {
                         PulsingDot(color: Theme.teal, pulsing: true)
-                        Text(L("Bağlı")).font(Theme.font(12, .semibold)).foregroundStyle(.white)
+                        Text(L("Connected")).font(Theme.font(12, .semibold)).foregroundStyle(.white)
                     }
                     .padding(.horizontal, 11).padding(.vertical, 6)
                     .background(.white.opacity(0.10), in: Capsule())
@@ -50,7 +50,7 @@ public struct SessionCard: View {
                 VStack(spacing: 5) {
                     Text(device).font(Theme.display(side * 0.085, .bold)).tracking(-0.4).foregroundStyle(.white)
                         .lineLimit(1).truncationMode(.tail)
-                    Text(L("bu Mac'i kullanıyor")).font(Theme.font(13)).foregroundStyle(.white.opacity(0.6))
+                    Text(L("is using this Mac")).font(Theme.font(13)).foregroundStyle(.white.opacity(0.6))
                 }
                 HStack(spacing: 7) {
                     Image(systemName: "clock").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.lemon)

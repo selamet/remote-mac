@@ -38,7 +38,7 @@ final class TestPasteboard: TextPasteboard, @unchecked Sendable {
         let h = SessionHarness(pasteboard: board, trusted: [], answer: { try? await Task.sleep(for: .seconds(5)); return false })
         await h.handshake()
         board.setText("gizli")
-        await h.send(.clipboard("içeri sız"))
+        await h.send(.clipboard("sneak in"))
         try? await Task.sleep(for: .milliseconds(120))
         #expect(h.received() == [.approvalPending])
         #expect(board.text() == "gizli")
@@ -61,8 +61,8 @@ final class TestPasteboard: TextPasteboard, @unchecked Sendable {
     @Test func typedTextReachesTheMacAsText() async {
         let h = SessionHarness()
         await h.handshake()
-        await h.send(.text("şğı kod"))
-        #expect(h.sink.calls == [.text("şğı kod")])
+        await h.send(.text("şğı code"))
+        #expect(h.sink.calls == [.text("şğı code")])
         await h.session.connectionClosed()
     }
 }

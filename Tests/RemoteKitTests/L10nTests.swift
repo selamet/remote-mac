@@ -15,45 +15,45 @@ import Testing
     }
 
     @Test func aPlainTextIsItsOwnKey() {
-        let key: L10nKey = "Bağlan"
-        #expect(key.key == "Bağlan")
+        let key: L10nKey = "Connect"
+        #expect(key.key == "Connect")
         #expect(key.arguments.isEmpty)
     }
 
     @Test func whatIsPutIntoATextBecomesAPlaceholder() {
         let name = "iPad", count = 3
-        let key: L10nKey = "\(name) bağlandı, \(count) cihaz"
-        #expect(key.key == "%@ bağlandı, %@ cihaz")
+        let key: L10nKey = "\(name) connected, \(count) devices"
+        #expect(key.key == "%@ connected, %@ devices")
         #expect(key.arguments == ["iPad", "3"])
     }
 
     @Test func aPercentSignInATextWithPlaceholdersIsKeptAsIs() {
-        let key: L10nKey = "yüzde \(40)%"
-        #expect(key.key == "yüzde %@%%")
+        let key: L10nKey = "percent \(40)%"
+        #expect(key.key == "percent %@%%")
     }
 
     @Test func aTextWithoutATranslationStaysAsWritten() throws {
-        let texts = L10n(resources: try bundle(["en": "\"Bağlan\" = \"Connect\";"]), language: "en")
-        #expect(texts.text("Kaydet") == "Kaydet")
-        #expect(texts.text("\(2) cihaz, %50") == "2 cihaz, %50")
+        let texts = L10n(resources: try bundle(["de": "\"Connect\" = \"Verbinden\";"]), language: "de")
+        #expect(texts.text("Save") == "Save")
+        #expect(texts.text("\(2) devices, %50") == "2 devices, %50")
     }
 
     @Test func aTextIsShownInTheChosenLanguage() throws {
-        let resources = try bundle(["en": "\"Bağlan\" = \"Connect\";", "de": "\"Bağlan\" = \"Verbinden\";"])
-        #expect(L10n(resources: resources, language: "en").text("Bağlan") == "Connect")
-        #expect(L10n(resources: resources, language: "de").text("Bağlan") == "Verbinden")
+        let resources = try bundle(["tr": "\"Connect\" = \"Bağlan\";", "de": "\"Connect\" = \"Verbinden\";"])
+        #expect(L10n(resources: resources, language: "tr").text("Connect") == "Bağlan")
+        #expect(L10n(resources: resources, language: "de").text("Connect") == "Verbinden")
     }
 
     @Test func aTranslationMayPutWhatIsFilledInInAnotherOrder() throws {
-        let resources = try bundle(["en": "\"%@ cihazı %@ bağlandı\" = \"Connected %2$@: %1$@\";"])
-        let device = "iPad", when = "today"
-        #expect(L10n(resources: resources, language: "en").text("\(device) cihazı \(when) bağlandı") == "Connected today: iPad")
+        let resources = try bundle(["tr": "\"%@ connected %@\" = \"%2$@ %1$@ bağlandı\";"])
+        let device = "iPad", when = "bugün"
+        #expect(L10n(resources: resources, language: "tr").text("\(device) connected \(when)") == "bugün iPad bağlandı")
     }
 
     @Test func aTextThatIsNotKnownUntilItRunsIsLookedUpToo() throws {
-        let texts = L10n(resources: try bundle(["en": "\"Bağlan\" = \"Connect\";"]), language: "en")
-        #expect(texts.text(dynamic: "Bağlan") == "Connect")
-        #expect(texts.text(dynamic: "Selamet'in Mac'i") == "Selamet'in Mac'i")
+        let texts = L10n(resources: try bundle(["de": "\"Connect\" = \"Verbinden\";"]), language: "de")
+        #expect(texts.text(dynamic: "Connect") == "Verbinden")
+        #expect(texts.text(dynamic: "Selamet's Mac") == "Selamet's Mac")
     }
 
     @Test func theLanguageOfTheDeviceIsUsedWhenItIsOffered() {
@@ -75,7 +75,7 @@ import Testing
     @Test func withoutAnyTablesTheTextsStayAsWritten() {
         // How the package runs from the command line and in tests: no bundle resources at all.
         let texts = L10n(resources: Bundle(for: BundleToken.self), language: "en")
-        #expect(texts.text("Bağlan") == "Bağlan")
+        #expect(texts.text("Connect") == "Connect")
     }
 }
 

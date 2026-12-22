@@ -8,7 +8,7 @@ public struct LanguagePicker: View {
     public init() {}
 
     private var current: String {
-        guard let code = language.choice else { return L("Cihazın dili") }
+        guard let code = language.choice else { return L("Device language") }
         return L10n.languages.first { $0.code == code }?.name ?? code
     }
 
@@ -21,14 +21,14 @@ public struct LanguagePicker: View {
     public var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("Dil")).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
-                Text(L("Uygulamanın dili. Cihazın dilini izleyebilir ya da ayrı seçilebilir."))
+                Text(L("Language")).font(Theme.font(15, .semibold)).foregroundStyle(Theme.ink)
+                Text(L("The app's language. It can follow the device's language or be picked separately."))
                     .font(Theme.font(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             #if os(macOS)
             Menu {
-                choice(L("Cihazın dili"), nil)
+                choice(L("Device language"), nil)
                 Divider()
                 // Each language under its own name, so it can be found from any other.
                 ForEach(L10n.languages, id: \.code) { choice($0.name, $0.code) }
@@ -47,12 +47,12 @@ public struct LanguagePicker: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(L("Dil"))
+            .accessibilityLabel(L("Language"))
             .accessibilityValue(current)
             #else
             // On iOS the system's own menu picker reads well and behaves inside a sheet.
-            Picker(L("Dil"), selection: Binding(get: { language.choice ?? "" }, set: { language.choice = $0.isEmpty ? nil : $0 })) {
-                Text(L("Cihazın dili")).tag("")
+            Picker(L("Language"), selection: Binding(get: { language.choice ?? "" }, set: { language.choice = $0.isEmpty ? nil : $0 })) {
+                Text(L("Device language")).tag("")
                 ForEach(L10n.languages, id: \.code) { Text(verbatim: $0.name).tag($0.code) }
             }
             .labelsHidden()

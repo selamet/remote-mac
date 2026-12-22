@@ -59,7 +59,7 @@ final class FakePasteboard: TextPasteboard, @unchecked Sendable {
     }
 
     @Test func clipboardMessageRoundTrips() throws {
-        let message = ControlMessage.clipboard("şğı çöü — 😀 kod")
+        let message = ControlMessage.clipboard("şğı çöü — 😀 code")
         #expect(try ControlMessage(decoding: message.encoded()) == message)
     }
 }

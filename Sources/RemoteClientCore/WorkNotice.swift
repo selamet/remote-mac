@@ -7,7 +7,7 @@ public final class WorkNotice: NSObject, UNUserNotificationCenterDelegate, @unch
     public static let shared = WorkNotice()
 
     public static func text(seconds: Int) -> String {
-        L("Mac'teki yoğun iş bitti. \(DurationText.short(TimeInterval(seconds))) sürdü.")
+        L("The heavy job on your Mac is done. It took \(DurationText.short(TimeInterval(seconds))).")
     }
 
     public func post(seconds: Int) {

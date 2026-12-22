@@ -11,7 +11,7 @@ struct AppStrip: View {
     var body: some View {
         Group {
             if apps.isEmpty {
-                Text(L("Uygulamalar alınıyor…")).font(Theme.font(13, .medium)).foregroundStyle(.white.opacity(0.8))
+                Text(L("Getting apps…")).font(Theme.font(13, .medium)).foregroundStyle(.white.opacity(0.8))
                     .frame(maxWidth: .infinity).padding(.vertical, 22)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -20,7 +20,7 @@ struct AppStrip: View {
                             Button { open(app) } label: { tile(app) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(app.name)
-                                .accessibilityValue(app.isActive ? L("Önde") : "")
+                                .accessibilityValue(app.isActive ? L("In front") : "")
                         }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 10)

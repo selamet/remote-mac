@@ -43,7 +43,7 @@ import Testing
 
     @Test func aDeviceNameFromTheNetworkIsCleanedBeforeItIsShown() {
         #expect(DeviceInfo(publicKey: Data(), name: "  iPhone\n\u{07}  ").name == "iPhone")
-        #expect(DeviceInfo(publicKey: Data(), name: "").name == "Adsız cihaz")
+        #expect(DeviceInfo(publicKey: Data(), name: "").name == "Unnamed device")
         #expect(DeviceInfo(publicKey: Data(), name: String(repeating: "a", count: 500)).name.count == 40)
     }
 }

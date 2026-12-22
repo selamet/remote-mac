@@ -76,7 +76,12 @@ import Testing
         #expect(Set(table.keys) == ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription", "NSScreenCaptureUsageDescription"])
     }
 
-    @Test func theTurkishTableIsTheTextAsWritten() throws {
-        for (key, value) in try Self.table("tr") { #expect(key == value) }
+    @Test func theEnglishTableIsTheTextAsWritten() throws {
+        for (key, value) in try Self.table("en") { #expect(key == value) }
+    }
+
+    @Test func noKeyIsWrittenInTurkish() throws {
+        let turkish = CharacterSet(charactersIn: "çğıöşüÇĞİÖŞÜ")
+        for key in try Self.table("en").keys { #expect(key.rangeOfCharacter(from: turkish) == nil, "\(key)") }
     }
 }

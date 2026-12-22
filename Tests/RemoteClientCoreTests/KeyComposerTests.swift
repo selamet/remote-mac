@@ -9,7 +9,7 @@ import RemoteKit
     @Test func plainTypingIsSentAsTextWhateverTheMacsLayoutIs() {
         var composer = KeyComposer()
         #expect(composer.type("ş") == [.text("ş")])
-        #expect(composer.type("merhaba dünya") == [.text("merhaba dünya")])
+        #expect(composer.type("hello wörld") == [.text("hello wörld")])
     }
 
     @Test func returnAndTabFromTheKeyboardArePressedAsKeys() {

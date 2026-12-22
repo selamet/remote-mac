@@ -4,19 +4,19 @@ import SwiftUI
 public extension StreamQuality {
     var title: String {
         switch self {
-        case .sharp: return L("Keskin")
-        case .balanced: return L("Dengeli")
-        case .smooth: return L("Akıcı")
-        case .saver: return L("Tasarruf")
+        case .sharp: return L("Sharp")
+        case .balanced: return L("Balanced")
+        case .smooth: return L("Smooth")
+        case .saver: return L("Saver")
         }
     }
 
     var detail: String {
         switch self {
-        case .sharp: return L("Net yazı, saniyede 30 kare")
-        case .balanced: return L("Tam boyut, saniyede 60 kare")
-        case .smooth: return L("Küçük görüntü, saniyede 60 kare")
-        case .saver: return L("Yavaş ya da kotalı bağlantı için")
+        case .sharp: return L("Crisp text, 30 frames a second")
+        case .balanced: return L("Full size, 60 frames a second")
+        case .smooth: return L("Small picture, 60 frames a second")
+        case .saver: return L("For a slow or metered connection")
         }
     }
 
@@ -42,7 +42,7 @@ public struct QualityMenu<Label: View>: View {
 
     public var body: some View {
         Menu {
-            Picker(L("Görüntü kalitesi"), selection: $quality) {
+            Picker(L("Picture quality"), selection: $quality) {
                 ForEach(StreamQuality.allCases, id: \.self) { option in
                     Text("\(option.title) · \(option.detail)").tag(option)
                 }
@@ -51,7 +51,7 @@ public struct QualityMenu<Label: View>: View {
         } label: {
             label()
         }
-        .accessibilityLabel(L("Görüntü kalitesi"))
+        .accessibilityLabel(L("Picture quality"))
         .accessibilityValue(quality.title)
     }
 }

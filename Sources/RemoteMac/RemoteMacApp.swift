@@ -31,7 +31,7 @@ struct RemoteMacApp: App {
             HostPanel(model: host).id(language.code)
         } label: {
             Image(nsImage: host.connected ? MenuBarIcon.connected : MenuBarIcon.image)
-                .accessibilityLabel(host.connected ? L("Remote Mac, bir cihaz bağlı") : "Remote Mac")
+                .accessibilityLabel(host.connected ? L("Remote Mac, a device is connected") : "Remote Mac")
         }
         .menuBarExtraStyle(.window)
     }

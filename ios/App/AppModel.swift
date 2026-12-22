@@ -252,14 +252,14 @@ final class AppModel: ObservableObject {
                 self.lastAsk = nil
                 self.connect(to: grant.code, remembering: !grant.once)
             case .cancelled: break
-            case .denied: self.screen = .ended(L("İstek reddedildi"))
-            case .unanswered: self.screen = .ended(L("Yanıt gelmedi"))
-            case .failed(.tooMany): self.screen = .ended(L("Bu kişiye çok istek gönderildi"))
-            case .failed(.unreachable): self.screen = .ended(L("Sunucuya ulaşılamadı"))
+            case .denied: self.screen = .ended(L("Request declined"))
+            case .unanswered: self.screen = .ended(L("No answer"))
+            case .failed(.tooMany): self.screen = .ended(L("Too many requests sent to this person"))
+            case .failed(.unreachable): self.screen = .ended(L("Couldn't reach the server"))
             case .failed(.signedOut):
                 await self.account.refresh()
-                self.screen = .ended(L("Hesaptan çıkılmış"))
-            case .failed: self.screen = .ended(L("İstek gönderilemedi"))
+                self.screen = .ended(L("Signed out of the account"))
+            case .failed: self.screen = .ended(L("The request couldn't be sent"))
             }
         }
     }
@@ -344,7 +344,7 @@ final class AppModel: ObservableObject {
         // This phone's own identity; the Mac asks for approval the first time it sees it.
         guard let device = try? DeviceKeyStore.loadOrCreate(service: Self.keychainService) else {
             stop()
-            screen = .ended(L("Bu cihazın kimliği kaydedilemedi"))
+            screen = .ended(L("This device's identity couldn't be saved"))
             return
         }
         let viaRelay = host == Self.relayMarker

@@ -1,15 +1,25 @@
-# Aktarma sunucusu
+# Relay
 
-Mac ve bağlanan cihaz aynı ağda değilken ikisini buluşturur. İki taraf da bu sunucuya dışarı
-doğru bağlanır; sunucu baytları aktarır. Oturum uçtan uca şifreli olduğu için içeriği okuyamaz.
+Joins a Mac and a device that are not on the same network. Both connect **out** to the relay, so the Mac needs no open
+port; the relay then forwards bytes between them. Sessions are encrypted end to end, so it cannot read them.
 
-- TCP 47810: denetim bağlantısı
-- UDP 47811: görüntü, ses ve girdi paketleri
+One Python file, standard library only.
 
-## Çalıştırma
+- TCP 47810: control connections
+- UDP 47811: video, sound and input datagrams
 
-    docker compose up -d --build
+Set `RELAY_TCP_PORT` and `RELAY_UDP_PORT` to listen elsewhere.
 
-## Testler
+## Running
 
-    cd relay && python3 -m unittest test_relay
+```bash
+docker compose up -d --build
+```
+
+## Tests
+
+```bash
+python3 -m unittest test_relay
+```
+
+See [docs/architecture.md](../docs/architecture.md) for how a session finds its way through the relay.

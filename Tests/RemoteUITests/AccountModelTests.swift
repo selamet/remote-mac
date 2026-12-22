@@ -111,17 +111,17 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     await account.requestCode(email: "a@example.com")
     await account.submit(code: "000000")
     #expect(account.stage == .awaitingCode(email: "a@example.com"))
-    #expect(account.message == "Kod yanlış ya da süresi dolmuş.")
+    #expect(account.message == "The code is wrong or has expired.")
     #expect(account.token == nil)
 }
 
 @MainActor @Test func refusalsAreExplainedInWords() async {
     let cases: [(Int, String, String)] = [
-        (400, #"{"error": "bad_email"}"#, "Bu bir e-posta adresi gibi görünmüyor."),
-        (429, #"{"error": "too_soon", "retry_after": 42}"#, "Az önce kod gönderdik. 42 saniye sonra yeniden isteyebilirsin."),
-        (429, #"{"error": "too_many"}"#, "Çok fazla kod istendi. Bir süre sonra yeniden dene."),
-        (502, #"{"error": "mail_failed"}"#, "Kod e-postası gönderilemedi. Biraz sonra yeniden dene."),
-        (500, #"{"error": "server"}"#, "Bir şeyler ters gitti. Biraz sonra yeniden dene."),
+        (400, #"{"error": "bad_email"}"#, "This doesn't look like an email address."),
+        (429, #"{"error": "too_soon", "retry_after": 42}"#, "We just sent a code. You can ask for another in 42 seconds."),
+        (429, #"{"error": "too_many"}"#, "Too many codes were requested. Try again in a while."),
+        (502, #"{"error": "mail_failed"}"#, "The code email couldn't be sent. Try again shortly."),
+        (500, #"{"error": "server"}"#, "Something went wrong. Try again shortly."),
     ]
     for (status, body, words) in cases {
         let service = Service()
@@ -137,7 +137,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     let service = Service()
     let account = model(service)
     await account.requestCode(email: "selamet")
-    #expect(account.message == "Bu bir e-posta adresi gibi görünmüyor.")
+    #expect(account.message == "This doesn't look like an email address.")
     #expect(service.paths.isEmpty)
 }
 
@@ -146,7 +146,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     service.goDown()
     let account = model(service)
     await account.requestCode(email: "a@example.com")
-    #expect(account.message == "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.")
+    #expect(account.message == "Couldn't reach the server. Check your internet connection.")
     #expect(account.stage == .signedOut)
 }
 
@@ -198,7 +198,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     #expect(account.token == nil)
     #expect(account.profile == nil)
     #expect(shelf.kept == nil)
-    #expect(account.message == "Bu cihaz hesaptan çıkarılmış. Yeniden giriş yapabilirsin.")
+    #expect(account.message == "This device was removed from the account. You can sign in again.")
 }
 
 @MainActor @Test func signingOutForgetsTheAccountOnThisDevice() async {
@@ -231,7 +231,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     await account.deleteAccount()
     #expect(account.stage == .signedIn)
     #expect(shelf.kept != nil)
-    #expect(account.message == "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.")
+    #expect(account.message == "Couldn't reach the server. Check your internet connection.")
 }
 
 @MainActor @Test func deletingTheAccountSignsOutHere() async {
@@ -276,7 +276,7 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
     let account = model(service)
     await account.signInWithApple(identityToken: "x")
     #expect(account.stage == .signedOut)
-    #expect(account.message == "Apple ile giriş doğrulanamadı. Yeniden dene ya da e-postayla giriş yap.")
+    #expect(account.message == "Sign in with Apple couldn't be verified. Try again or sign in with email.")
 }
 
 @MainActor @Test func appleSignInFromTheCodeStepLeavesTheCodeStepBehind() async {
@@ -296,6 +296,6 @@ private let credentialBody = #"{"token": "T0KEN", "email": "selamet@example.com"
 @MainActor @Test func anAppleSheetThatFailsSaysSo() {
     let account = model(Service())
     account.appleFailed()
-    #expect(account.message == "Apple ile giriş tamamlanamadı. Yeniden dene ya da e-postayla giriş yap.")
+    #expect(account.message == "Sign in with Apple couldn't be completed. Try again or sign in with email.")
     #expect(account.stage == .signedOut)
 }

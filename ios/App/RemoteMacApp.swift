@@ -107,14 +107,14 @@ struct ScanView: View {
                 HeroCard(padding: 14) {
                     HStack(spacing: 10) {
                         LogoMark(ticks: Theme.lemon, pill: .white).frame(width: 26, height: 26)
-                        Text(wrongCode ? L("Bu bir Remote Mac kodu değil") : L("Mac'teki kodu çerçeveye al"))
+                        Text(wrongCode ? L("This isn't a Remote Mac code") : L("Fit the code on the Mac in the frame"))
                             .font(Theme.font(15, .semibold)).foregroundStyle(.white)
                     }
                     .padding(.horizontal, 6)
                 }
                 .padding(.top, 20)
                 Spacer()
-                Button(L("Vazgeç")) { model.cancel() }
+                Button(L("Cancel")) { model.cancel() }
                     .buttonStyle(PillButtonStyle(primary: false, large: true))
                     .padding(.horizontal, 26).padding(.bottom, 24)
                     // On a tablet the content stays a readable column in the middle.
@@ -141,7 +141,7 @@ struct ConnectingView: View {
                         .frame(width: 170, height: 100)
                         .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { turn = 1 } }
                         VStack(spacing: 6) {
-                            Text(model.screen == .reconnecting ? L("Yeniden bağlanıyor") : L("Bağlanıyor")).font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(.white)
+                            Text(model.screen == .reconnecting ? L("Reconnecting") : L("Connecting")).font(Theme.display(22, .bold)).tracking(-0.6).foregroundStyle(.white)
                             Text(model.hostName).font(Theme.mono(12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).truncationMode(.middle)
                         }
                     }
@@ -149,7 +149,7 @@ struct ConnectingView: View {
                 }
                 .riseIn()
                 Spacer()
-                Button(L("Vazgeç")) { model.cancel() }.buttonStyle(PillButtonStyle(primary: false, large: true))
+                Button(L("Cancel")) { model.cancel() }.buttonStyle(PillButtonStyle(primary: false, large: true))
             }
             .padding(.horizontal, 26).padding(.bottom, 24)
             // On a tablet the content stays a readable column in the middle.
@@ -189,8 +189,8 @@ struct SessionHandle: View {
                         }
                 )
                 .accessibilityElement()
-                .accessibilityLabel(L("Çubuğu göster"))
-                .accessibilityHint(L("Sağa sola sürükleyerek yerini değiştirebilirsin"))
+                .accessibilityLabel(L("Show bar"))
+                .accessibilityHint(L("Drag left or right to move it"))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { open() }
         }
@@ -221,11 +221,11 @@ struct SessionView: View {
             VStack(spacing: 0) {
                 if barShown {
                     HStack(spacing: 8) {
-                        StatusPill((model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? L("Bağlı")) + (model.relayed ? " · " + L("uzaktan") : ""), active: true)
+                        StatusPill((model.latencyMs.map { "\(Int($0.rounded())) ms" } ?? L("Connected")) + (model.relayed ? " · " + L("remote") : ""), active: true)
                         // The extras show only where there is room for them; held upright there is not.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
-                                Chip(L("\(model.framesPerSecond) kare/sn"))
+                                Chip(L("\(model.framesPerSecond) fps"))
                                     .background(Color.white.opacity(0.85), in: Capsule())
                                 if let status = model.hostStatus { HostStatusChip(status) }
                                 Spacer(minLength: 0)
@@ -241,7 +241,7 @@ struct SessionView: View {
                                 .frame(width: 38, height: 38)
                                 .background(model.appsShown ? Theme.lemon : Color.white.opacity(0.85), in: Circle())
                         }
-                        .accessibilityLabel(L("Mac'teki uygulamalar"))
+                        .accessibilityLabel(L("Apps on the Mac"))
                         optionsMenu
                         keysButton.background(Color.white.opacity(0.85), in: Circle())
                         Button { barShown = false } label: {
@@ -249,13 +249,13 @@ struct SessionView: View {
                                 .frame(width: 38, height: 38)
                         }
                         .background(Color.white.opacity(0.85), in: Circle())
-                        .accessibilityLabel(L("Çubuğu gizle"))
+                        .accessibilityLabel(L("Hide bar"))
                         Button { model.disconnect() } label: {
                             Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                                 .frame(width: 38, height: 38)
                                 .background(Theme.ink, in: Circle())
                         }
-                        .accessibilityLabel(L("Bağlantıyı kes"))
+                        .accessibilityLabel(L("Disconnect"))
                     }
                     .padding(.horizontal, 12).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -298,18 +298,18 @@ struct SessionView: View {
     /// Everything that is set once and left alone lives in one menu, so the bar fits a phone held upright.
     private var optionsMenu: some View {
         Menu {
-            Toggle(isOn: $model.soundOn) { Label(L("Mac'in sesi"), systemImage: "speaker.wave.2") }
-            Toggle(isOn: $model.curtainOn) { Label(L("Mac'in ekranını karart"), systemImage: "eye.slash") }
-            Toggle(isOn: $model.trackpadMode) { Label(L("İzleme dörtgeni kipi"), systemImage: "cursorarrow.motionlines") }
-            Toggle(isOn: $model.autoKeyboard) { Label(L("Oto klavye"), systemImage: "keyboard.badge.ellipsis") }
-            Picker(L("Görüntü kalitesi"), selection: $model.quality) {
+            Toggle(isOn: $model.soundOn) { Label(L("The Mac's sound"), systemImage: "speaker.wave.2") }
+            Toggle(isOn: $model.curtainOn) { Label(L("Black out the Mac's screen"), systemImage: "eye.slash") }
+            Toggle(isOn: $model.trackpadMode) { Label(L("Trackpad mode"), systemImage: "cursorarrow.motionlines") }
+            Toggle(isOn: $model.autoKeyboard) { Label(L("Auto keyboard"), systemImage: "keyboard.badge.ellipsis") }
+            Picker(L("Picture quality"), selection: $model.quality) {
                 ForEach(StreamQuality.allCases, id: \.self) { option in
                     Text("\(option.title) · \(option.detail)").tag(option)
                 }
             }
             .pickerStyle(.inline)
             if model.displays.count > 1 {
-                Picker(L("Gösterilen ekran"), selection: Binding(get: { model.shownDisplay }, set: { model.show(display: $0) })) {
+                Picker(L("Display shown"), selection: Binding(get: { model.shownDisplay }, set: { model.show(display: $0) })) {
                     ForEach(model.displays, id: \.id) { display in Text(display.name).tag(display.id) }
                 }
                 .pickerStyle(.inline)
@@ -319,7 +319,7 @@ struct SessionView: View {
                 .frame(width: 38, height: 38)
                 .background(Color.white.opacity(0.85), in: Circle())
         }
-        .accessibilityLabel(L("Oturum seçenekleri"))
+        .accessibilityLabel(L("Session options"))
     }
 
     private var keysButton: some View {
@@ -327,7 +327,7 @@ struct SessionView: View {
             Image(systemName: "keyboard").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 38, height: 38)
         }
-        .accessibilityLabel(model.keysShown ? L("Klavyeyi gizle") : L("Klavye"))
+        .accessibilityLabel(model.keysShown ? L("Hide keyboard") : L("Keyboard"))
     }
 }
 
@@ -342,16 +342,16 @@ struct EndedView: View {
                 Spacer()
                 VStack(alignment: .leading, spacing: 14) {
                     LogoMark(ticks: Theme.ink.opacity(0.25)).frame(width: 72, height: 72)
-                    Eyebrow(model.neverConnected ? L("Bağlanılamadı") : L("Oturum bitti"))
+                    Eyebrow(model.neverConnected ? L("Couldn't connect") : L("Session ended"))
                     Text(reason).font(Theme.display(34, .bold)).tracking(-1).foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(model.hostName).font(Theme.mono(13)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
                 }
                 .riseIn()
                 VStack(spacing: 12) {
-                    Button { model.reconnect() } label: { Label(model.neverConnected ? L("Yeniden dene") : L("Yeniden bağlan"), systemImage: "arrow.clockwise") }
+                    Button { model.reconnect() } label: { Label(model.neverConnected ? L("Try again") : L("Reconnect"), systemImage: "arrow.clockwise") }
                         .buttonStyle(PillButtonStyle(primary: true, large: true))
-                    Button(L("Vazgeç")) { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false, large: true))
+                    Button(L("Cancel")) { model.giveUp() }.buttonStyle(PillButtonStyle(primary: false, large: true))
                 }
                 .padding(.top, 28)
                 .riseIn(delay: 0.1)
@@ -371,7 +371,7 @@ private struct PictureGrip: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "arrow.up.and.down").font(.system(size: 14, weight: .semibold))
-            Text(L("Görüntüyü kaydır")).font(Theme.font(13, .semibold))
+            Text(L("Scroll the picture")).font(Theme.font(13, .semibold))
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 14).frame(height: 44)
@@ -383,7 +383,7 @@ private struct PictureGrip: View {
                     last = value.translation.height
                 }
                 .onEnded { _ in last = 0 })
-            .accessibilityLabel(L("Görüntüyü kaydır"))
-            .accessibilityHint(L("Yukarı ya da aşağı sürükle"))
+            .accessibilityLabel(L("Scroll the picture"))
+            .accessibilityHint(L("Drag up or down"))
     }
 }

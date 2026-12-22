@@ -75,7 +75,7 @@ import RemoteClientCore
     let client = ClientTransport(host: "127.0.0.1", shared: .generate(), device: DeviceKey(), deviceName: "Test", controlPort: 47970, mediaPort: 47971)
     client.onState = { states.add($0) }
     client.connect()
-    #expect(await eventually { states.all.last == .ended("Anahtar yanlış") })
+    #expect(await eventually { states.all.last == .ended("Wrong key") })
 }
 
 @Test func unreachableHostEndsWithUnreachableMessage() async {
@@ -83,7 +83,7 @@ import RemoteClientCore
     let client = ClientTransport(host: "127.0.0.1", shared: .generate(), device: DeviceKey(), deviceName: "Test", controlPort: 47990, mediaPort: 47991)
     client.onState = { states.add($0) }
     client.connect()
-    #expect(await eventually { states.all.last == .ended("Mac'e ulaşılamıyor") })
+    #expect(await eventually { states.all.last == .ended("Can't reach the Mac") })
 }
 
 @Test func secondClientSeesBusyMessage() async throws {
@@ -99,7 +99,7 @@ import RemoteClientCore
     let second = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47980, mediaPort: 47981)
     second.onState = { secondStates.add($0) }
     second.connect()
-    #expect(await eventually { secondStates.all.last == .ended("Başka bir cihaz bağlı") })
+    #expect(await eventually { secondStates.all.last == .ended("Another device is connected") })
     first.disconnect()
 }
 
@@ -111,7 +111,7 @@ import RemoteClientCore
     let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test", controlPort: 47996, mediaPort: 47997, idleTimeout: 0.6)
     client.onState = { states.add($0) }
     client.connect()
-    #expect(await eventually { states.all.last == .ended("Bağlantı kesildi") })
+    #expect(await eventually { states.all.last == .ended("Connection lost") })
     #expect(states.all.contains(.connected))
 }
 
@@ -142,7 +142,7 @@ import RemoteClientCore
 
     let device = DeviceKey()
     let states = Box<ClientState>()
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: device, deviceName: "Selamet'in iPhone'u",
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: device, deviceName: "Selamet's iPhone",
                                  controlPort: 47946, mediaPort: 47947)
     client.onState = { states.add($0) }
     client.configure(width: 640, height: 360, fps: 60)
@@ -150,7 +150,7 @@ import RemoteClientCore
 
     #expect(await eventually { requests.all.count == 1 })
     let request = try #require(requests.all.first)
-    #expect(request.device.name == "Selamet'in iPhone'u")
+    #expect(request.device.name == "Selamet's iPhone")
     // Both screens show the same code, and nothing streams while waiting.
     #expect(await eventually { states.all.contains(.awaitingApproval(code: request.code)) })
     try? await Task.sleep(for: .milliseconds(300))
@@ -251,9 +251,9 @@ final class LoopbackPasteboard: TextPasteboard, @unchecked Sendable {
     let names = Box<String?>()
     server.onClientChange = { names.add($0?.name) }
     try server.start(); defer { server.stop() }
-    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Deneme cihazı", controlPort: 47924, mediaPort: 47925)
+    let client = ClientTransport(host: "127.0.0.1", shared: shared, device: DeviceKey(), deviceName: "Test device", controlPort: 47924, mediaPort: 47925)
     client.connect()
-    #expect(await eventually { names.all == ["Deneme cihazı"] })
+    #expect(await eventually { names.all == ["Test device"] })
     client.disconnect()
-    #expect(await eventually { names.all == ["Deneme cihazı", nil] })
+    #expect(await eventually { names.all == ["Test device", nil] })
 }

@@ -20,7 +20,7 @@ final class PrivacyCurtain {
             window.hasShadow = false
             window.ignoresMouseEvents = true
             window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-            let label = NSTextField(labelWithString: L("Remote Mac · Bu Mac uzaktan kullanılıyor"))
+            let label = NSTextField(labelWithString: L("Remote Mac · This Mac is being used remotely"))
             label.textColor = NSColor.white.withAlphaComponent(0.35)
             label.font = .systemFont(ofSize: 15, weight: .medium)
             label.translatesAutoresizingMaskIntoConstraints = false

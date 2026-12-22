@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// A text as it is written in the code, in Turkish, with what is filled in at run time set aside.
+/// A text as it is written in the code, in English, with what is filled in at run time set aside.
 /// The written text is the key translations are looked up by.
 public struct L10nKey: ExpressibleByStringInterpolation, Sendable {
     public let key: String

@@ -41,7 +41,7 @@ private let nonce = Data((0..<32).map { UInt8($0) })
 
 @Test func approvalMessagesRoundTrip() throws {
     let messages: [ControlMessage] = [
-        .identify(publicKey: Data(repeating: 4, count: 32), name: "Selamet'in iPhone'u", signature: Data(repeating: 8, count: 64)),
+        .identify(publicKey: Data(repeating: 4, count: 32), name: "Selamet's iPhone", signature: Data(repeating: 8, count: 64)),
         .approvalPending, .welcome, .bye(.denied), .bye(.approvalExpired),
     ]
     for message in messages { #expect(try ControlMessage(decoding: message.encoded()) == message) }

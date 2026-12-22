@@ -16,8 +16,8 @@ import RemoteKit
 }
 
 @Test func byeReasonsHaveTurkishMessages() {
-    #expect(ClientTransport.message(for: .busy) == "Başka bir cihaz bağlı")
-    #expect(ClientTransport.message(for: .captureStopped) == "Mac'in ekranı durdu")
-    #expect(ClientTransport.message(for: .authFailed) == "Anahtar yanlış")
-    #expect(ClientTransport.message(for: .protocolError) == "Sürümler uyuşmuyor")
+    #expect(ClientTransport.message(for: .busy) == "Another device is connected")
+    #expect(ClientTransport.message(for: .captureStopped) == "The Mac's screen stopped")
+    #expect(ClientTransport.message(for: .authFailed) == "Wrong key")
+    #expect(ClientTransport.message(for: .protocolError) == "Versions don't match")
 }

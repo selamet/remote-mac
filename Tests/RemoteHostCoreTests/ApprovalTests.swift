@@ -31,11 +31,11 @@ final class Decision: @unchecked Sendable {
     @Test func anUnknownDeviceWaitsAndIsLetInOnceApproved() async {
         let decision = Decision()
         let h = SessionHarness(trusted: [], answer: { await decision.wait() })
-        await h.handshake(name: "Selamet'in iPhone'u")
+        await h.handshake(name: "Selamet's iPhone")
         #expect(h.received() == [.approvalPending])
         #expect(!h.authenticated.isSet)
         #expect(await eventually { h.asked.all.count == 1 })
-        #expect(h.asked.all[0].0 == DeviceInfo(publicKey: h.device.publicKey, name: "Selamet'in iPhone'u"))
+        #expect(h.asked.all[0].0 == DeviceInfo(publicKey: h.device.publicKey, name: "Selamet's iPhone"))
         #expect(h.asked.all[0].1 == h.keys.approvalCode(devicePublicKey: h.device.publicKey))
         // Nothing works while waiting.
         await h.send(.configure(width: 640, height: 360, fps: 60))

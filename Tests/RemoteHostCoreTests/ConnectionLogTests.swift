@@ -3,7 +3,7 @@ import Testing
 @testable import RemoteHostCore
 
 @Suite struct ConnectionLogTests {
-    private let phone = DeviceInfo(publicKey: Data(repeating: 1, count: 32), name: "Selamet'in iPhone'u")
+    private let phone = DeviceInfo(publicKey: Data(repeating: 1, count: 32), name: "Selamet's iPhone")
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func tempURL() -> URL {
@@ -16,7 +16,7 @@ import Testing
         #expect(log.all.first?.ended == nil)
         log.end(id, at: t0.addingTimeInterval(125))
         let record = log.all[0]
-        #expect(record.deviceName == "Selamet'in iPhone'u")
+        #expect(record.deviceName == "Selamet's iPhone")
         #expect(record.started == t0)
         #expect(record.duration == 125)
     }
@@ -61,7 +61,7 @@ import Testing
         #expect(log.all.isEmpty)
     }
 
-    @Test(arguments: [(5.0, "5 sn"), (59.4, "59 sn"), (60.0, "1 dk"), (3_599.0, "59 dk"), (3_600.0, "1 sa"), (5_400.0, "1 sa 30 dk")])
+    @Test(arguments: [(5.0, "5 s"), (59.4, "59 s"), (60.0, "1 min"), (3_599.0, "59 min"), (3_600.0, "1 h"), (5_400.0, "1 h 30 min")])
     func lengthsReadNaturally(seconds: Double, text: String) {
         #expect(ConnectionRecord.lengthText(seconds) == text)
     }

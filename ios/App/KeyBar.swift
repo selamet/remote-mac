@@ -13,7 +13,7 @@ struct KeyBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 key(symbol: model.keyboardUp ? "keyboard.chevron.compact.down" : "keyboard",
-                    label: model.keyboardUp ? L("Klavyeyi kapat") : L("Klavyeyi aç")) {
+                    label: model.keyboardUp ? L("Close keyboard") : L("Open keyboard")) {
                     model.toggleKeyboard()
                 }
                 divider
@@ -25,26 +25,26 @@ struct KeyBar: View {
                 modifier("⌃", .control, label: "Control")
                 modifier("⇧", .shift, label: "Shift")
                 divider
-                key(symbol: "arrow.left", label: L("Sol ok")) { model.press(.left) }
-                key(symbol: "arrow.down", label: L("Aşağı ok")) { model.press(.down) }
-                key(symbol: "arrow.up", label: L("Yukarı ok")) { model.press(.up) }
-                key(symbol: "arrow.right", label: L("Sağ ok")) { model.press(.right) }
+                key(symbol: "arrow.left", label: L("Left arrow")) { model.press(.left) }
+                key(symbol: "arrow.down", label: L("Down arrow")) { model.press(.down) }
+                key(symbol: "arrow.up", label: L("Up arrow")) { model.press(.up) }
+                key(symbol: "arrow.right", label: L("Right arrow")) { model.press(.right) }
                 divider
-                key(L("Yapıştır"), label: L("Telefondaki metni Mac'e yapıştır")) { model.pasteFromPhone() }
-                key("⌘ tab", label: L("Uygulama değiştir")) { model.shortcut([.command], .tab) }
+                key(L("Paste"), label: L("Paste the text on the phone into the Mac")) { model.pasteFromPhone() }
+                key("⌘ tab", label: L("Switch apps")) { model.shortcut([.command], .tab) }
                 key("Spotlight", label: "Spotlight") { model.shortcut([.command], .space) }
                 key("Mission Control", label: "Mission Control") { model.shortcut([.control], .up) }
                 divider
                 Button { model.autoKeyboard.toggle() } label: {
-                    Text(L("Oto klavye")).font(Theme.font(14, .semibold)).fixedSize()
+                    Text(L("Auto keyboard")).font(Theme.font(14, .semibold)).fixedSize()
                         .padding(.horizontal, 12).frame(minHeight: 38)
                         .foregroundStyle(model.autoKeyboard ? Theme.ink : .white)
                         .background(model.autoKeyboard ? Theme.lemon : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L("Yazı alanına dokununca klavyeyi kendiliğinden aç"))
-                .accessibilityValue(model.autoKeyboard ? L("Açık") : L("Kapalı"))
-                key(symbol: "xmark", label: L("Tuş çubuğunu gizle"), action: close)
+                .accessibilityLabel(L("Open the keyboard by itself when a text field is tapped"))
+                .accessibilityValue(model.autoKeyboard ? L("On") : L("Off"))
+                key(symbol: "xmark", label: L("Hide the key bar"), action: close)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
         }
@@ -65,7 +65,7 @@ struct KeyBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityValue(armed ? L("Sonraki tuşa uygulanacak") : "")
+        .accessibilityValue(armed ? L("Will apply to the next key") : "")
         .accessibilityAddTraits(armed ? .isSelected : [])
     }
 
