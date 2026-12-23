@@ -79,7 +79,7 @@ def render(template, texts, code, page, offered):
         "sameAs": [STORE, REPO],
     }, ensure_ascii=False, indent=1).replace("</", "<\\/")
     page_html = template.replace("/shots/{{lang}}/", f"/shots/{shots}/")
-    for mark, value in [("{{lang}}", code), ("{{base}}", base(code)), ("{{store}}", STORE), ("{{storeid}}", STORE_ID), ("{{repo}}", REPO), ("{{url}}", ORIGIN + address(code, page)),
+    for mark, value in [("{{lang}}", code), ("{{base}}", base(code)), ("{{store}}", STORE), ("{{scenes}}", code if (ROOT / "shots" / code / "scenes").is_dir() else "en"), ("{{storeid}}", STORE_ID), ("{{repo}}", REPO), ("{{url}}", ORIGIN + address(code, page)),
                         ("{{alternates}}", alternates), ("{{languages}}", menu), ("{{social}}", social),
                         ("{{schema}}", f'<script type="application/ld+json">\n{schema}\n</script>')]:
         page_html = page_html.replace(mark, value)
