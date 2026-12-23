@@ -31,6 +31,14 @@ class BuiltSite(unittest.TestCase):
     def setUpClass(cls):
         build.main()
 
+    def test_the_store_and_the_repository_are_linked_and_nothing_is_coming_soon(self):
+        for code in CODES:
+            home, pair = page(code), (OUT / build.address(code, "pair.html").lstrip("/") / "index.html").read_text(encoding="utf-8")
+            self.assertEqual(home.count(f'class="pill" href="{build.STORE}"'), 2, code)
+            self.assertIn(f'class="pill" href="{build.STORE}"', pair)
+            self.assertIn(f'class="pill" href="{build.REPO}"', home)
+            self.assertNotIn("pill soon", home + pair)
+
     def test_robots_allow_everything_and_name_the_sitemap(self):
         robots = (OUT / "robots.txt").read_text()
         self.assertIn("User-agent: *", robots)

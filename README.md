@@ -77,7 +77,7 @@ completes commands and device names in zsh, bash and fish. `remote-mac update` i
 
 ### iPhone and iPad
 
-On the App Store (in review).
+[Remote Mac: Desktop Access](https://apps.apple.com/app/id6850436465) on the App Store.
 
 ### From source
 

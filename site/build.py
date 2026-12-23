@@ -11,6 +11,10 @@ import html, json, pathlib, re, shutil
 ROOT = pathlib.Path(__file__).resolve().parent
 OUT = ROOT / "public"
 ORIGIN = "https://remotemac.selamet.dev"
+REPO = "https://github.com/selamet/remote-mac"
+STORE_ID = "6850436465"
+# Without a country: Apple sends each visitor to their own store.
+STORE = f"https://apps.apple.com/app/id{STORE_ID}"
 LANGUAGES = [("en", "English"), ("tr", "Türkçe"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"),
              ("it", "Italiano"), ("pt-BR", "Português (Brasil)"), ("ru", "Русский"), ("ja", "日本語"),
              ("ko", "한국어"), ("zh-Hans", "简体中文")]
@@ -71,9 +75,11 @@ def render(template, texts, code, page, offered):
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "macOS 26, iOS 26, iPadOS 26",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+        "license": "https://opensource.org/license/mit",
+        "sameAs": [STORE, REPO],
     }, ensure_ascii=False, indent=1).replace("</", "<\\/")
     page_html = template.replace("/shots/{{lang}}/", f"/shots/{shots}/")
-    for mark, value in [("{{lang}}", code), ("{{base}}", base(code)), ("{{url}}", ORIGIN + address(code, page)),
+    for mark, value in [("{{lang}}", code), ("{{base}}", base(code)), ("{{store}}", STORE), ("{{storeid}}", STORE_ID), ("{{repo}}", REPO), ("{{url}}", ORIGIN + address(code, page)),
                         ("{{alternates}}", alternates), ("{{languages}}", menu), ("{{social}}", social),
                         ("{{schema}}", f'<script type="application/ld+json">\n{schema}\n</script>')]:
         page_html = page_html.replace(mark, value)

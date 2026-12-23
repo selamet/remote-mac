@@ -6,7 +6,7 @@
  "t005": "Bureau à distance",
  "t006": "Ton Mac, ⟦partout avec toi⟧",
  "t007": "Laisse ton Mac puissant à la maison. Connecte-toi à lui depuis ton iPad, ton iPhone ou un MacBook léger ; les compilations et les tâches lourdes tournent là-bas, et l'écran est entre tes mains.",
- "t008": "Bientôt sur l'App Store",
+ "t008": "Télécharger dans l'App Store",
  "t009": "Télécharger pour Mac",
  "t010": "Pour Mac, iPad et iPhone. Pas besoin de compte.",
  "t011": "~/projet",
@@ -77,8 +77,7 @@
  "t076": "Le compte est facultatif",
  "t077": "Pour te connecter à ton propre Mac, aucun compte n'est nécessaire. Le compte sert uniquement à réunir tes appareils et à se connecter sur invitation.",
  "t078": "Emporte ton Mac ⟦dans ta poche⟧",
- "t079": "Remote Mac arrive bientôt sur l'App Store. Une seule app pour Mac, iPad et iPhone.",
- "t080": "Bientôt",
+ "t079": "Télécharge Remote Mac pour iPhone et iPad dans l'App Store, et pour ton Mac ici même.",
  "t081": "Contact",
  "t082": "Remote Mac — Ton Mac, partout avec toi",
  "t083": "Connecte-toi à ton Mac à la maison depuis un iPad, un iPhone ou un autre Mac. Chiffrement de bout en bout, compte non obligatoire.",
@@ -139,5 +138,10 @@
  "t138": "La clé se trouve après le # de cette adresse. Les navigateurs n'envoient jamais cette partie à un serveur, et cette page n'envoie rien.",
  "t139": "Ce lien est incomplet. Redemande le lien ou scanne le code QR sur le Mac.",
  "t140": "Le Mac",
- "t141": "L'app Mac demande une fois par jour à ce site le numéro de la version la plus récente, pour te prévenir quand il y en a une. Cette requête ne contient rien sur toi ni sur tes appareils."
+ "t141": "L'app Mac demande une fois par jour à ce site le numéro de la version la plus récente, pour te prévenir quand il y en a une. Cette requête ne contient rien sur toi ni sur tes appareils.",
+ "t142": "Open source",
+ "t143": "Le code est ⟦ouvert à tous⟧",
+ "t144": "Les apps pour Mac, iPhone et iPad, le serveur relais et le service de comptes sont réunis dans un seul dépôt public. Vérifie comment ton écran est chiffré, signale un problème ou modifie ce que tu veux.",
+ "t145": "Voir sur GitHub",
+ "t146": "Libre d'utilisation, de modification et de partage sous licence MIT."
 }

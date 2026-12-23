@@ -11,6 +11,7 @@
 <meta property="og:url" content="{{url}}">
 {{social}}
 {{alternates}}
+<meta name="apple-itunes-app" content="app-id={{storeid}}">
 <meta name="theme-color" content="#C7E5BB">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -27,7 +28,7 @@
 <div class="wrap">
 <header class="top">
   <a class="brand" href="{{base}}"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="11" y="27" width="78" height="46" rx="23" fill="none" stroke="#399E8E" stroke-width="13" stroke-dasharray="2.3 3.1"/><rect x="37" y="43" width="26" height="14" rx="7" fill="#111"/></svg><span>Remote Mac</span></a>
-  <nav><a href="#nasil">{{t001}}</a><a href="#ozellikler">{{t002}}</a><a href="#guvenlik">{{t003}}</a><a href="#kurulum">{{t116}}</a><a class="keep" href="{{base}}privacy.html">{{t004}}</a></nav>
+  <nav><a href="#nasil">{{t001}}</a><a href="#ozellikler">{{t002}}</a><a href="#guvenlik">{{t003}}</a><a href="#kurulum">{{t116}}</a><a href="#kaynak">{{t142}}</a><a class="keep" href="{{base}}privacy.html">{{t004}}</a></nav>
   {{languages}}
 </header>
 <main>
@@ -37,7 +38,7 @@
     <h1 class="rise d1">{{t006}}</h1>
     <p class="lede rise d2">{{t007}}</p>
     <div class="actions rise d3">
-      <span class="pill soon"><span class="dot"></span>{{t008}}</span>
+      <a class="pill" href="{{store}}">{{t008}}</a>
       <a class="pill quiet" href="/RemoteMac.dmg" download hidden data-download>{{t009}} <small>.dmg</small></a>
       <a class="pill quiet" href="#kurulum"><code>brew</code> / <code>curl</code></a>
     </div>
@@ -78,7 +79,7 @@
     <div class="card command run">
       <div class="line"><code><s>$</s> remote-mac</code></div>
       <p class="hint">{{t126}}</p>
-      <a href="https://github.com/selamet/remote-mac/blob/main/docs/cli.md">{{t125}} <span aria-hidden="true">&rarr;</span></a>
+      <a href="{{repo}}/blob/main/docs/cli.md">{{t125}} <span aria-hidden="true">&rarr;</span></a>
     </div>
   </div>
 </section>
@@ -138,16 +139,27 @@
   </div>
 </section>
 
+<section id="kaynak">
+  <div class="card source">
+    <div class="head"><span class="eyebrow">{{t142}}</span><h2>{{t143}}</h2><p class="lede">{{t144}}</p></div>
+    <div class="actions"><a class="pill" href="{{repo}}">{{t145}}</a><p class="fine">{{t146}}</p></div>
+  </div>
+</section>
+
 <div class="closing">
   <svg class="bigring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="9" stroke-dasharray="1.1 1.6"/></svg>
   <h2>{{t078}}</h2>
   <p>{{t079}}</p>
-  <span class="pill soon"><span class="dot"></span>{{t080}}</span>
+  <div class="actions">
+    <a class="pill" href="{{store}}">{{t008}}</a>
+    <a class="pill quiet" href="/RemoteMac.dmg" download>{{t009}} <small>.dmg</small></a>
+  </div>
 </div>
 </main>
 <footer>
   <span>© 2026 Remote Mac</span>
   <a href="{{base}}privacy.html">{{t004}}</a>
+  <a href="{{repo}}">GitHub</a>
   <a href="mailto:remotemac@selamet.dev">{{t081}}</a>
   <span class="by">by <a class="sitemark" href="https://selamet.dev" aria-label="selamet.dev"><i>/</i>s.<em>{9}</em>v<i>/</i></a></span>
 </footer>

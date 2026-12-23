@@ -114,9 +114,6 @@ a { color: inherit; }
 .pill[hidden] { display: none; }
 .pill code { font: 600 14px var(--mono); }
 .pill small { font: 500 12px var(--mono, monospace); opacity: 0.55; }
-.pill.soon { cursor: default; }
-.pill.soon:hover { transform: none; box-shadow: 0 14px 30px -14px rgba(17, 17, 17, 0.6); }
-.pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--status); box-shadow: 0 0 0 4px rgba(247, 250, 158, 0.25); }
 
 .card {
   background: var(--card);
@@ -277,12 +274,19 @@ section { padding: clamp(64px, 9vw, 120px) 0 0; }
 .safe li svg { width: 26px; height: 26px; margin-top: 2px; color: var(--teal); }
 .safe li p { grid-column: 2; color: var(--muted); font-size: 17px; }
 
+/* ---------- Open source ---------- */
+.source { padding: clamp(28px, 4.5vw, 56px); display: grid; grid-template-columns: minmax(0, 1.4fr) auto; gap: 28px clamp(28px, 5vw, 72px); align-items: end; }
+.source .head { margin: 0; }
+.source .actions { margin: 0; display: grid; gap: 14px; justify-items: start; max-width: 17em; }
+.source .fine { margin: 0; }
+
 /* ---------- Closing ---------- */
 .closing { margin-top: clamp(64px, 9vw, 120px); padding: clamp(40px, 6vw, 76px); border-radius: 44px; background: var(--ink-soft); color: #fff; display: grid; gap: 22px; justify-items: start; position: relative; overflow: hidden; }
 .closing h2 { max-width: 14em; }
+.closing .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .closing p { color: rgba(255, 255, 255, 0.68); max-width: 32em; }
 .closing .pill { background: var(--lemon); color: var(--ink); box-shadow: none; }
-.closing .pill .dot { background: var(--teal); box-shadow: 0 0 0 4px rgba(57, 158, 142, 0.2); }
+.closing .pill.quiet { background: rgba(255, 255, 255, 0.1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .closing .bigring { position: absolute; right: -160px; top: -160px; width: 460px; height: 460px; color: rgba(255, 255, 255, 0.07); animation: turn 120s linear infinite; }
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding: 44px 0 56px; color: var(--muted); font-size: 15px; }
@@ -335,7 +339,7 @@ footer .by { margin-left: auto; display: inline-flex; align-items: baseline; gap
 
 @media (max-width: 900px) {
   .hero, .safe { grid-template-columns: 1fr; }
-  .why, .steps { grid-template-columns: 1fr; }
+  .why, .steps, .source { grid-template-columns: minmax(0, 1fr); }
   .feature, .feature.wide { grid-column: span 12; }
   .install { grid-template-columns: minmax(0, 1fr); }
   .pair .pairing { grid-template-columns: minmax(0, 1fr); }

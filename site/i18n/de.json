@@ -6,7 +6,7 @@
  "t005": "Remote-Desktop",
  "t006": "Dein Mac, ⟦immer dabei⟧",
  "t007": "Lass deinen starken Mac zu Hause stehen. Verbinde dich vom iPad, vom iPhone oder von einem leichten MacBook aus; Builds und schwere Aufgaben laufen dort, der Bildschirm ist in deiner Hand.",
- "t008": "Bald im App Store",
+ "t008": "Im App Store laden",
  "t009": "Für Mac laden",
  "t010": "Für Mac, iPad und iPhone. Ein Konto ist nicht nötig.",
  "t011": "~/projekt",
@@ -77,8 +77,7 @@
  "t076": "Das Konto ist optional",
  "t077": "Um dich mit deinem eigenen Mac zu verbinden, brauchst du kein Konto. Das Konto dient nur dazu, deine Geräte zusammenzuführen und per Einladung zu verbinden.",
  "t078": "Trag deinen Mac ⟦in der Tasche mit dir⟧",
- "t079": "Remote Mac kommt bald in den App Store. Eine App für Mac, iPad und iPhone.",
- "t080": "Bald",
+ "t079": "Hol dir Remote Mac für iPhone und iPad im App Store und für deinen Mac direkt hier.",
  "t081": "Kontakt",
  "t082": "Remote Mac — Dein Mac, immer dabei",
  "t083": "Verbinde dich vom iPad, vom iPhone oder von einem anderen Mac mit deinem Mac zu Hause. Ende-zu-Ende-verschlüsselt, ohne Kontopflicht.",
@@ -139,5 +138,10 @@
  "t138": "Der Schlüssel steht in dieser Adresse nach dem #. Browser senden diesen Teil nie an einen Server, und diese Seite sendet nichts.",
  "t139": "Dieser Link ist unvollständig. Frag noch einmal nach dem Link oder scanne den QR-Code auf dem Mac.",
  "t140": "Der Mac",
- "t141": "Die Mac-App fragt diese Website einmal am Tag nach der Nummer der neuesten Version, um dir Bescheid zu geben, wenn es eine gibt. Diese Anfrage enthält nichts über dich oder deine Geräte."
+ "t141": "Die Mac-App fragt diese Website einmal am Tag nach der Nummer der neuesten Version, um dir Bescheid zu geben, wenn es eine gibt. Diese Anfrage enthält nichts über dich oder deine Geräte.",
+ "t142": "Open Source",
+ "t143": "Der Code ist ⟦für alle offen⟧",
+ "t144": "Die Apps für Mac, iPhone und iPad, der Relay-Server und der Kontodienst liegen in einem öffentlichen Repository. Sieh selbst nach, wie dein Bildschirm verschlüsselt wird, melde ein Problem oder ändere, was du möchtest.",
+ "t145": "Auf GitHub ansehen",
+ "t146": "Kostenlos nutzen, ändern und teilen unter der MIT-Lizenz."
 }

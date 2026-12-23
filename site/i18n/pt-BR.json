@@ -6,7 +6,7 @@
  "t005": "Área de trabalho remota",
  "t006": "Seu Mac, ⟦sempre com você⟧",
  "t007": "Deixe seu Mac potente em casa. Conecte-se a ele pelo iPad, pelo iPhone ou por um MacBook leve; as compilações e os trabalhos pesados rodam lá, e a tela fica na sua mão.",
- "t008": "Em breve na App Store",
+ "t008": "Baixar na App Store",
  "t009": "Baixar para Mac",
  "t010": "Para Mac, iPad e iPhone. Não é preciso criar conta.",
  "t011": "~/projeto",
@@ -77,8 +77,7 @@
  "t076": "A conta é opcional",
  "t077": "Para se conectar ao seu próprio Mac, você não precisa de conta. A conta serve apenas para reunir seus dispositivos e se conectar por convite.",
  "t078": "Leve seu Mac ⟦no bolso⟧",
- "t079": "O Remote Mac chega em breve à App Store. Um único app para Mac, iPad e iPhone.",
- "t080": "Em breve",
+ "t079": "Baixe o Remote Mac para iPhone e iPad na App Store e, para o seu Mac, aqui mesmo.",
  "t081": "Contato",
  "t082": "Remote Mac — Seu Mac, sempre com você",
  "t083": "Conecte-se ao seu Mac de casa pelo iPad, pelo iPhone ou por outro Mac. Criptografia de ponta a ponta, conta não obrigatória.",
@@ -139,5 +138,10 @@
  "t138": "A chave fica depois do # neste endereço. Os navegadores nunca enviam essa parte a um servidor, e esta página não envia nada.",
  "t139": "Este link está incompleto. Peça o link de novo ou leia o código QR no Mac.",
  "t140": "O Mac",
- "t141": "O app para Mac pede a este site, uma vez por dia, o número da versão mais recente, para avisar você quando houver uma. Esse pedido não leva nada sobre você ou seus dispositivos."
+ "t141": "O app para Mac pede a este site, uma vez por dia, o número da versão mais recente, para avisar você quando houver uma. Esse pedido não leva nada sobre você ou seus dispositivos.",
+ "t142": "Código aberto",
+ "t143": "O código é ⟦aberto a todos⟧",
+ "t144": "Os apps para Mac, iPhone e iPad, o servidor de retransmissão e o serviço de contas ficam em um único repositório público. Veja como sua tela é criptografada, relate um problema ou mude o que quiser.",
+ "t145": "Ver no GitHub",
+ "t146": "Grátis para usar, modificar e compartilhar sob a licença MIT."
 }

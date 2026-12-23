@@ -6,7 +6,7 @@
  "t005": "Remote desktop",
  "t006": "Your Mac, ⟦with you everywhere⟧",
  "t007": "Leave your powerful Mac at home. Connect to it from your iPad, your iPhone or a light MacBook; builds and heavy jobs run there, and the screen is in your hands.",
- "t008": "Coming soon to the App Store",
+ "t008": "Download on the App Store",
  "t009": "Download for Mac",
  "t010": "For Mac, iPad and iPhone. No account required.",
  "t011": "~/project",
@@ -77,8 +77,7 @@
  "t076": "The account is optional",
  "t077": "You don't need an account to connect to your own Mac. The account is only for bringing your devices together and connecting by invitation.",
  "t078": "Carry your Mac ⟦in your pocket⟧",
- "t079": "Remote Mac is coming soon to the App Store. One app for Mac, iPad and iPhone.",
- "t080": "Coming soon",
+ "t079": "Get Remote Mac from the App Store for iPhone and iPad, and right here for your Mac.",
  "t081": "Contact",
  "t082": "Remote Mac — Your Mac, with you everywhere",
  "t083": "Connect to your Mac at home from an iPad, an iPhone or another Mac. End-to-end encrypted, no account required.",
@@ -139,5 +138,10 @@
  "t138": "The key is after the # in this address. Browsers never send that part to a server, and this page sends nothing anywhere.",
  "t139": "This link is incomplete. Ask for the link again, or scan the QR code on the Mac.",
  "t140": "The Mac",
- "t141": "The Mac app asks this website once a day for the number of the newest version, to tell you when there is one. That request carries nothing about you or your devices."
+ "t141": "The Mac app asks this website once a day for the number of the newest version, to tell you when there is one. That request carries nothing about you or your devices.",
+ "t142": "Open source",
+ "t143": "The code is ⟦open to everyone⟧",
+ "t144": "The Mac, iPhone and iPad apps, the relay server and the account service all live in one public repository. See for yourself how your screen is encrypted, report a problem or change what you like.",
+ "t145": "View on GitHub",
+ "t146": "Free to use, change and share under the MIT license."
 }

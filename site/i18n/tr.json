@@ -6,7 +6,7 @@
  "t005": "Uzaktan masaüstü",
  "t006": "Mac'in ⟦her yerde yanında⟧",
  "t007": "Güçlü Mac'in evde dursun. Sen iPad'inden, iPhone'undan ya da hafif bir MacBook'tan ona bağlan; derlemeler, ağır işler orada çalışsın, ekran elinde olsun.",
- "t008": "Yakında App Store'da",
+ "t008": "App Store'dan indir",
  "t009": "Mac için indir",
  "t010": "Mac, iPad ve iPhone için. Hesap açmak zorunlu değil.",
  "t011": "~/proje",
@@ -77,8 +77,7 @@
  "t076": "Hesap isteğe bağlı",
  "t077": "Kendi Mac'ine bağlanmak için hesap gerekmez. Hesap yalnızca cihazlarını bir araya getirmek ve davetle bağlanmak içindir.",
  "t078": "Mac'ini ⟦cebinde taşı⟧",
- "t079": "Remote Mac yakında App Store'da. Mac, iPad ve iPhone için tek uygulama.",
- "t080": "Yakında",
+ "t079": "Remote Mac'i iPhone ve iPad için App Store'dan, Mac için buradan indirebilirsin.",
  "t081": "İletişim",
  "t082": "Remote Mac — Mac'in her yerde yanında",
  "t083": "Evdeki Mac'ine iPad, iPhone ya da başka bir Mac'ten bağlan. Uçtan uca şifreli, hesap zorunlu değil.",
@@ -139,5 +138,10 @@
  "t138": "Anahtar bu adreste # işaretinden sonra duruyor. Tarayıcılar bu kısmı hiçbir sunucuya göndermez, bu sayfa da hiçbir yere bir şey göndermez.",
  "t139": "Bu bağlantı eksik. Bağlantıyı yeniden iste ya da Mac'teki QR kodu okut.",
  "t140": "Mac",
- "t141": "Mac uygulaması yeni sürüm çıktığında haber verebilmek için günde bir kez bu siteden en yeni sürümün numarasını ister. Bu istek seninle ya da cihazlarınla ilgili hiçbir bilgi taşımaz."
+ "t141": "Mac uygulaması yeni sürüm çıktığında haber verebilmek için günde bir kez bu siteden en yeni sürümün numarasını ister. Bu istek seninle ya da cihazlarınla ilgili hiçbir bilgi taşımaz.",
+ "t142": "Açık kaynak",
+ "t143": "Kodu ⟦herkese açık⟧",
+ "t144": "Mac, iPhone ve iPad uygulamaları, aktarma sunucusu ve hesap servisi tek bir açık depoda. Ekranının nasıl şifrelendiğine kendin bak, sorun bildir, istediğini değiştir.",
+ "t145": "GitHub'da gör",
+ "t146": "MIT lisansıyla kullanması, değiştirmesi ve paylaşması ücretsiz."
 }
