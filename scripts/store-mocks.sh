@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Draws the App Store pictures from store/mock/index.html, in English and Turkish, at the sizes the store asks
-# for (iPhone 6.9" and iPad 13"). Pictures land in store/screenshots/<locale>/mock/.
+# for (iPhone 6.9" and 6.3", iPad 13"). Pictures land in store/screenshots/<locale>/mock/.
 #
 #   scripts/store-mocks.sh            # all of them
 #   scripts/store-mocks.sh 2 3        # only these shots
@@ -26,4 +26,9 @@ for shot in $shots; do
   draw en en-US ipad 1032 1376 2 $shot &
   draw tr tr ipad 1032 1376 2 $shot &
   wait
+  # The store wants 6.3" as well; the shape is the same, so it is the large picture made smaller.
+  for locale in en-US tr; do
+    sips -z 2622 1206 "store/screenshots/$locale/mock/iphone-$shot-$names[$shot].png" \
+      --out "store/screenshots/$locale/mock/iphone63-$shot-$names[$shot].png" >/dev/null
+  done
 done
