@@ -35,8 +35,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Remote Mac
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "2"
         UILaunchScreen: {}
         # Encryption comes only from the system (CryptoKit, TLS), which is exempt from export paperwork.
         ITSAppUsesNonExemptEncryption: false

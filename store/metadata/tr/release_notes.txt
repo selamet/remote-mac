@@ -1,0 +1,2 @@
+• Mac'inden paylaşılan bağlantıya dokunduğunda doğrudan uygulamada açılıyor.
+• Giriş kodu e-postaları uygulamada kullandığın dilde geliyor.

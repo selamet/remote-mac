@@ -1,0 +1,2 @@
+• Tap a connection link shared from your Mac and it opens right in the app.
+• Sign-in code emails arrive in the language you use in the app.
