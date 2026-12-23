@@ -142,6 +142,8 @@ def main():
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n", encoding="utf-8")
     for name in ["site.css", "site.js", "favicon.svg", "apple-touch-icon.png", "install.sh"]:
         shutil.copy(ROOT / name, OUT / name)
+    # The terminal picture the documentation uses too.
+    shutil.copy(ROOT.parent / "docs/images/cli.svg", OUT / "cli.svg")
     shutil.copytree(ROOT / "shots", OUT / "shots")
     # Lets the iPhone and iPad app open /pair links itself instead of the browser.
     shutil.copytree(ROOT / "well-known", OUT / ".well-known")
